@@ -31,6 +31,7 @@ RUN apt-get update \
 
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/drizzle ./drizzle
 COPY --from=builder --chown=nextjs:nodejs /app/dist/migrate.cjs ./dist/migrate.cjs
 COPY --from=builder --chown=nextjs:nodejs /app/docker-entrypoint.web.sh ./docker-entrypoint.web.sh
