@@ -5,16 +5,16 @@
   "description": "Parsory — The Sensory Layer for the Agentic Web. Machine perception, made visible.",
   "scripts": {
     "dev": "next dev --port 3010",
-    "dev:worker": "tsx watch src/worker/index.ts",
+    "dev:worker": "tsx --env-file-if-exists=.env watch src/worker/index.ts",
     "build": "next build",
     "start": "next start --port 3000",
-    "worker": "tsx src/worker/index.ts",
+    "worker": "tsx --env-file-if-exists=.env src/worker/index.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx src/db/migrate.ts",
+    "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio"
   },
@@ -33,6 +33,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "resend": "^6.41.0",
+    "tsx": "^4.19.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -46,7 +47,6 @@
     "eslint": "^9.25.0",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "^4.3.5",
-    "tsx": "^4.19.4",
     "typescript": "^5.8.3",
     "vitest": "^5.1.2"
   },

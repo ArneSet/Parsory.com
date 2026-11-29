@@ -34,8 +34,8 @@
 ## 3. Mac mini M4 Coexistence Matrix (Strict Zero-Collision Ports)
 | Project | Local Dev | Staging Loopback | Tailscale HTTPS | Production Loopback | Containers |
 |---|---|---|---|---|---|
-| `CandleHarvest.com` | `:8000` / `:5173` | `127.0.0.1:8081` | `:8443` | `127.0.0.1:8080` | `candleharvest-*` |
-| `SocialNoob.com` | `:8020` / `:5174` | `127.0.0.1:8091` | `:8444` | `127.0.0.1:8090` | `socialnoob-*` |
+| `CandleHarvest.com` | `:8000` / `:5173` | `127.0.0.1:8081` | `:8449` | `127.0.0.1:8080` | `candleharvest-*` |
+| `SocialNoob.com` | `:8020` / `:5174` | `127.0.0.1:8091` | `:8091` | `127.0.0.1:8090` | `socialnoob-*` |
 | `Guildshire.com` / `Servermigo.com` | `:5175` | `127.0.0.1:8101` | `:8445` | `127.0.0.1:8100` | `guildshire-*` |
 | **`Parsory.com`** | **`127.0.0.1:3010`** (PG `:5442`, Redis `:6389`) | **`127.0.0.1:8111`** (`staging.parsory.com`) | **`:8446`** | **`127.0.0.1:8110`** (`parsory.com`) | **`parsory-*`** |
 
@@ -43,3 +43,13 @@
 - `src/lib/security/ssrf-guard.ts` MUST stay active on every HTTP fetch, 3xx redirect hop, and Playwright sub-request (`context.route`).
 - Worker container runs strictly non-root (`pwuser`) with `no-new-privileges:true` on isolated bridge networks (`parsory-staging-net` / `parsory-prod-net`).
 - Anonymous scans ALWAYS work without login; anonymous scans automatically link via `parsory_anon_token` when the user completes 6-digit OTP verification.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

@@ -10,7 +10,7 @@ ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
 COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund \
+RUN npm ci --omit=dev --no-audit --no-fund \
   && npm cache clean --force
 
 COPY tsconfig.json ./
@@ -21,4 +21,4 @@ RUN chown -R pwuser:pwuser /app
 # Strictly non-root execution inside isolated container
 USER pwuser
 
-CMD ["npx", "tsx", "src/worker/index.ts"]
+CMD ["./node_modules/.bin/tsx", "src/worker/index.ts"]

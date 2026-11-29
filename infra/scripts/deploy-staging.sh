@@ -34,13 +34,22 @@ PERSIST_ENV_DIR="$HOME/.parsory"
 mkdir -p "$PERSIST_ENV_DIR"
 chmod 700 "$PERSIST_ENV_DIR"
 
+safe_copy_env() {
+  local src="$1"
+  local dst="$2"
+  if [ -e "$dst" ] && [ "$src" -ef "$dst" ]; then
+    return 0
+  fi
+  cp "$src" "$dst"
+}
+
 if [ -n "$ENV_FILE_ARG" ] && [ -f "$ENV_FILE_ARG" ]; then
-  cp "$ENV_FILE_ARG" .env.staging
-  cp "$ENV_FILE_ARG" "$PERSIST_ENV_DIR/.env.staging"
+  safe_copy_env "$ENV_FILE_ARG" .env.staging
+  safe_copy_env "$ENV_FILE_ARG" "$PERSIST_ENV_DIR/.env.staging"
   chmod 600 .env.staging "$PERSIST_ENV_DIR/.env.staging"
 elif [ ! -f ".env.staging" ]; then
   if [ -f "$PERSIST_ENV_DIR/.env.staging" ]; then
-    cp "$PERSIST_ENV_DIR/.env.staging" .env.staging
+    safe_copy_env "$PERSIST_ENV_DIR/.env.staging" .env.staging
     chmod 600 .env.staging
   elif [ -f ".env.staging.example" ]; then
     echo "INFO: .env.staging not found; generating strong persistent secrets from .env.staging.example..."
@@ -52,7 +61,7 @@ elif [ ! -f ".env.staging" ]; then
         -e "s|CHANGE_ME_STAGING_REDIS_PASSWORD|$RD_PASS|g" \
         .env.staging.example > .env.staging
     chmod 600 .env.staging
-    cp .env.staging "$PERSIST_ENV_DIR/.env.staging"
+    safe_copy_env .env.staging "$PERSIST_ENV_DIR/.env.staging"
     chmod 600 "$PERSIST_ENV_DIR/.env.staging"
   fi
 fi
@@ -74,7 +83,7 @@ sync_env_secret() {
 sync_env_secret "RESEND_API_KEY" "${RESEND_API_KEY:-}"
 sync_env_secret "PARSORY_FROM_EMAIL" "${PARSORY_FROM_EMAIL:-}"
 
-cp .env.staging "$PERSIST_ENV_DIR/.env.staging"
+safe_copy_env .env.staging "$PERSIST_ENV_DIR/.env.staging"
 chmod 600 .env.staging "$PERSIST_ENV_DIR/.env.staging"
 
 if [ -z "${COMPOSE_PROJECT_NAME:-}" ]; then
