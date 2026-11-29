@@ -1,4 +1,3 @@
-import { useId } from "react";
 import { cn } from "@/lib/utils/cn";
 
 export interface ParsoryRibbonLogoProps {
@@ -10,8 +9,8 @@ export interface ParsoryRibbonLogoProps {
 }
 
 /**
- * Freestanding sculptural folded Ribbon "P" mark (Indigo -> Aurora -> Ember).
- * Strictly NO brackets around the P, paired with clean geometric Sora wordmark.
+ * Official Parsory sculptural folded Ribbon "P" mark and horizontal lockup
+ * backed by the curated pure-vector SVG master assets in /brand/logos/.
  */
 export function ParsoryRibbonLogo({
   size = 32,
@@ -20,95 +19,46 @@ export function ParsoryRibbonLogo({
   className,
   wordmarkClassName,
 }: ParsoryRibbonLogoProps) {
-  const uid = useId().replace(/:/g, "");
-  const mainGradId = `parsory-ribbon-main-${uid}`;
-  const foldGradId = `parsory-ribbon-fold-${uid}`;
-  const stemGradId = `parsory-ribbon-stem-${uid}`;
+  if (showWordmark) {
+    const lockupHeight = Math.max(24, Math.round(size * 1.06));
+    const lockupWidth = Math.round((lockupHeight * 1476) / 402);
+
+    return (
+      <span className={cn("inline-flex items-center select-none", className)}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={
+            monochrome
+              ? "/brand/logos/lockup-white.svg"
+              : "/brand/logos/lockup-on-dark.svg"
+          }
+          alt="Parsory"
+          width={lockupWidth}
+          height={lockupHeight}
+          className={cn("block h-auto shrink-0 object-contain", wordmarkClassName)}
+          style={{ height: `${lockupHeight}px`, width: "auto" }}
+        />
+      </span>
+    );
+  }
+
+  const symbolWidth = Math.round((size * 803) / 841);
 
   return (
-    <span className={cn("inline-flex items-center gap-2.5 select-none", className)}>
-      <svg
-        width={size}
+    <span className={cn("inline-flex items-center select-none", className)}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={
+          monochrome
+            ? "/brand/logos/ribbon-white.svg"
+            : "/brand/logos/ribbon.svg"
+        }
+        alt="Parsory"
+        width={symbolWidth}
         height={size}
-        viewBox="0 0 64 64"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        aria-hidden="true"
-        className="shrink-0"
-      >
-        {!monochrome && (
-          <defs>
-            <linearGradient
-              id={mainGradId}
-              x1="10"
-              y1="54"
-              x2="54"
-              y2="10"
-              gradientUnits="userSpaceOnUse"
-            >
-              <stop offset="0%" stopColor="#6A5CFF" />
-              <stop offset="52%" stopColor="#A855F7" />
-              <stop offset="100%" stopColor="#FF8A3D" />
-            </linearGradient>
-            <linearGradient
-              id={foldGradId}
-              x1="24"
-              y1="28"
-              x2="54"
-              y2="20"
-              gradientUnits="userSpaceOnUse"
-            >
-              <stop offset="0%" stopColor="#6A5CFF" />
-              <stop offset="55%" stopColor="#A855F7" />
-              <stop offset="100%" stopColor="#FF8A3D" />
-            </linearGradient>
-            <linearGradient
-              id={stemGradId}
-              x1="12"
-              y1="56"
-              x2="30"
-              y2="24"
-              gradientUnits="userSpaceOnUse"
-            >
-              <stop offset="0%" stopColor="#6A5CFF" />
-              <stop offset="100%" stopColor="#8B5CF6" />
-            </linearGradient>
-          </defs>
-        )}
-
-        {/* Lower folded stem sweep */}
-        <path
-          d="M11 56 C13.5 41 19 31.5 29.5 31.5 L39.5 31.5 C32.5 35.8 25.2 42.6 21.8 53.5 L11 56 Z"
-          fill={monochrome ? "currentColor" : `url(#${stemGradId})`}
-          opacity={monochrome ? 0.85 : 1}
-        />
-
-        {/* Upper sculptural ribbon arc */}
-        <path
-          d="M15.5 26.5 C17.8 14.5 25.4 8 37.8 8 C48.4 8 55 14 53.6 23.2 C52.2 32.1 45.2 37.2 34.4 37.2 L23.8 37.2 C25.6 31.4 29.2 28.2 35.6 28.2 C40.8 28.2 43.8 25.8 44.3 22.1 C44.8 18.4 41.8 16.4 36.2 16.4 C29.8 16.4 25.4 19.6 22.8 26.5 L15.5 26.5 Z"
-          fill={monochrome ? "currentColor" : `url(#${mainGradId})`}
-        />
-
-        {/* Luminous bevel fold highlight */}
-        {!monochrome && (
-          <path
-            d="M28.8 31.5 L38.6 31.5 C44.8 31.5 49.4 28.6 52.1 24.4 C48.2 26.8 43.1 27.9 35.8 27.9 L29.6 27.9 Z"
-            fill={`url(#${foldGradId})`}
-            opacity="0.72"
-          />
-        )}
-      </svg>
-
-      {showWordmark && (
-        <span
-          className={cn(
-            "font-display text-lg font-semibold tracking-tight text-[var(--text-mist)]",
-            wordmarkClassName,
-          )}
-        >
-          Parsory
-        </span>
-      )}
+        className="block shrink-0 object-contain"
+        style={{ height: `${size}px`, width: "auto" }}
+      />
     </span>
   );
 }
