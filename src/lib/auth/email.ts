@@ -188,7 +188,7 @@ export function buildOtpHtmlEmail(
                 <tr>
                   <td class="p-px" style="padding:30px 32px 0 32px;">
                     <h1 class="p-h1 p-mist" style="margin:0 0 10px 0;font-family:${FONT_SANS};font-size:24px;line-height:30px;font-weight:700;letter-spacing:-0.025em;color:#FFFFFF;">Your sign-in code</h1>
-                    <p class="p-graphite" style="margin:0;font-family:${FONT_SANS};font-size:14px;line-height:22px;color:#9BA3B3;">Enter this code in Parsory to finish signing in. It unlocks your Fix-Pack ZIP downloads, monitored domains and API keys.</p>
+                    <p class="p-graphite" style="margin:0;font-family:${FONT_SANS};font-size:14px;line-height:22px;color:#9BA3B3;">Enter this verification code in Parsory to continue to your workspace.</p>
                   </td>
                 </tr>
 

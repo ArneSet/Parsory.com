@@ -75,6 +75,10 @@ describe("OTP email template", () => {
     expect(html).toContain(
       `Your Parsory verification code is ${code}. Valid for 10 minutes.`,
     );
+    expect(html).toContain(
+      "Enter this verification code in Parsory to continue to your workspace.",
+    );
+    expect(html).not.toContain("unlocks your Fix-Pack");
     expect(html).toContain("Parsory.com &mdash; An Orchspire Product");
     expect(html).toContain("Machine perception, made visible.");
     expect(html).toContain('href="https://staging.parsory.com"');
