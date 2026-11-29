@@ -93,6 +93,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-scroll-behavior="smooth"
       className={`${sora.variable} ${inter.variable} ${jetbrainsMono.variable} dark`}
     >
       <body className="flex min-h-screen flex-col bg-[#0B0B12] text-[#E6E9F5] antialiased">
