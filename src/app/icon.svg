@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="ribbonMain" x1="10%" y1="90%" x2="90%" y2="10%">
+      <stop offset="0%" stop-color="#6A5CFF"/>
+      <stop offset="52%" stop-color="#A855F7"/>
+      <stop offset="100%" stop-color="#FF8A3D"/>
+    </linearGradient>
+    <linearGradient id="ribbonFold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF8A3D"/>
+      <stop offset="100%" stop-color="#6A5CFF"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#0B0B12"/>
+  <!-- Freestanding folded Ribbon P (strictly no brackets) -->
+  <path d="M16 51 L24 15 C25.2 10.6 29 8.5 34.8 8.5 L42.5 8.5 C49.8 8.5 54 13.3 52.8 20.6 C51.6 27.6 45.8 32.5 37.8 32.5 L27.2 32.5 L23.4 51 Z" fill="url(#ribbonMain)"/>
+  <path d="M27.2 32.5 L37.8 32.5 C44.5 32.5 49.5 29 51.6 23.5 C46.8 26.8 40.5 27.2 32.5 27.2 L28.4 27.2 Z" fill="url(#ribbonFold)" opacity="0.85"/>
+  <path d="M29.8 16.5 L38.5 16.5 C41.9 16.5 43.8 18.4 43.2 21.4 C42.7 24.1 40.3 25.8 36.8 25.8 L27.9 25.8 Z" fill="#0B0B12"/>
+</svg>

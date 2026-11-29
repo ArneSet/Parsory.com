@@ -1,0 +1,216 @@
+name: Deploy Staging (Mac mini M4 ARM64)
+
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: parsory-staging
+  cancel-in-progress: false
+
+jobs:
+  build-arm64-images:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      web_image: ${{ steps.digests.outputs.web_image }}
+      worker_image: ${{ steps.digests.outputs.worker_image }}
+      commit_sha: ${{ github.sha }}
+    steps:
+      - name: Checkout staging commit
+        uses: actions/checkout@v4
+
+      - name: Compute lowercase GHCR image repository names
+        id: meta
+        run: |
+          REPO_LOWER="$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')"
+          echo "web_repo=ghcr.io/${REPO_LOWER}/parsory-web" >> "$GITHUB_OUTPUT"
+          echo "worker_repo=ghcr.io/${REPO_LOWER}/parsory-worker" >> "$GITHUB_OUTPUT"
+
+      - name: Set up QEMU (linux/arm64)
+        uses: docker/setup-qemu-action@v3
+        with:
+          image: tonistiigi/binfmt:latest
+          platforms: arm64
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push immutable ARM64 web image
+        id: web
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.web_repo }}:sha-${{ github.sha }}
+            ${{ steps.meta.outputs.web_repo }}:staging
+          cache-from: type=gha,scope=parsory-web-arm64
+          cache-to: type=gha,mode=max,scope=parsory-web-arm64
+
+      - name: Build and push immutable ARM64 Playwright worker image
+        id: worker
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile.worker
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.worker_repo }}:sha-${{ github.sha }}
+            ${{ steps.meta.outputs.worker_repo }}:staging
+          cache-from: type=gha,scope=parsory-worker-arm64
+          cache-to: type=gha,mode=max,scope=parsory-worker-arm64
+
+      - name: Export immutable digest references
+        id: digests
+        run: |
+          echo "web_image=${{ steps.meta.outputs.web_repo }}@${{ steps.web.outputs.digest }}" >> "$GITHUB_OUTPUT"
+          echo "worker_image=${{ steps.meta.outputs.worker_repo }}@${{ steps.worker.outputs.digest }}" >> "$GITHUB_OUTPUT"
+
+  deploy-staging:
+    runs-on: [self-hosted, macOS]
+    needs: build-arm64-images
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Checkout exact tested staging commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.build-arm64-images.outputs.commit_sha }}
+
+      - name: Configure isolated headless Docker config for macOS runner
+        run: |
+          for bin_dir in /usr/local/bin /opt/homebrew/bin /Applications/Docker.app/Contents/Resources/bin; do
+            if [ -d "$bin_dir" ]; then
+              echo "$bin_dir" >> "$GITHUB_PATH"
+            fi
+          done
+
+          CI_DOCKER_CFG="${RUNNER_TEMP}/docker-parsory-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          rm -rf "$CI_DOCKER_CFG"
+          mkdir -p "$CI_DOCKER_CFG/bin"
+          chmod 700 "$CI_DOCKER_CFG" "$CI_DOCKER_CFG/bin"
+
+          for sub in contexts cli-plugins; do
+            if [ -d "$HOME/.docker/$sub" ]; then
+              ln -s "$HOME/.docker/$sub" "$CI_DOCKER_CFG/$sub"
+            fi
+          done
+
+          PY_BIN="$(command -v python3 || echo /usr/bin/python3)"
+          {
+            printf '#!%s\n' "$PY_BIN"
+            cat <<'PY'
+          import json, os, pathlib, sys
+          store_path = pathlib.Path(__file__).resolve().parent.parent / ".creds.json"
+          def norm(url: str) -> str:
+              u = (url or "").strip()
+              for prefix in ("https://", "http://"):
+                  if u.lower().startswith(prefix):
+                      u = u[len(prefix):]
+              return u.rstrip("/").split("/")[0].lower()
+          def load() -> dict:
+              if not store_path.exists():
+                  return {}
+              try:
+                  return json.loads(store_path.read_text(encoding="utf-8"))
+              except Exception:
+                  return {}
+          def save(data: dict) -> None:
+              tmp = store_path.with_suffix(".tmp")
+              fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+              with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                  json.dump(data, fh)
+              os.replace(str(tmp), str(store_path))
+          cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+          if cmd == "store":
+              payload = json.loads(sys.stdin.read() or "{}")
+              srv = (payload.get("ServerURL") or "").strip()
+              entry = {"Username": payload.get("Username", ""), "Secret": payload.get("Secret", "")}
+              data = load()
+              if srv:
+                  data[srv] = entry
+                  data[norm(srv)] = entry
+              save(data)
+          elif cmd == "get":
+              target = sys.stdin.read().strip()
+              data = load()
+              entry = data.get(target) or data.get(norm(target))
+              if not entry:
+                  sys.stdout.write("credentials not found in native keychain\n")
+                  sys.exit(1)
+              sys.stdout.write(json.dumps({"ServerURL": target, "Username": entry["Username"], "Secret": entry["Secret"]}))
+          elif cmd == "erase":
+              target = sys.stdin.read().strip()
+              data = load()
+              data.pop(target, None)
+              data.pop(norm(target), None)
+              save(data)
+          elif cmd == "list":
+              data = load()
+              sys.stdout.write(json.dumps({norm(k): v.get("Username", "") for k, v in data.items()}))
+          else:
+              sys.stdout.write("0.1.0\n")
+          PY
+          } > "$CI_DOCKER_CFG/bin/docker-credential-chfile"
+          chmod 700 "$CI_DOCKER_CFG/bin/docker-credential-chfile"
+
+          python3 - "$HOME/.docker/config.json" "$CI_DOCKER_CFG/config.json" <<'PY'
+          import json, pathlib, sys
+          src, dst = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+          cfg = {}
+          if src.exists():
+              try:
+                  cfg = json.loads(src.read_text(encoding="utf-8"))
+              except Exception:
+                  cfg = {}
+          cfg["credsStore"] = "chfile"
+          cfg.pop("credHelpers", None)
+          cfg.pop("auths", None)
+          dst.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+          PY
+          chmod 600 "$CI_DOCKER_CFG/config.json"
+          echo "$CI_DOCKER_CFG/bin" >> "$GITHUB_PATH"
+          echo "DOCKER_CONFIG=$CI_DOCKER_CFG" >> "$GITHUB_ENV"
+
+      - name: Log in to GHCR on Mac mini runner (headless)
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Deploy immutable Staging digest, run Drizzle migrations & smoke checks
+        env:
+          WEB_IMAGE: ${{ needs.build-arm64-images.outputs.web_image }}
+          WORKER_IMAGE: ${{ needs.build-arm64-images.outputs.worker_image }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          PARSORY_FROM_EMAIL: ${{ secrets.PARSORY_FROM_EMAIL || vars.PARSORY_FROM_EMAIL }}
+        run: |
+          chmod +x infra/scripts/*.sh
+          bash infra/scripts/deploy-staging.sh
+
+      - name: Clean up temporary headless Docker config
+        if: always()
+        run: |
+          if [ -n "${DOCKER_CONFIG:-}" ]; then
+            case "$DOCKER_CONFIG" in
+              "${RUNNER_TEMP}"/*) rm -rf "$DOCKER_CONFIG" ;;
+            esac
+          fi

@@ -1,0 +1,96 @@
+services:
+  postgres:
+    extends:
+      file: base.yml
+      service: postgres
+    container_name: parsory-postgres-staging
+    env_file:
+      - path: ../../.env.staging
+        required: false
+    volumes:
+      - parsory-pg-staging:/var/lib/postgresql/data
+    networks:
+      - parsory-staging-net
+    mem_limit: 512m
+    cpus: 1.0
+
+  redis:
+    extends:
+      file: base.yml
+      service: redis
+    container_name: parsory-redis-staging
+    env_file:
+      - path: ../../.env.staging
+        required: false
+    volumes:
+      - parsory-redis-staging:/data
+    networks:
+      - parsory-staging-net
+    mem_limit: 256m
+    cpus: 0.5
+
+  web:
+    extends:
+      file: base.yml
+      service: web
+    image: ${WEB_IMAGE:-ghcr.io/arneset/parsory.com/parsory-web:staging}
+    container_name: parsory-web-staging
+    env_file:
+      - path: ../../.env.staging
+        required: false
+    environment:
+      NODE_ENV: production
+      APP_ENV: staging
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://staging.parsory.com}
+      APP_ORIGIN: ${APP_ORIGIN:-https://staging.parsory.com}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      PARSORY_FROM_EMAIL: ${PARSORY_FROM_EMAIL:-Parsory <noreply@parsory.com>}
+    ports:
+      - "127.0.0.1:${PARSORY_STAGING_PORT:-8111}:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - parsory-staging-net
+    mem_limit: 1024m
+    cpus: 2.0
+
+  worker:
+    extends:
+      file: base.yml
+      service: worker
+    image: ${WORKER_IMAGE:-ghcr.io/arneset/parsory.com/parsory-worker:staging}
+    container_name: parsory-worker-staging
+    env_file:
+      - path: ../../.env.staging
+        required: false
+    environment:
+      NODE_ENV: production
+      APP_ENV: staging
+      SCAN_WORKER_CONCURRENCY: ${SCAN_WORKER_CONCURRENCY:-3}
+      SCAN_TIMEOUT_MS: ${SCAN_TIMEOUT_MS:-15000}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    networks:
+      - parsory-staging-net
+    mem_limit: 1536m
+    cpus: 2.0
+
+volumes:
+  parsory-pg-staging:
+    name: parsory-pg-staging
+  parsory-redis-staging:
+    name: parsory-redis-staging
+
+networks:
+  parsory-staging-net:
+    name: parsory-staging-net
+    driver: bridge

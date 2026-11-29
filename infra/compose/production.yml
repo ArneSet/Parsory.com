@@ -1,0 +1,96 @@
+services:
+  postgres:
+    extends:
+      file: base.yml
+      service: postgres
+    container_name: parsory-postgres-prod
+    env_file:
+      - path: ../../.env.prod
+        required: false
+    volumes:
+      - parsory-pg-prod:/var/lib/postgresql/data
+    networks:
+      - parsory-prod-net
+    mem_limit: 1024m
+    cpus: 2.0
+
+  redis:
+    extends:
+      file: base.yml
+      service: redis
+    container_name: parsory-redis-prod
+    env_file:
+      - path: ../../.env.prod
+        required: false
+    volumes:
+      - parsory-redis-prod:/data
+    networks:
+      - parsory-prod-net
+    mem_limit: 512m
+    cpus: 1.0
+
+  web:
+    extends:
+      file: base.yml
+      service: web
+    image: ${WEB_IMAGE:-ghcr.io/arneset/parsory.com/parsory-web:latest}
+    container_name: parsory-web-prod
+    env_file:
+      - path: ../../.env.prod
+        required: false
+    environment:
+      NODE_ENV: production
+      APP_ENV: production
+      COOKIE_SECURE: "true"
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://parsory.com}
+      APP_ORIGIN: ${APP_ORIGIN:-https://parsory.com}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      PARSORY_FROM_EMAIL: ${PARSORY_FROM_EMAIL:-Parsory <noreply@parsory.com>}
+    ports:
+      - "127.0.0.1:${PARSORY_PROD_PORT:-8110}:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - parsory-prod-net
+    mem_limit: 1536m
+    cpus: 2.0
+
+  worker:
+    extends:
+      file: base.yml
+      service: worker
+    image: ${WORKER_IMAGE:-ghcr.io/arneset/parsory.com/parsory-worker:latest}
+    container_name: parsory-worker-prod
+    env_file:
+      - path: ../../.env.prod
+        required: false
+    environment:
+      NODE_ENV: production
+      APP_ENV: production
+      SCAN_WORKER_CONCURRENCY: ${SCAN_WORKER_CONCURRENCY:-4}
+      SCAN_TIMEOUT_MS: ${SCAN_TIMEOUT_MS:-15000}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    networks:
+      - parsory-prod-net
+    mem_limit: 2048m
+    cpus: 2.0
+
+volumes:
+  parsory-pg-prod:
+    name: parsory-pg-prod
+  parsory-redis-prod:
+    name: parsory-redis-prod
+
+networks:
+  parsory-prod-net:
+    name: parsory-prod-net
+    driver: bridge
