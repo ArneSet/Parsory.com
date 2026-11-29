@@ -18,13 +18,13 @@ export function renderParsoryBadgeSvg(params: {
   let labelSuffix = "Not Scanned";
 
   if (clamped !== null) {
-    if (clamped >= 80) {
+    if (clamped >= 85) {
       accentColor = "#34D399"; // Signal Mint
       labelSuffix = `${clamped}/100 Agent-Ready`;
-    } else if (clamped >= 60) {
+    } else if (clamped >= 65) {
       accentColor = "#6A5CFF"; // Electric Indigo
-      labelSuffix = `${clamped}/100 Agent-Ready`;
-    } else if (clamped >= 40) {
+      labelSuffix = `${clamped}/100 Good`;
+    } else if (clamped >= 45) {
       accentColor = "#FF8A3D"; // Ember Amber
       labelSuffix = `${clamped}/100 Needs Signals`;
     } else {

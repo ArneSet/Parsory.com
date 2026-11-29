@@ -219,11 +219,23 @@ describe("Deterministic Analyzer, Fix-Pack ZIP & Badge SVG", () => {
     expect(ssrCheck?.score).toBeLessThanOrEqual(3);
   });
 
-  it("renders valid Obsidian + Signal Mint SVG badges", () => {
-    const svg = renderParsoryBadgeSvg({ domain: "example.com", score: 94 });
-    expect(svg).toContain("<svg");
-    expect(svg).toContain("94/100 Agent-Ready");
-    expect(svg).toContain("#34D399");
-    expect(svg).toContain("#0B0B12");
+  it("renders valid Obsidian + Signal Mint SVG badges across unified 85/65/45 tiers", () => {
+    const ready = renderParsoryBadgeSvg({ domain: "example.com", score: 94 });
+    expect(ready).toContain("<svg");
+    expect(ready).toContain("94/100 Agent-Ready");
+    expect(ready).toContain("#34D399");
+    expect(ready).toContain("#0B0B12");
+
+    const good = renderParsoryBadgeSvg({ domain: "example.com", score: 72 });
+    expect(good).toContain("72/100 Good");
+    expect(good).toContain("#6A5CFF");
+
+    const signals = renderParsoryBadgeSvg({ domain: "example.com", score: 50 });
+    expect(signals).toContain("50/100 Needs Signals");
+    expect(signals).toContain("#FF8A3D");
+
+    const blind = renderParsoryBadgeSvg({ domain: "example.com", score: 41 });
+    expect(blind).toContain("41/100 Agent-Blind");
+    expect(blind).toContain("#F43F5E");
   });
 });
