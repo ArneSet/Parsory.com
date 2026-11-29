@@ -418,6 +418,37 @@ code, pre, .font-mono {
   }
 }
 
+/* Narrative swap: content rises into place when the active layer changes */
+@keyframes parsory-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.parsory-rise-in {
+  animation: parsory-rise-in 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Telemetry meters fill from the left */
+@keyframes parsory-bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.parsory-bar-grow {
+  transform-origin: left center;
+  animation: parsory-bar-grow 900ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+
 ::selection {
   background-color: rgba(106, 92, 255, 0.35);
   color: #E6E9F5;
@@ -434,6 +465,8 @@ code, pre, .font-mono {
   .parsory-breathe,
   .parsory-scroll-cue-dot,
   .parsory-css-sweep,
+  .parsory-rise-in,
+  .parsory-bar-grow,
   .parsory-halo:focus-within::after,
   .parsory-halo:focus-within::before,
   .parsory-halo[data-active="true"]::after,

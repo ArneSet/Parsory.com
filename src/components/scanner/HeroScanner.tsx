@@ -3,6 +3,7 @@
 import { Fragment, type FormEvent } from "react";
 import dynamic from "next/dynamic";
 import { AlertTriangle, ArrowRight, Link2, ShieldCheck } from "lucide-react";
+import { HERO_SCAN_INPUT_ID } from "@/components/scanner/hero-scan-target";
 import { PipelineProgressBar } from "@/components/scanner/PipelineProgressBar";
 import { useScanLauncher } from "@/hooks/useScanLauncher";
 import { cn } from "@/lib/utils/cn";
@@ -16,9 +17,6 @@ const HeroAmbientCanvas = dynamic(
     ),
   { ssr: false },
 );
-
-// Stable id so later CTAs can `document.getElementById(...)` scroll & focus it.
-const HERO_SCAN_INPUT_ID = "hero-scan-url-input";
 
 const DEMO_TARGETS = ["stripe.com", "linear.app", "vercel.com", "example.com"] as const;
 
