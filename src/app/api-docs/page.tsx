@@ -79,7 +79,7 @@ done
 
 SCORE=$(curl -sS "https://parsory.com/api/scan/$SCAN_ID" | jq -r '.scan.agentReadabilityScore // 0')
 echo "Agent Readability: $SCORE/100"
-[ "$SCORE" -ge 85 ] || { echo "Below the Excellent tier (85)"; exit 1; }`;
+[ "$SCORE" -ge 85 ] || { echo "Below the Agent-Ready tier (85)"; exit 1; }`;
 
 const QUICK_FACTS = [
   { label: "Base URL", value: "https://parsory.com" },
@@ -319,7 +319,7 @@ export default function ApiDocsPage() {
             Fail a release when agent readability drops
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-[#9BA3B3]">
-            Queue a scan, poll until it finishes, then gate the pipeline on the Excellent tier. Requires{" "}
+            Queue a scan, poll until it finishes, then gate the pipeline on the Agent-Ready tier. Requires{" "}
             <code className="font-mono text-[#C9CEDB]">curl</code> and <code className="font-mono text-[#C9CEDB]">jq</code>.
           </p>
           <CodeBlock className="mt-4" label="ci/parsory-gate.sh" language="shell" code={CI_SCRIPT} lineNumbers />

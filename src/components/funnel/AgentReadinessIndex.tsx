@@ -1,7 +1,8 @@
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { formatRelativeTime } from "@/lib/utils/url";
+import { clampScore, getScoreTier, SCORE_TIERS } from "@/components/score/score-tier";
+import { RelativeTime } from "@/components/ui/RelativeTime";
 
 /** Shape of the public-scan rows selected on the home page. */
 export interface PublicIndexEntry {
@@ -11,19 +12,6 @@ export interface PublicIndexEntry {
   metadataIntegrityScore: number | null;
   nodeCount: number | null;
   completedAt: Date | null;
-}
-
-const SCORE_TIERS = [
-  { min: 85, label: "Agent-Ready", ink: "#34D399", accent: "#34D399" },
-  { min: 65, label: "Partially Ready", ink: "#A9A1FF", accent: "#6A5CFF" },
-  { min: 45, label: "Needs Signals", ink: "#FF8A3D", accent: "#FF8A3D" },
-  { min: 0, label: "Agent-Blind", ink: "#F43F5E", accent: "#F43F5E" },
-] as const;
-
-type ScoreTier = (typeof SCORE_TIERS)[number];
-
-function tierFor(score: number): ScoreTier {
-  return SCORE_TIERS.find((tier) => score >= tier.min) ?? SCORE_TIERS[3];
 }
 
 /** Latest report per domain, ranked by score (most recent wins ties). */
@@ -94,8 +82,8 @@ export function AgentReadinessIndex({ scans }: { scans: PublicIndexEntry[] }) {
           </div>
           <ol className="flex flex-col gap-1.5">
             {ranked.map((item, index) => {
-              const score = item.agentReadabilityScore ?? 0;
-              const tier = tierFor(score);
+              const score = clampScore(item.agentReadabilityScore);
+              const tier = getScoreTier(score);
               const scannedAt = item.completedAt?.toISOString() ?? null;
               return (
                 <li key={item.id}>
@@ -133,7 +121,7 @@ export function AgentReadinessIndex({ scans }: { scans: PublicIndexEntry[] }) {
                       <span aria-hidden="true" className="text-[#9BA3B3]/40">&middot;</span>
                       <span>{(item.nodeCount ?? 0).toLocaleString("en-US")} nodes</span>
                       <span aria-hidden="true" className="text-[#9BA3B3]/40">&middot;</span>
-                      <time dateTime={scannedAt ?? undefined}>{formatRelativeTime(scannedAt)}</time>
+                      <RelativeTime iso={scannedAt} />
                     </span>
 
                     <span className="flex flex-col items-end gap-1.5">

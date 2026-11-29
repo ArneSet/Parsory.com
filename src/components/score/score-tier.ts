@@ -1,5 +1,5 @@
 export interface ScoreTier {
-  key: "excellent" | "good" | "needs-signals" | "agent-blind";
+  key: "agent-ready" | "good" | "needs-signals" | "agent-blind";
   label: string;
   /** Inclusive lower bound of the tier (0-100 scale). */
   min: number;
@@ -9,9 +9,9 @@ export interface ScoreTier {
   ink: string;
 }
 
-/** Agent-readability tiers used across reports and the dashboard. */
+/** Agent-readability tiers shared across the landing index, reports, dashboard and badges. */
 export const SCORE_TIERS = [
-  { key: "excellent", label: "Excellent", min: 85, accent: "#34D399", ink: "#34D399" },
+  { key: "agent-ready", label: "Agent-Ready", min: 85, accent: "#34D399", ink: "#34D399" },
   { key: "good", label: "Good", min: 65, accent: "#6A5CFF", ink: "#A9A1FF" },
   { key: "needs-signals", label: "Needs Signals", min: 45, accent: "#FF8A3D", ink: "#FF8A3D" },
   { key: "agent-blind", label: "Agent-Blind", min: 0, accent: "#F43F5E", ink: "#FB7185" },
