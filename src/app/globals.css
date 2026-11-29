@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+:root {
+  --bg-obsidian: #0B0B12;
+  --bg-slate: #131320;
+  --bg-elevated: #1A1A2E;
+  --brand-indigo: #6A5CFF;
+  --brand-aurora: #A855F7;
+  --brand-ember: #FF8A3D;
+  --signal-mint: #34D399;
+  --signal-danger: #F43F5E;
+  --text-mist: #E6E9F5;
+  --text-graphite: #9BA3B3;
+  --border-subtle: rgba(155, 163, 179, 0.14);
+}
+
+@theme inline {
+  --color-obsidian: var(--bg-obsidian);
+  --color-slate-panel: var(--bg-slate);
+  --color-elevated: var(--bg-elevated);
+  --color-brand-indigo: var(--brand-indigo);
+  --color-brand-aurora: var(--brand-aurora);
+  --color-brand-ember: var(--brand-ember);
+  --color-signal-mint: var(--signal-mint);
+  --color-signal-danger: var(--signal-danger);
+  --color-mist: var(--text-mist);
+  --color-graphite: var(--text-graphite);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background-color: var(--bg-obsidian);
+  color: var(--text-mist);
+  color-scheme: dark;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--bg-obsidian);
+  color: var(--text-mist);
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
+}
+
+code, pre, .font-mono {
+  font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+.parsory-panel {
+  background-color: var(--bg-slate);
+  border: 1px solid var(--border-subtle);
+}
+
+.parsory-elevated {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.parsory-gradient-text {
+  background: linear-gradient(90deg, var(--brand-indigo) 0%, var(--brand-aurora) 52%, var(--brand-ember) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.parsory-hero-glow {
+  background:
+    radial-gradient(640px 260px at 35% 15%, rgba(106, 92, 255, 0.22), transparent 70%),
+    radial-gradient(520px 240px at 70% 25%, rgba(255, 138, 61, 0.14), transparent 70%),
+    radial-gradient(480px 220px at 50% 45%, rgba(168, 85, 247, 0.12), transparent 75%);
+}
+
+::selection {
+  background-color: rgba(106, 92, 255, 0.35);
+  color: #E6E9F5;
+}

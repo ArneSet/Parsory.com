@@ -1,0 +1,53 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: parsory-postgres-dev
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-parsory}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-parsory_local_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-parsory_dev}
+    ports:
+      - "127.0.0.1:${PARSORY_DEV_PG_PORT:-5442}:5432"
+    volumes:
+      - parsory-pg-dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-parsory} -d ${POSTGRES_DB:-parsory_dev}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - parsory-dev-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: parsory-redis-dev
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command: ["sh", "-c", "redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-parsory_local_redis_password}
+    ports:
+      - "127.0.0.1:${PARSORY_DEV_REDIS_PORT:-6389}:6379"
+    volumes:
+      - parsory-redis-dev:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - parsory-dev-net
+
+volumes:
+  parsory-pg-dev:
+    name: parsory-pg-dev
+  parsory-redis-dev:
+    name: parsory-redis-dev
+
+networks:
+  parsory-dev-net:
+    name: parsory-dev-net

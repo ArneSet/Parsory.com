@@ -1,0 +1,221 @@
+/**
+ * Shared Phase 1 <-> Phase 2 TypeScript Contracts for Parsory.
+ *
+ * Phase 2 (Claude Fable 5.2) consumes these exact types across UI components,
+ * hooks, and WebGL visualizations without changing any API route or DB schema.
+ */
+
+export type ScanStatus =
+  | "queued"
+  | "parse"
+  | "perceive"
+  | "analyze"
+  | "signalize"
+  | "completed"
+  | "failed";
+
+export type PipelineStage = "parse" | "perceive" | "analyze" | "signalize";
+
+export type FilterMode = "full" | "dom" | "signals" | "agent";
+
+export type CheckStatus = "pass" | "warn" | "fail";
+
+export type CheckCategory =
+  | "discovery"
+  | "rendering"
+  | "semantics"
+  | "metadata"
+  | "signals";
+
+export interface ScanCheck {
+  id: string;
+  label: string;
+  category: CheckCategory;
+  score: number;
+  maxScore: number;
+  status: CheckStatus;
+  summary: string;
+  fixHint: string;
+}
+
+export interface MetadataChecks {
+  title: boolean;
+  canonicalUrl: boolean;
+  openGraph: boolean;
+  structuredData: boolean;
+  details: Record<string, string | null>;
+}
+
+export interface DomTreeNode {
+  tag: string;
+  selector: string;
+  role: string;
+  nodeCount: number;
+  tokenEstimate: number;
+  children: DomTreeNode[];
+}
+
+export type EntityType =
+  | "Organization"
+  | "Product"
+  | "Pricing"
+  | "Schema"
+  | "URL"
+  | "Concept";
+
+export interface EntityItem {
+  type: EntityType;
+  label: string;
+  value?: string;
+  verified: boolean;
+}
+
+export interface ContentSignals {
+  textClarity: number;
+  structure: number;
+  semanticDensity: number;
+  actionability: number;
+}
+
+export interface AiBotPolicy {
+  bot: string;
+  allowed: boolean;
+  rule: string;
+}
+
+export interface MachineOutputJson {
+  parsoryVersion: string;
+  scannedAt: string;
+  url: string;
+  domain: string;
+  title: string | null;
+  description: string | null;
+  canonicalUrl: string | null;
+  language: string | null;
+  scores: {
+    agentReadability: number;
+    metadataIntegrity: number;
+  };
+  signals: ContentSignals;
+  telemetry: {
+    ttfbMs: number;
+    httpStatus: number;
+    nodeCount: number;
+    tokenEstimate: number;
+    rawTextLength: number;
+    renderedTextLength: number;
+    ssrRetentionRatio: number;
+    wafOrChallengeDetected: boolean;
+    supportsMarkdownAccept: boolean;
+    hasLlmsTxt: boolean;
+    hasLlmsFullTxt: boolean;
+    hasSitemapXml: boolean;
+    hasAgentManifest: boolean;
+  };
+  aiCrawlerPolicy: AiBotPolicy[];
+  entities: EntityItem[];
+  schemaTypes: string[];
+  headings: Array<{ level: number; text: string }>;
+  keyLinks: Array<{ label: string; href: string }>;
+  summaryExcerpt: string;
+}
+
+export interface ScanResult {
+  id: string;
+  userId: string | null;
+  targetUrl: string;
+  normalizedDomain: string;
+  status: ScanStatus;
+  filterMode: FilterMode;
+  agentReadabilityScore: number | null;
+  metadataIntegrityScore: number | null;
+  nodeCount: number | null;
+  durationMs: number | null;
+  errorMessage: string | null;
+  checks: ScanCheck[] | null;
+  metadataChecks: MetadataChecks | null;
+  domTree: DomTreeNode | null;
+  entities: EntityItem[] | null;
+  contentSignals: ContentSignals | null;
+  machineOutputJson: MachineOutputJson | null;
+  generatedLlmsTxt: string | null;
+  isPublic: boolean;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export interface ScanStreamEvent {
+  scanId: string;
+  status: ScanStatus;
+  stage?: PipelineStage;
+  progress: number;
+  message: string;
+  timestamp: string;
+  errorMessage?: string | null;
+}
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  plan: "free" | "pro";
+  createdAt: string;
+  lastLoginAt: string | null;
+}
+
+export interface ProjectSummary {
+  id: string;
+  domain: string;
+  rootUrl: string;
+  scanFrequency: "manual" | "weekly";
+  lastScanId: string | null;
+  lastScore: number | null;
+  alertEmailEnabled: boolean;
+  createdAt: string;
+}
+
+export interface ApiKeySummary {
+  id: string;
+  name: string;
+  keyPrefix: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+}
+
+export const PIPELINE_STAGES: Array<{
+  id: PipelineStage;
+  label: string;
+  description: string;
+}> = [
+  {
+    id: "parse",
+    label: "Parse",
+    description: "Fetching raw HTTP, robots.txt AI policies, llms.txt & discovery manifests",
+  },
+  {
+    id: "perceive",
+    label: "Perceive",
+    description: "Rendering hydrated DOM in sandboxed Chromium & measuring SSR retention",
+  },
+  {
+    id: "analyze",
+    label: "Analyze",
+    description: "Scoring 10 deterministic checks, Schema.org, entities & semantic density",
+  },
+  {
+    id: "signalize",
+    label: "Signalize",
+    description: "Synthesizing machine-readable JSON & deployment-ready llms.txt",
+  },
+];
+
+export const FILTER_MODES: Array<{
+  id: FilterMode;
+  label: string;
+  shortLabel: string;
+}> = [
+  { id: "full", label: "Full Analysis", shortLabel: "Full Analysis" },
+  { id: "dom", label: "DOM & Structure", shortLabel: "DOM & Structure" },
+  { id: "signals", label: "Content Signals", shortLabel: "Content Signals" },
+  { id: "agent", label: "Agent View", shortLabel: "Agent View" },
+];
