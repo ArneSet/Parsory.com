@@ -3,65 +3,35 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  AlertTriangle,
-  Bell,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Download,
-  ExternalLink,
-  Globe,
-  RefreshCw,
-  Share2,
-  ShieldAlert,
-  Sparkles,
-  XCircle,
-} from "lucide-react";
-import { ApertureSpinner } from "@/components/brand/ApertureSpinner";
+import { AlertTriangle, ArrowRight, BellRing, Gauge, RefreshCw, ShieldAlert, Tags } from "lucide-react";
+import { AuditBreakdown } from "@/components/results/AuditBreakdown";
 import { BadgeEmbedCard } from "@/components/results/BadgeEmbedCard";
+import { ContentSignalsPanel } from "@/components/results/ContentSignalsPanel";
+import { CoreSignalsCard } from "@/components/results/CoreSignalsCard";
+import { CrawlerPolicyMatrix } from "@/components/results/CrawlerPolicyMatrix";
 import { DomTreeExplorer } from "@/components/results/DomTreeExplorer";
+import { EntityExtractionPanel } from "@/components/results/EntityExtractionPanel";
+import { LiveScanChamber } from "@/components/results/LiveScanChamber";
 import { MachineOutputTabs } from "@/components/results/MachineOutputTabs";
-import { PipelineProgressBar } from "@/components/scanner/PipelineProgressBar";
+import { PerceptionBlockers } from "@/components/results/PerceptionBlockers";
+import { ReportHeader } from "@/components/results/ReportHeader";
+import { TelemetryScoreCard } from "@/components/results/TelemetryScoreCard";
+import { GHOST_BUTTON, PRIMARY_BUTTON, PRIMARY_BUTTON_SHINE } from "@/components/ui/buttons";
+import { PANEL_CLASS } from "@/components/ui/panel";
 import { useAuthModal } from "@/hooks/useAuthModal";
 import { useScanStream } from "@/hooks/useScanStream";
 import { cn } from "@/lib/utils/cn";
-import { formatDuration, formatRelativeTime } from "@/lib/utils/url";
-import type { ScanResult } from "@/types/scan";
+import type { ScanResult, ScanStatus } from "@/types/scan";
 
-function getScoreBadge(score: number): {
-  label: string;
-  colorClass: string;
-  barColor: string;
-} {
-  if (score >= 85) {
-    return {
-      label: "Excellent",
-      colorClass: "border-[#34D399]/40 bg-[#34D399]/10 text-[#34D399]",
-      barColor: "#34D399",
-    };
-  }
-  if (score >= 65) {
-    return {
-      label: "Good",
-      colorClass: "border-[#6A5CFF]/40 bg-[#6A5CFF]/15 text-[#A855F7]",
-      barColor: "#6A5CFF",
-    };
-  }
-  if (score >= 45) {
-    return {
-      label: "Needs Signals",
-      colorClass: "border-[#FF8A3D]/40 bg-[#FF8A3D]/15 text-[#FF8A3D]",
-      barColor: "#FF8A3D",
-    };
-  }
-  return {
-    label: "Agent-Blind",
-    colorClass: "border-[#F43F5E]/40 bg-[#F43F5E]/15 text-[#F43F5E]",
-    barColor: "#F43F5E",
-  };
-}
+const STATUS_RANK: Record<ScanStatus, number> = {
+  queued: 0,
+  parse: 1,
+  perceive: 2,
+  analyze: 3,
+  signalize: 4,
+  completed: 5,
+  failed: 5,
+};
 
 export interface ScanResultsViewProps {
   initialScan: ScanResult;
@@ -83,7 +53,6 @@ export function ScanResultsView({ initialScan }: ScanResultsViewProps) {
   const [monitoredMessage, setMonitoredMessage] = useState<string | null>(null);
   const [downloadingFixPack, setDownloadingFixPack] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [expandedChecks, setExpandedChecks] = useState(true);
 
   const triggerFixPackDownload = async () => {
     setActionError(null);
@@ -230,506 +199,208 @@ export function ScanResultsView({ initialScan }: ScanResultsViewProps) {
     }
   };
 
-  // LIVE IN-PROGRESS STATE
-  if (isLive) {
-    return (
-      <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6">
-        <div className="rounded-2xl border border-[rgba(155,163,179,0.18)] bg-[#131320] p-8 text-center">
-          <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl border border-[#6A5CFF]/40 bg-[#0B0B12]">
-            <ApertureSpinner size={30} spinning />
-          </div>
-          <p className="font-mono text-xs uppercase tracking-widest text-[#A855F7]">
-            Live Deterministic Scan
-          </p>
-          <h1 className="mt-2 font-display text-2xl font-bold text-[#E6E9F5]">
-            Scanning {scan.normalizedDomain}
-          </h1>
-          <p className="mt-1 font-mono text-xs text-[#9BA3B3]">{scan.targetUrl}</p>
+  // The hook prefers its last SSE event over newer polled snapshots, so a
+  // stream that drops mid-scan (60s server cap, proxies) would pin the view in
+  // the live state. Take whichever source has progressed further, and keep the
+  // chamber up until the final snapshot (with completedAt) has loaded.
+  const liveStatus = STATUS_RANK[scan.status] > STATUS_RANK[currentStatus] ? scan.status : currentStatus;
+  const finalizing = scan.status === "completed" && !scan.completedAt;
+  const showChamber = (isLive && scan.status !== "completed" && scan.status !== "failed") || finalizing;
 
-          <div className="mt-8">
-            <PipelineProgressBar
-              currentStatus={currentStatus}
-              statusMessage={
-                streamEvent?.message ||
-                "Executing SSRF-hardened scan stages in sandboxed worker..."
-              }
-            />
-          </div>
-        </div>
-      </div>
-    );
+  // LIVE IN-PROGRESS STATE
+  if (showChamber) {
+    return <LiveScanChamber scan={scan} currentStatus={liveStatus} streamEvent={streamEvent} />;
   }
 
   // FAILED STATE
   if (scan.status === "failed") {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
-        <div className="rounded-2xl border border-[#F43F5E]/40 bg-[#131320] p-8">
-          <div className="flex items-start gap-4">
-            <ShieldAlert className="h-7 w-7 shrink-0 text-[#F43F5E]" />
-            <div>
-              <h1 className="font-display text-xl font-bold text-[#E6E9F5]">
-                Scan Failed for {scan.normalizedDomain}
+      <div className="mx-auto w-full max-w-3xl px-4 pb-20 pt-10 sm:px-6 sm:pt-16">
+        <section
+          aria-labelledby="scan-failed-title"
+          className={cn(PANEL_CLASS, "isolate rounded-[2rem] border-[#F43F5E]/25 p-6 sm:p-9")}
+        >
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit]">
+            <div className="absolute inset-0 bg-[radial-gradient(55%_70%_at_0%_0%,rgba(244,63,94,0.16),transparent_65%)]" />
+            <div className="parsory-noise absolute inset-0" />
+          </div>
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+            <span
+              aria-hidden="true"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#F43F5E]/40 bg-[#F43F5E]/10 text-[#FB7185] shadow-[0_0_26px_-8px_rgba(244,63,94,0.9)]"
+            >
+              <ShieldAlert className="h-6 w-6" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#FB7185]">Scan failed</p>
+              <h1 id="scan-failed-title" className="mt-2 font-display text-xl font-bold text-[#E6E9F5] sm:text-2xl">
+                We couldn&apos;t complete the scan for <span className="[overflow-wrap:anywhere]">{scan.normalizedDomain}</span>
               </h1>
-              <p className="mt-1 font-mono text-xs text-[#9BA3B3]">
-                {scan.targetUrl}
-              </p>
-              <p className="mt-4 rounded-xl border border-[#F43F5E]/30 bg-[#F43F5E]/10 px-4 py-3 text-sm text-[#F43F5E]">
+              <p className="mt-1 truncate font-mono text-xs text-[#9BA3B3]">{scan.targetUrl}</p>
+              <p
+                role="alert"
+                className="mt-5 break-words rounded-xl border border-[#F43F5E]/30 bg-[#F43F5E]/[0.08] px-4 py-3 font-mono text-xs leading-relaxed text-[#FB7185]"
+              >
                 {scan.errorMessage || "Unable to complete scan."}
               </p>
-              <div className="mt-6 flex flex-wrap gap-3">
+              {actionError && (
+                <p role="alert" className="mt-3 text-xs text-[#FB7185]">
+                  {actionError}
+                </p>
+              )}
+              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
                 <button
                   type="button"
+                  disabled={rescanning}
                   onClick={() => void handleRescan()}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#6A5CFF] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#5B4DF0]"
+                  className={cn(PRIMARY_BUTTON, "h-11 px-5 text-sm")}
                 >
-                  <RefreshCw className="h-4 w-4" />
-                  <span>Try Again</span>
+                  <span aria-hidden="true" className={PRIMARY_BUTTON_SHINE} />
+                  <RefreshCw aria-hidden="true" className={cn("relative h-4 w-4", rescanning && "animate-spin motion-reduce:animate-none")} />
+                  <span className="relative">{rescanning ? "Restarting…" : "Try Again"}</span>
                 </button>
-                <Link
-                  href="/"
-                  className="inline-flex items-center gap-2 rounded-xl border border-[rgba(155,163,179,0.2)] bg-[#0B0B12] px-4 py-2.5 text-sm font-medium text-[#E6E9F5] hover:border-[#6A5CFF]"
-                >
+                <Link href="/" className={cn(GHOST_BUTTON, "h-11 px-5 text-sm")}>
                   Scan Another URL
                 </Link>
               </div>
             </div>
           </div>
-        </div>
+        </section>
       </div>
     );
   }
 
-  const readability = scan.agentReadabilityScore ?? 0;
-  const metadata = scan.metadataIntegrityScore ?? 0;
-  const readabilityBadge = getScoreBadge(readability);
-  const metadataBadge = getScoreBadge(metadata);
+  const checks = scan.checks ?? [];
+  const passedChecks = checks.filter((check) => check.status === "pass").length;
+  const metadataChecks = scan.metadataChecks;
+  const verifiedSignals = [
+    metadataChecks?.title,
+    metadataChecks?.canonicalUrl,
+    metadataChecks?.openGraph,
+    metadataChecks?.structuredData,
+  ].filter(Boolean).length;
 
-  const metaItems = [
-    { label: "Title", ok: Boolean(scan.metadataChecks?.title) },
-    { label: "Canonical URL", ok: Boolean(scan.metadataChecks?.canonicalUrl) },
-    { label: "Open Graph", ok: Boolean(scan.metadataChecks?.openGraph) },
-    { label: "Structured Data", ok: Boolean(scan.metadataChecks?.structuredData) },
-  ];
-
-  const signalRows = [
-    { label: "Text Clarity", value: scan.contentSignals?.textClarity ?? 0 },
-    { label: "Structure", value: scan.contentSignals?.structure ?? 0 },
-    { label: "Semantic Density", value: scan.contentSignals?.semanticDensity ?? 0 },
-    { label: "Actionability (CTAs)", value: scan.contentSignals?.actionability ?? 0 },
-  ];
-
-  const topBlockers = (scan.checks ?? []).filter((c) => c.status !== "pass").slice(0, 3);
+  // Costliest failing checks first (largest point gap), stable within ties.
+  const topBlockers = checks
+    .filter((check) => check.status !== "pass")
+    .sort((a, b) => b.maxScore - b.score - (a.maxScore - a.score))
+    .slice(0, 3);
 
   return (
     <div
       data-phase2-slot="scan-results-view"
-      className="mx-auto max-w-6xl space-y-5 px-4 py-8 sm:px-6"
+      className="relative isolate mx-auto w-full max-w-7xl px-4 pb-20 pt-6 sm:px-6 sm:pt-8"
     >
-      {/* Header Bar */}
-      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-[rgba(155,163,179,0.16)] bg-[#131320] p-5 lg:flex-row lg:items-center">
-        <div className="flex min-w-0 items-center gap-3.5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#6A5CFF]/35 bg-[#0B0B12] text-[#6A5CFF]">
-            <Globe className="h-5 w-5" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <a
-                href={scan.targetUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="truncate font-mono text-sm font-semibold text-[#E6E9F5] hover:text-[#A855F7] sm:text-base"
-              >
-                {scan.targetUrl}
-              </a>
-              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#9BA3B3]" />
-            </div>
-            <p className="mt-0.5 font-mono text-xs text-[#9BA3B3]">
-              Scanned {formatRelativeTime(scan.completedAt ?? scan.createdAt)} &bull;{" "}
-              {formatDuration(scan.durationMs)} &bull;{" "}
-              {(scan.nodeCount ?? 0).toLocaleString()} nodes &bull;{" "}
-              <Link
-                href={`/domain/${encodeURIComponent(scan.normalizedDomain)}`}
-                className="text-[#A855F7] hover:underline"
-              >
-                /domain/{scan.normalizedDomain}
-              </Link>
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void handleShare()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[rgba(155,163,179,0.2)] bg-[#0B0B12] px-3.5 py-2 text-xs font-medium text-[#E6E9F5] transition-colors hover:border-[#6A5CFF]"
-          >
-            {shareCopied ? (
-              <>
-                <Check className="h-3.5 w-3.5 text-[#34D399]" />
-                <span className="text-[#34D399]">Link Copied</span>
-              </>
-            ) : (
-              <>
-                <Share2 className="h-3.5 w-3.5 text-[#9BA3B3]" />
-                <span>Share</span>
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            disabled={monitoring}
-            onClick={handleMonitorDomain}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[rgba(155,163,179,0.2)] bg-[#0B0B12] px-3.5 py-2 text-xs font-medium text-[#E6E9F5] transition-colors hover:border-[#A855F7]"
-          >
-            <Bell className="h-3.5 w-3.5 text-[#FF8A3D]" />
-            <span>{monitoring ? "Saving..." : "Monitor Weekly"}</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={downloadingFixPack}
-            onClick={handleDownloadFixPack}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#34D399]/40 bg-[#34D399]/10 px-3.5 py-2 text-xs font-semibold text-[#34D399] transition-colors hover:bg-[#34D399]/20"
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span>
-              {downloadingFixPack
-                ? "Building ZIP..."
-                : "Generate Full Fix-Pack (ZIP)"}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            disabled={rescanning}
-            onClick={() => void handleRescan()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#6A5CFF] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#5B4DF0] disabled:opacity-60"
-          >
-            <RefreshCw className={cn("h-3.5 w-3.5", rescanning && "animate-spin")} />
-            <span>Rescan</span>
-          </button>
-        </div>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[36rem] [mask-image:linear-gradient(to_bottom,#000_20%,transparent)]"
+      >
+        <div className="parsory-atmosphere absolute inset-0 opacity-60" />
+        <div className="parsory-mesh-grid absolute inset-0 opacity-50" />
       </div>
 
-      {actionError && (
-        <div className="rounded-xl border border-[#F43F5E]/40 bg-[#F43F5E]/10 px-4 py-3 text-xs text-[#F43F5E]">
-          {actionError}
-        </div>
-      )}
+      <div className="flex flex-col gap-4 sm:gap-5">
+        <ReportHeader
+          scan={scan}
+          downloadingFixPack={downloadingFixPack}
+          monitoring={monitoring}
+          monitored={monitoredMessage !== null}
+          rescanning={rescanning}
+          shareCopied={shareCopied}
+          onDownloadFixPack={handleDownloadFixPack}
+          onMonitor={handleMonitorDomain}
+          onShare={() => void handleShare()}
+          onRescan={() => void handleRescan()}
+        />
 
-      {monitoredMessage && (
-        <div className="flex items-center justify-between rounded-xl border border-[#34D399]/40 bg-[#34D399]/10 px-4 py-3 text-xs text-[#34D399]">
-          <span>{monitoredMessage}</span>
-          <Link href="/dashboard" className="font-semibold underline">
-            Open Dashboard &rarr;
-          </Link>
-        </div>
-      )}
-
-      {/* Row 1: Agent Readability Score | Metadata Integrity | 4-Item Checklist */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <div className="rounded-2xl border border-[rgba(155,163,179,0.14)] bg-[#131320] p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[#9BA3B3]">
-              Agent Readability Score
-            </span>
-            <span
-              className={cn(
-                "rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold",
-                readabilityBadge.colorClass,
-              )}
-            >
-              {readabilityBadge.label}
-            </span>
-          </div>
-          <div className="mt-3 flex items-baseline gap-1.5 font-mono">
-            <span className="text-4xl font-bold text-[#E6E9F5]">{readability}</span>
-            <span className="text-sm text-[#9BA3B3]">/ 100</span>
-          </div>
-          <div className="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-[#0B0B12]">
-            <div
-              className="h-full rounded-full transition-all duration-500"
-              style={{
-                width: `${readability}%`,
-                backgroundColor: readabilityBadge.barColor,
-              }}
-            />
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-[rgba(155,163,179,0.14)] bg-[#131320] p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[#9BA3B3]">
-              Metadata Integrity
-            </span>
-            <span
-              className={cn(
-                "rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold",
-                metadataBadge.colorClass,
-              )}
-            >
-              {metadataBadge.label}
-            </span>
-          </div>
-          <div className="mt-3 flex items-baseline gap-1.5 font-mono">
-            <span className="text-4xl font-bold text-[#E6E9F5]">{metadata}</span>
-            <span className="text-sm text-[#9BA3B3]">/ 100</span>
-          </div>
-          <div className="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-[#0B0B12]">
-            <div
-              className="h-full rounded-full transition-all duration-500"
-              style={{
-                width: `${metadata}%`,
-                backgroundColor: metadataBadge.barColor,
-              }}
-            />
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-[rgba(155,163,179,0.14)] bg-[#131320] p-5">
-          <span className="text-xs font-medium text-[#9BA3B3]">
-            Core Signals Verification
-          </span>
-          <ul className="mt-3 space-y-2.5">
-            {metaItems.map((item) => (
-              <li
-                key={item.label}
-                className="flex items-center justify-between text-sm"
-              >
-                <span className="text-[#E6E9F5]">{item.label}</span>
-                {item.ok ? (
-                  <CheckCircle2 className="h-4 w-4 text-[#34D399]" />
-                ) : (
-                  <XCircle className="h-4 w-4 text-[#F43F5E]" />
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-
-      {/* Top Blockers Callout (if any) */}
-      {topBlockers.length > 0 && (
-        <div className="rounded-2xl border border-[#FF8A3D]/30 bg-[#131320] p-5">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 text-[#FF8A3D]" />
-            <h2 className="font-display text-sm font-semibold text-[#E6E9F5]">
-              Top {topBlockers.length} Agent Perception Blocker
-              {topBlockers.length === 1 ? "" : "s"}
-            </h2>
-          </div>
-          <div className="mt-3 grid gap-3 md:grid-cols-3">
-            {topBlockers.map((blocker) => (
-              <div
-                key={blocker.id}
-                className="rounded-xl border border-[rgba(155,163,179,0.14)] bg-[#0B0B12] p-3.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-[#E6E9F5]">
-                    {blocker.label}
-                  </span>
-                  <span
-                    className={cn(
-                      "rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase",
-                      blocker.status === "fail"
-                        ? "bg-[#F43F5E]/15 text-[#F43F5E]"
-                        : "bg-[#FF8A3D]/15 text-[#FF8A3D]",
-                    )}
-                  >
-                    {blocker.score}/{blocker.maxScore}
-                  </span>
-                </div>
-                <p className="mt-1.5 text-xs leading-relaxed text-[#9BA3B3]">
-                  {blocker.summary}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Row 2: DOM Tree (Left) + Entities & Content Signals & Output Tabs (Right) */}
-      <div className="grid gap-4 lg:grid-cols-12">
-        <div className="lg:col-span-5">
-          <DomTreeExplorer tree={scan.domTree} />
-        </div>
-
-        <div className="space-y-4 lg:col-span-7">
-          <div className="grid gap-4 sm:grid-cols-2">
-            {/* Entity Extraction */}
-            <div className="rounded-2xl border border-[rgba(155,163,179,0.14)] bg-[#131320] p-5">
-              <div className="mb-3 flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-[#A855F7]" />
-                <h3 className="font-display text-sm font-semibold text-[#E6E9F5]">
-                  Entity Extraction
-                </h3>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {(scan.entities ?? []).map((ent, idx) => (
-                  <div
-                    key={`${ent.type}-${idx}`}
-                    title={ent.value || ent.label}
-                    className={cn(
-                      "inline-flex max-w-full items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs",
-                      ent.verified
-                        ? "border-[#6A5CFF]/45 bg-[#6A5CFF]/15 text-[#E6E9F5]"
-                        : "border-[rgba(155,163,179,0.18)] bg-[#0B0B12] text-[#9BA3B3]",
-                    )}
-                  >
-                    <span className="font-mono text-[10px] uppercase text-[#A855F7]">
-                      {ent.type}
-                    </span>
-                    <span className="truncate font-medium">{ent.label}</span>
-                  </div>
-                ))}
-                {(scan.entities ?? []).length === 0 && (
-                  <span className="text-xs text-[#9BA3B3]">
-                    No verified entities extracted.
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* Content Signals */}
-            <div className="rounded-2xl border border-[rgba(155,163,179,0.14)] bg-[#131320] p-5">
-              <h3 className="mb-3 font-display text-sm font-semibold text-[#E6E9F5]">
-                Content Signals
-              </h3>
-              <div className="space-y-2.5">
-                {signalRows.map((sig) => (
-                  <div key={sig.label}>
-                    <div className="mb-1 flex items-center justify-between text-xs">
-                      <span className="text-[#9BA3B3]">{sig.label}</span>
-                      <span className="font-mono font-semibold text-[#E6E9F5]">
-                        {sig.value}%
-                      </span>
-                    </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#0B0B12]">
-                      <div
-                        className="h-full rounded-full bg-[#34D399]"
-                        style={{ width: `${Math.max(2, sig.value)}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <MachineOutputTabs
-            machineOutputJson={scan.machineOutputJson}
-            generatedLlmsTxt={scan.generatedLlmsTxt}
-          />
-        </div>
-      </div>
-
-      {/* AI Crawler Policy Matrix */}
-      {scan.machineOutputJson?.aiCrawlerPolicy && (
-        <div className="rounded-2xl border border-[rgba(155,163,179,0.14)] bg-[#131320] p-5">
-          <h3 className="font-display text-sm font-semibold text-[#E6E9F5]">
-            AI Crawler Policy Matrix (robots.txt)
-          </h3>
-          <div className="mt-3 grid gap-2.5 sm:grid-cols-5">
-            {scan.machineOutputJson.aiCrawlerPolicy.map((policy) => (
-              <div
-                key={policy.bot}
-                className="rounded-xl border border-[rgba(155,163,179,0.12)] bg-[#0B0B12] p-3"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs font-semibold text-[#E6E9F5]">
-                    {policy.bot}
-                  </span>
-                  {policy.allowed ? (
-                    <span className="rounded bg-[#34D399]/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#34D399]">
-                      ALLOW
-                    </span>
-                  ) : (
-                    <span className="rounded bg-[#F43F5E]/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#F43F5E]">
-                      BLOCK
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1.5 truncate font-mono text-[10px] text-[#9BA3B3]">
-                  {policy.rule}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Expandable 10 Deterministic Checks Breakdown */}
-      <div className="rounded-2xl border border-[rgba(155,163,179,0.14)] bg-[#131320] p-5">
-        <button
-          type="button"
-          onClick={() => setExpandedChecks((prev) => !prev)}
-          className="flex w-full items-center justify-between text-left"
-        >
-          <div>
-            <h3 className="font-display text-sm font-semibold text-[#E6E9F5]">
-              10-Check Deterministic Audit Breakdown
-            </h3>
-            <p className="mt-0.5 text-xs text-[#9BA3B3]">
-              {(scan.checks ?? []).filter((c) => c.status === "pass").length}/
-              {(scan.checks ?? []).length} checks passed &bull; Transparent scoring
-              formula
-            </p>
-          </div>
-          {expandedChecks ? (
-            <ChevronUp className="h-4 w-4 text-[#9BA3B3]" />
-          ) : (
-            <ChevronDown className="h-4 w-4 text-[#9BA3B3]" />
-          )}
-        </button>
-
-        {expandedChecks && (
-          <div className="mt-4 divide-y divide-[rgba(155,163,179,0.1)] rounded-xl border border-[rgba(155,163,179,0.12)] bg-[#0B0B12]">
-            {(scan.checks ?? []).map((check) => (
-              <div
-                key={check.id}
-                className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-start"
-              >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={cn(
-                        "inline-block h-2 w-2 rounded-full",
-                        check.status === "pass" && "bg-[#34D399]",
-                        check.status === "warn" && "bg-[#FF8A3D]",
-                        check.status === "fail" && "bg-[#F43F5E]",
-                      )}
-                    />
-                    <span className="text-sm font-semibold text-[#E6E9F5]">
-                      {check.label}
-                    </span>
-                    <span className="rounded border border-[rgba(155,163,179,0.18)] px-1.5 py-0.5 font-mono text-[10px] uppercase text-[#9BA3B3]">
-                      {check.category}
-                    </span>
-                  </div>
-                  <p className="text-xs leading-relaxed text-[#9BA3B3]">
-                    {check.summary}
-                  </p>
-                  {check.status !== "pass" && (
-                    <p className="text-xs text-[#A855F7]">
-                      Fix: {check.fixHint}
-                    </p>
-                  )}
-                </div>
-
-                <div className="shrink-0 font-mono text-sm font-semibold text-[#E6E9F5]">
-                  {check.score}
-                  <span className="text-xs text-[#9BA3B3]">/{check.maxScore}</span>
-                </div>
-              </div>
-            ))}
+        {actionError && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-2xl border border-[#F43F5E]/35 bg-[#F43F5E]/[0.08] px-4 py-3 text-xs text-[#FB7185]"
+          >
+            <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+            <span className="min-w-0 break-words">{actionError}</span>
           </div>
         )}
-      </div>
 
-      {/* Dynamic SVG Badge Embed */}
-      <BadgeEmbedCard domain={scan.normalizedDomain} />
+        {monitoredMessage && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl border border-[#34D399]/35 bg-[#34D399]/[0.08] px-4 py-3 text-xs text-[#34D399]"
+          >
+            <span className="flex items-center gap-2">
+              <BellRing aria-hidden="true" className="h-4 w-4 shrink-0" />
+              {monitoredMessage}
+            </span>
+            <Link
+              href="/dashboard?tab=projects"
+              className="inline-flex items-center gap-1 font-semibold text-[#E6E9F5] outline-none hover:underline focus-visible:rounded focus-visible:ring-2 focus-visible:ring-[#34D399]/60"
+            >
+              Open Dashboard
+              <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        )}
+
+        {/* Row 1 — telemetry score cards */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <TelemetryScoreCard
+            title="Agent Readability Score"
+            titleId="readability-score-title"
+            score={scan.agentReadabilityScore}
+            icon={<Gauge className="h-4 w-4 text-[#A9A1FF]" />}
+            caption={`${passedChecks}/${checks.length} deterministic checks passed`}
+          />
+          <TelemetryScoreCard
+            title="Metadata Integrity"
+            titleId="metadata-score-title"
+            score={scan.metadataIntegrityScore}
+            icon={<Tags className="h-4 w-4 text-[#A9A1FF]" />}
+            caption={`${verifiedSignals}/4 core metadata signals verified`}
+            delay={0.12}
+          />
+          <div className="min-w-0 sm:col-span-2 lg:col-span-1">
+            <CoreSignalsCard checks={metadataChecks} />
+          </div>
+        </div>
+
+        {topBlockers.length > 0 && (
+          <PerceptionBlockers
+            blockers={topBlockers}
+            isAuthenticated={Boolean(user)}
+            downloading={downloadingFixPack}
+            onUnlock={handleDownloadFixPack}
+          />
+        )}
+
+        {/* Row 2 — high-density workbench */}
+        <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12">
+          <div className="min-w-0 lg:col-span-5">
+            <DomTreeExplorer key={scan.id} tree={scan.domTree} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-4 sm:gap-5 lg:col-span-7">
+            <div className="grid min-w-0 gap-4 sm:grid-cols-2 sm:gap-5">
+              <EntityExtractionPanel entities={scan.entities} />
+              <ContentSignalsPanel signals={scan.contentSignals} />
+            </div>
+            <MachineOutputTabs
+              machineOutputJson={scan.machineOutputJson}
+              generatedLlmsTxt={scan.generatedLlmsTxt}
+            />
+          </div>
+        </div>
+
+        {/* Row 3 — AI crawler policy */}
+        {scan.machineOutputJson?.aiCrawlerPolicy && scan.machineOutputJson.aiCrawlerPolicy.length > 0 && (
+          <CrawlerPolicyMatrix policies={scan.machineOutputJson.aiCrawlerPolicy} />
+        )}
+
+        {/* Row 4 — deterministic audit */}
+        <AuditBreakdown checks={scan.checks} />
+
+        {/* Row 5 — badge embed */}
+        <BadgeEmbedCard domain={scan.normalizedDomain} />
+      </div>
     </div>
   );
 }
