@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { BrandIcon, type BrandIconName } from "@/components/brand/BrandIcon";
 import { CodeBlock } from "@/components/ui/CodeBlock";
 import { renderParsoryBadgeSvg } from "@/lib/scanner/badge";
+import { getPublicAppOrigin } from "@/lib/utils/public-origin";
 import { FixPackInspector } from "./FixPackInspector";
 
 /*
@@ -11,8 +12,6 @@ import { FixPackInspector } from "./FixPackInspector";
  * asymmetric cells — scoring (5/12), remediation (7/12), automation (12/12).
  * Every visual is real product output, not a mock-up.
  */
-
-const APP_URL = (process.env.NEXT_PUBLIC_APP_URL ?? "https://parsory.com").replace(/\/+$/, "");
 
 /* The analyzer's 10 checks and their weights (sum = 100). */
 const CHECK_WEIGHTS = [
@@ -30,12 +29,16 @@ const CHECK_WEIGHTS = [
 
 const MAX_WEIGHT = 14;
 
-const CI_REQUEST = `curl -X POST ${APP_URL}/api/v1/scan \\
+function ciRequest(origin: string): string {
+  return `curl -X POST ${origin}/api/v1/scan \\
   -H "Authorization: Bearer $PARSORY_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"url": "https://example.app"}'`;
+}
 
-const BADGE_MARKDOWN = `[![Parsory](${APP_URL}/api/badge/example.app)](${APP_URL}/domain/example.app)`;
+function badgeMarkdown(origin: string): string {
+  return `[![Parsory](${origin}/api/badge/example.app)](${origin}/domain/example.app)`;
+}
 
 /** Illustrative badge rendered by the real badge renderer (never a live, failing domain). */
 const BADGE_PREVIEW_SRC = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
@@ -99,6 +102,8 @@ function ScoringTable() {
 }
 
 export function ValueBento() {
+  // Server Component: the runtime origin is read here, never in client code.
+  const origin = getPublicAppOrigin();
   return (
     <section aria-labelledby="value-grid-heading" className="relative border-t border-white/[0.05]">
       <div className="mx-auto w-full max-w-7xl px-4 py-20 sm:px-6 lg:py-24">
@@ -147,7 +152,7 @@ export function ValueBento() {
                 Queue scans from your pipeline with an API key, fail the build below a threshold, and
                 publish the score where your users look.
               </CellHeader>
-              <CodeBlock className="mt-6" label="ci · POST /api/v1/scan" language="shell" code={CI_REQUEST} />
+              <CodeBlock className="mt-6" label="ci · POST /api/v1/scan" language="shell" code={ciRequest(origin)} />
             </div>
             <div className="flex min-w-0 flex-col justify-end gap-4 lg:col-span-5">
               <div className="rounded-xl border border-white/[0.06] bg-[#0B0B12] p-5">
@@ -164,7 +169,7 @@ export function ValueBento() {
                   className="mt-4 h-7 w-auto max-w-full"
                 />
               </div>
-              <CodeBlock label="README.md · badge embed" language="markdown" code={BADGE_MARKDOWN} />
+              <CodeBlock label="README.md · badge embed" language="markdown" code={badgeMarkdown(origin)} />
               <Link
                 href="/api-docs"
                 className="group inline-flex min-h-11 w-fit items-center gap-1.5 rounded-md text-[13px] font-medium text-[#C9CEDB] outline-none transition-colors duration-150 hover:text-[#F3F4F8] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"

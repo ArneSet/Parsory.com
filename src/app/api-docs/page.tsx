@@ -1,41 +1,181 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Award, Gauge, KeyRound, Radio, Workflow } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { CodeSwitcher } from "@/components/docs/CodeSwitcher";
+import { DocsToc, type TocItem } from "@/components/docs/DocsToc";
+import { FIX_PACK_FILES } from "@/components/results/fix-pack";
 import { PRIMARY_BUTTON } from "@/components/ui/buttons";
 import { CodeBlock } from "@/components/ui/CodeBlock";
-import { EYEBROW_CLASS, PANEL_CLASS } from "@/components/ui/panel";
+import { EYEBROW_CLASS } from "@/components/ui/panel";
+import { renderParsoryBadgeSvg } from "@/lib/scanner/badge";
 import { cn } from "@/lib/utils/cn";
+import { getPublicAppOrigin } from "@/lib/utils/public-origin";
 
 export const metadata: Metadata = {
   title: "API Reference",
   description:
-    "Programmatic AI-agent readability scanning via POST /api/v1/scan, SSE live streams, and dynamic SVG badges.",
+    "Queue agent-readability scans with POST /api/v1/scan, stream pipeline events, download Fix-Pack ZIPs and embed SVG score badges.",
 };
 
-const SCAN_REQUEST = `curl -X POST https://parsory.com/api/v1/scan \\
-  -H "Authorization: Bearer prs_live_your_api_key" \\
-  -H "Content-Type: application/json" \\
-  -d '{
-    "url": "https://example.com",
-    "filterMode": "full",
-    "isPublic": true
-  }'`;
+// Examples use the deployment's runtime origin (the image is built without it).
+export const dynamic = "force-dynamic";
 
-const SCAN_RESPONSE = `{
-  "scanId": "3f6c2a9e-8d41-4b7a-9c1e-5a2f0d7b6e14",
+const SCAN_ID = "3f6c2a9e-8d41-4b7a-9c1e-5a2f0d7b6e14";
+
+const TOC: readonly TocItem[] = [
+  { id: "overview", label: "Overview" },
+  { id: "authentication", label: "Authentication" },
+  { id: "create-scan", label: "POST /api/v1/scan", code: true },
+  { id: "get-scan", label: "GET /api/scan/{id}", code: true },
+  { id: "stream", label: "GET /api/scan/{id}/stream", code: true },
+  { id: "fix-pack", label: "GET /api/scan/{id}/fix-pack", code: true },
+  { id: "badges", label: "SVG badges" },
+  { id: "ci-gate", label: "CI/CD gate" },
+  { id: "errors", label: "Rate limits & errors" },
+];
+
+const SCAN_FIELDS = [
+  { name: "url", type: "string", note: "Required. Public http(s) URL, 3–2048 characters." },
+  { name: "filterMode", type: '"full" | "dom" | "signals" | "agent"', note: 'Optional, default "full". Sets the report\'s opening lens.' },
+  { name: "isPublic", type: "boolean", note: "Optional, default true. Public reports appear on /domain/{domain}." },
+] as const;
+
+const FIX_PACK_NOTES: Record<(typeof FIX_PACK_FILES)[number], string> = {
+  "llms.txt": "Agent manifest generated from the scanned page",
+  "schema-org.jsonld": "Organization / WebSite / Product JSON-LD to paste into <head>",
+  "robots-ai-patch.txt": "robots.txt rules for the AI crawlers that matter",
+  "AI_IDE_FIX_PROMPT.md": "A prompt that walks an AI IDE through every fix",
+};
+
+const ERRORS = [
+  { code: "400", meaning: "Invalid payload or URL, or a target blocked by the SSRF shield (with a machine-readable code)." },
+  { code: "401", meaning: "Missing, invalid or revoked API key; for the Fix-Pack, no signed-in session." },
+  { code: "404", meaning: "Unknown scan id, or a private scan that belongs to someone else." },
+  { code: "409", meaning: "Fix-Pack requested before the scan completed." },
+  { code: "429", meaning: "Rate limit exceeded. Wait for the Retry-After header (seconds)." },
+  { code: "500", meaning: "Unexpected server error. Safe to retry with backoff." },
+] as const;
+
+function DocSection({ id, eyebrow, title, children }: { id: string; eyebrow?: ReactNode; title: ReactNode; children: ReactNode }) {
+  return (
+    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-24 border-t border-white/[0.06] pt-10">
+      {eyebrow && <div className="mb-2">{eyebrow}</div>}
+      <h2 id={`${id}-title`} className="font-display text-xl font-semibold tracking-[-0.02em] text-[#F3F4F8]">
+        {title}
+      </h2>
+      <div className="mt-4 space-y-5 text-sm leading-relaxed text-[#9BA3B3]">{children}</div>
+    </section>
+  );
+}
+
+function Endpoint({ method, path }: { method: "GET" | "POST"; path: string }) {
+  return (
+    <p className="flex flex-wrap items-center gap-2 font-mono text-xs">
+      <span
+        className={cn(
+          "rounded border px-1.5 py-0.5 font-semibold tracking-[0.06em]",
+          method === "POST" ? "border-[#6A5CFF]/40 text-[#A9A1FF]" : "border-white/[0.14] text-[#C9CEDB]",
+        )}
+      >
+        {method}
+      </span>
+      <span className="break-all text-[#E6E9F5]">{path}</span>
+    </p>
+  );
+}
+
+function InlineCode({ children }: { children: ReactNode }) {
+  return <code className="rounded border border-white/[0.08] px-1 py-px font-mono text-[12px] text-[#E6E9F5]">{children}</code>;
+}
+
+function FieldTable({ caption, rows }: { caption: string; rows: ReadonlyArray<{ name: string; type: string; note: string }> }) {
+  return (
+    <div className="min-w-0 overflow-x-auto rounded-xl border border-white/[0.07]">
+      <table className="w-full min-w-[32rem] text-left text-xs">
+        <caption className="sr-only">{caption}</caption>
+        <thead className="border-b border-white/[0.07] font-mono text-[10px] uppercase tracking-[0.12em] text-[#7D8597]">
+          <tr>
+            <th scope="col" className="px-4 py-2.5 font-medium">Field</th>
+            <th scope="col" className="px-4 py-2.5 font-medium">Type</th>
+            <th scope="col" className="px-4 py-2.5 font-medium">Notes</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-white/[0.05]">
+          {rows.map((row) => (
+            <tr key={row.name}>
+              <td className="px-4 py-2.5 align-top font-mono font-semibold text-[#E6E9F5]">{row.name}</td>
+              <td className="px-4 py-2.5 align-top font-mono text-[#A9A1FF]">{row.type}</td>
+              <td className="px-4 py-2.5 align-top text-[#9BA3B3]">{row.note}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export default function ApiDocsPage() {
+  const base = getPublicAppOrigin();
+
+  const quickFacts = [
+    { label: "Base URL", value: base },
+    { label: "Auth", value: "Authorization: Bearer prs_live_…" },
+    { label: "Rate limit", value: "60 scans / hour / key" },
+    { label: "Formats", value: "JSON · Server-Sent Events · SVG · ZIP" },
+  ];
+
+  const createScan = [
+    {
+      id: "curl",
+      label: "cURL",
+      language: "shell" as const,
+      code: `curl -X POST ${base}/api/v1/scan \\
+  -H "Authorization: Bearer $PARSORY_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"url": "https://example.com", "filterMode": "full", "isPublic": true}'`,
+    },
+    {
+      id: "ts",
+      label: "TypeScript",
+      language: "typescript" as const,
+      code: `const res = await fetch("${base}/api/v1/scan", {
+  method: "POST",
+  headers: {
+    Authorization: \`Bearer \${process.env.PARSORY_API_KEY}\`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({ url: "https://example.com", filterMode: "full" }),
+});
+if (!res.ok) throw new Error(\`Parsory \${res.status}\`);
+const { scanId, reportUrl } = await res.json();`,
+    },
+  ];
+
+  const scanResponse = `{
+  "scanId": "${SCAN_ID}",
   "status": "queued",
   "domain": "example.com",
-  "resultUrl": "https://parsory.com/api/scan/3f6c2a9e-8d41-4b7a-9c1e-5a2f0d7b6e14",
-  "streamUrl": "https://parsory.com/api/scan/3f6c2a9e-8d41-4b7a-9c1e-5a2f0d7b6e14/stream",
-  "reportUrl": "https://parsory.com/scan/3f6c2a9e-8d41-4b7a-9c1e-5a2f0d7b6e14"
+  "resultUrl": "${base}/api/scan/${SCAN_ID}",
+  "streamUrl": "${base}/api/scan/${SCAN_ID}/stream",
+  "reportUrl": "${base}/scan/${SCAN_ID}"
 }`;
 
-const RESULT_REQUEST = `curl https://parsory.com/api/scan/3f6c2a9e-8d41-4b7a-9c1e-5a2f0d7b6e14`;
+  const getScan = [
+    { id: "curl", label: "cURL", language: "shell" as const, code: `curl ${base}/api/scan/${SCAN_ID}` },
+    {
+      id: "ts",
+      label: "TypeScript",
+      language: "typescript" as const,
+      code: `const res = await fetch(\`${base}/api/scan/\${scanId}\`);
+const { scan } = await res.json();
+console.log(scan.status, scan.agentReadabilityScore);`,
+    },
+  ];
 
-const RESULT_RESPONSE = `{
+  const resultResponse = `{
   "scan": {
-    "id": "3f6c2a9e-8d41-4b7a-9c1e-5a2f0d7b6e14",
+    "id": "${SCAN_ID}",
     "status": "completed",
     "normalizedDomain": "example.com",
     "agentReadabilityScore": 41,
@@ -54,275 +194,227 @@ const RESULT_RESPONSE = `{
   }
 }`;
 
-const STREAM_REQUEST = `curl -N https://parsory.com/api/scan/3f6c2a9e-8d41-4b7a-9c1e-5a2f0d7b6e14/stream`;
+  const stream = [
+    { id: "curl", label: "cURL", language: "shell" as const, code: `curl -N ${base}/api/scan/${SCAN_ID}/stream` },
+    {
+      id: "ts",
+      label: "TypeScript",
+      language: "typescript" as const,
+      code: `const events = new EventSource(\`${base}/api/scan/\${scanId}/stream\`);
+events.addEventListener("stage", (event) => {
+  const { status, progress, message } = JSON.parse(event.data);
+  console.log(\`\${status} \${progress}%\`, message);
+  if (status === "completed" || status === "failed") events.close();
+});`,
+    },
+  ];
 
-const STREAM_EVENT = `event: stage
-data: {"scanId":"3f6c2a9e-8d41-4b7a-9c1e-5a2f0d7b6e14","status":"perceive","stage":"perceive","progress":50,"message":"Rendering hydrated DOM in sandboxed Chromium & measuring SSR gap...","timestamp":"2026-11-29T14:02:12.931Z"}`;
+  const streamEvent = `event: stage
+data: {"scanId":"${SCAN_ID}","status":"perceive","stage":"perceive","progress":50,"message":"Rendering hydrated DOM in sandboxed Chromium","timestamp":"2026-11-29T14:02:12.931Z"}`;
 
-const BADGE_MARKDOWN = `[![Parsory Agent-Readiness](https://parsory.com/api/badge/example.com)](https://parsory.com/domain/example.com)`;
+  const fixPack = [
+    {
+      id: "ts",
+      label: "TypeScript",
+      language: "typescript" as const,
+      code: `// In the browser, after the 6-digit email sign-in (session cookie)
+const res = await fetch(\`/api/scan/\${scanId}/fix-pack\`, { credentials: "same-origin" });
+if (res.status === 401) throw new Error("Sign in to download the Fix-Pack");
+const zip = await res.blob(); // application/zip, 4 files`,
+    },
+    {
+      id: "curl",
+      label: "cURL",
+      language: "shell" as const,
+      code: `curl -fL -o parsory-fix-pack.zip \\
+  --cookie "parsory_session=$PARSORY_SESSION" \\
+  ${base}/api/scan/${SCAN_ID}/fix-pack`,
+    },
+  ];
 
-const BADGE_HTML = `<a href="https://parsory.com/domain/example.com" target="_blank" rel="noopener noreferrer"><img src="https://parsory.com/api/badge/example.com" alt="Parsory Agent-Readiness Score" /></a>`;
+  const badgeMarkdown = `[![Parsory Agent-Readiness](${base}/api/badge/example.com)](${base}/domain/example.com)`;
+  const badgeHtml = `<a href="${base}/domain/example.com" target="_blank" rel="noopener noreferrer"><img src="${base}/api/badge/example.com" alt="Parsory Agent-Readiness Score" /></a>`;
+  // Illustrative badge from the real renderer: never a live, failing domain.
+  const badgePreview = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(renderParsoryBadgeSvg({ domain: "example.app", score: 94 }))}`;
 
-const CI_SCRIPT = `#!/usr/bin/env bash
+  const ciScript = `#!/usr/bin/env bash
 set -euo pipefail
 
-SCAN_ID=$(curl -sS -X POST https://parsory.com/api/v1/scan \\
+SCAN_ID=$(curl -sS -X POST ${base}/api/v1/scan \\
   -H "Authorization: Bearer $PARSORY_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"url": "https://example.com"}' | jq -r '.scanId')
 
 for _ in $(seq 1 40); do
-  STATUS=$(curl -sS "https://parsory.com/api/scan/$SCAN_ID" | jq -r '.scan.status')
+  STATUS=$(curl -sS "${base}/api/scan/$SCAN_ID" | jq -r '.scan.status')
   if [ "$STATUS" = "completed" ] || [ "$STATUS" = "failed" ]; then break; fi
   sleep 3
 done
 
-SCORE=$(curl -sS "https://parsory.com/api/scan/$SCAN_ID" | jq -r '.scan.agentReadabilityScore // 0')
+SCORE=$(curl -sS "${base}/api/scan/$SCAN_ID" | jq -r '.scan.agentReadabilityScore // 0')
 echo "Agent Readability: $SCORE/100"
 [ "$SCORE" -ge 85 ] || { echo "Below the Agent-Ready tier (85)"; exit 1; }`;
 
-const QUICK_FACTS = [
-  { label: "Base URL", value: "https://parsory.com" },
-  { label: "Auth", value: "Bearer prs_live_…" },
-  { label: "Rate limit", value: "60 scans / hour / key" },
-  { label: "Formats", value: "JSON · SSE · SVG" },
-] as const;
+  const errorShape = `{ "error": "API rate limit exceeded (60 scans / hour per key)." }`;
 
-const SCAN_FIELDS = [
-  { name: "url", type: "string", note: "Required. Public http(s) URL, 3–2048 characters." },
-  { name: "filterMode", type: '"full" | "dom" | "signals" | "agent"', note: 'Optional. Defaults to "full".' },
-  { name: "isPublic", type: "boolean", note: "Optional. Defaults to true; public reports appear on /domain/[domain]." },
-] as const;
-
-const SCAN_ERRORS = [
-  { code: "400", note: "Invalid payload or URL, or blocked by the SSRF shield (response includes a code)." },
-  { code: "401", note: "Missing, invalid or revoked API key." },
-  { code: "429", note: "Rate limit exceeded; honour the Retry-After header." },
-] as const;
-
-function MethodBadge({ method }: { method: "GET" | "POST" }) {
   return (
-    <span
-      className={cn(
-        "rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold tracking-[0.08em]",
-        method === "POST"
-          ? "border-[#6A5CFF]/45 bg-[#6A5CFF]/15 text-[#A9A1FF]"
-          : "border-[#34D399]/40 bg-[#34D399]/10 text-[#34D399]",
-      )}
-    >
-      {method}
-    </span>
-  );
-}
+    <div className="mx-auto w-full max-w-6xl px-4 pb-24 pt-10 sm:px-6 sm:pt-14">
+      <div className="grid gap-10 lg:grid-cols-[14.5rem_minmax(0,1fr)] lg:gap-12">
+        <aside className="hidden lg:block">
+          <div className="sticky top-[calc(var(--nav-height)+2rem)]">
+            <DocsToc items={TOC} variant="rail" />
+          </div>
+        </aside>
 
-function EndpointCard({
-  id,
-  icon,
-  method,
-  path,
-  title,
-  children,
-}: {
-  id: string;
-  icon: ReactNode;
-  method: "GET" | "POST";
-  path: string;
-  title: string;
-  children: ReactNode;
-}) {
-  return (
-    <section id={id} aria-labelledby={`${id}-title`} className={cn(PANEL_CLASS, "scroll-mt-24 p-5 sm:p-7")}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span
-          aria-hidden="true"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.03]"
-        >
-          {icon}
-        </span>
-        <MethodBadge method={method} />
-        <code className="min-w-0 break-all font-mono text-sm font-semibold text-[#E6E9F5]">{path}</code>
-      </div>
-      <h2 id={`${id}-title`} className="mt-3 font-display text-lg font-semibold tracking-[-0.01em] text-[#E6E9F5]">
-        {title}
-      </h2>
-      <div className="mt-3 space-y-4 text-sm leading-relaxed text-[#9BA3B3]">{children}</div>
-    </section>
-  );
-}
-
-export default function ApiDocsPage() {
-  return (
-    <div className="relative isolate">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[32rem] [mask-image:linear-gradient(to_bottom,#000_20%,transparent)]"
-      >
-        <div className="parsory-atmosphere absolute inset-0 opacity-60" />
-        <div className="parsory-mesh-grid absolute inset-0 opacity-50" />
-      </div>
-
-      <div className="mx-auto w-full max-w-4xl space-y-6 px-4 pb-20 pt-12 sm:px-6 sm:pt-16">
-        <header>
-          <p className={cn(EYEBROW_CLASS, "text-[#C4A1FF]")}>Developer API</p>
-          <h1 className="mt-3 font-display text-3xl font-bold tracking-[-0.03em] text-[#E6E9F5] sm:text-[2.6rem] sm:leading-[1.1]">
-            Parsory Programmatic API
-          </h1>
-          <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-[#9BA3B3]">
-            Integrate deterministic AI-agent readability audits directly into your CI/CD pipeline, release checks
-            or monitoring stack.
-          </p>
-          <dl className="mt-7 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            {QUICK_FACTS.map((fact) => (
-              <div key={fact.label} className="min-w-0 rounded-2xl border border-white/[0.07] bg-[#0B0B12]/60 px-3.5 py-3">
-                <dt className="font-mono text-[9px] uppercase tracking-[0.2em] text-[#9BA3B3]">{fact.label}</dt>
-                <dd className="mt-1 truncate font-mono text-xs font-semibold text-[#E6E9F5]">{fact.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </header>
-
-        <div
-          className={cn(
-            PANEL_CLASS,
-            "flex flex-col gap-4 border-[#6A5CFF]/30 bg-[linear-gradient(120deg,rgba(106,92,255,0.14),rgba(15,15,26,0.85)_55%)] p-5 sm:flex-row sm:items-center sm:justify-between",
-          )}
-        >
-          <div className="flex min-w-0 items-start gap-3">
-            <span
-              aria-hidden="true"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#6A5CFF]/40 bg-[#6A5CFF]/15 text-[#A9A1FF]"
-            >
-              <KeyRound className="h-5 w-5" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-[#E6E9F5]">Self-serve API keys</p>
-              <p className="mt-0.5 text-xs leading-relaxed text-[#9BA3B3]">
-                Generate and revoke <code className="font-mono text-[#C9CEDB]">prs_live_…</code> Bearer tokens from
-                your dashboard. Keys are shown once and stored hashed.
-              </p>
+        <article className="min-w-0 max-w-3xl">
+          <header id="overview" className="scroll-mt-24">
+            <p className={EYEBROW_CLASS}>Developer API</p>
+            <h1 className="mt-3 text-balance font-display text-3xl font-semibold tracking-[-0.03em] text-[#F3F4F8] sm:text-[2.5rem] sm:leading-[1.1]">
+              Parsory API reference
+            </h1>
+            <p className="mt-4 max-w-2xl text-pretty text-[15px] leading-relaxed text-[#9BA3B3]">
+              Queue deterministic agent-readability scans from CI/CD, release checks or monitoring, stream the
+              pipeline live, and pull typed results, Fix-Packs and score badges.
+            </p>
+            <dl className="mt-7 divide-y divide-white/[0.06] rounded-xl border border-white/[0.07] bg-[#101018]">
+              {quickFacts.map((fact) => (
+                <div key={fact.label} className="grid gap-1 px-4 py-3 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-4">
+                  <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#7D8597] sm:pt-0.5">{fact.label}</dt>
+                  <dd className="break-all font-mono text-[13px] text-[#E6E9F5]">{fact.value}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
+              <Link href="/dashboard?tab=api-keys" className={cn(PRIMARY_BUTTON, "h-11 px-5 text-sm")}>
+                Create an API key
+                <ArrowRight aria-hidden="true" className="h-4 w-4 transition-transform duration-200 group-hover/btn:translate-x-0.5" />
+              </Link>
+              <p className="text-xs text-[#7D8597]">Keys are shown once and stored hashed.</p>
             </div>
-          </div>
-          <Link href="/dashboard?tab=api-keys" className={cn(PRIMARY_BUTTON, "h-10 shrink-0 px-4 text-xs")}>
-            <span className="relative">Manage API Keys</span>
-            <ArrowRight aria-hidden="true" className="relative h-3.5 w-3.5" />
-          </Link>
-        </div>
+            <div className="mt-8 lg:hidden">
+              <DocsToc items={TOC} variant="chips" />
+            </div>
+          </header>
 
-        <EndpointCard
-          id="queue-scan"
-          icon={<Gauge className="h-4 w-4 text-[#A9A1FF]" />}
-          method="POST"
-          path="/api/v1/scan"
-          title="Queue a scan"
-        >
-          <p>
-            Queues an SSRF-hardened deterministic scan for any public HTTP/HTTPS URL and returns immediately with
-            links to poll, stream or open the report.
-          </p>
-          <CodeBlock label="Request · curl" language="shell" code={SCAN_REQUEST} />
-          <div className="min-w-0 overflow-x-auto rounded-2xl border border-white/[0.07]">
-            <table className="w-full min-w-[30rem] text-left text-xs">
-              <caption className="sr-only">Request body fields</caption>
-              <thead className="bg-white/[0.02] font-mono text-[10px] uppercase tracking-[0.16em] text-[#9BA3B3]">
-                <tr>
-                  <th scope="col" className="px-4 py-2.5 font-medium">Field</th>
-                  <th scope="col" className="px-4 py-2.5 font-medium">Type</th>
-                  <th scope="col" className="px-4 py-2.5 font-medium">Notes</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.05]">
-                {SCAN_FIELDS.map((field) => (
-                  <tr key={field.name}>
-                    <td className="px-4 py-2.5 font-mono font-semibold text-[#C4A1FF]">{field.name}</td>
-                    <td className="px-4 py-2.5 font-mono text-[#C9CEDB]">{field.type}</td>
-                    <td className="px-4 py-2.5 text-[#9BA3B3]">{field.note}</td>
-                  </tr>
+          <div className="mt-12 space-y-12">
+            <DocSection id="authentication" title="Authentication">
+              <p>
+                Programmatic scans authenticate with a Bearer token. Create <InlineCode>prs_live_…</InlineCode> keys
+                in the dashboard and send them in the <InlineCode>Authorization</InlineCode> header. Store keys as CI
+                secrets; revoking one takes effect immediately.
+              </p>
+              <CodeBlock label="Header" language="plain" code="Authorization: Bearer prs_live_your_api_key" />
+              <p>
+                Reading results needs no key for public scans. Private scans are visible only to their owner&apos;s
+                signed-in session, and the Fix-Pack download always requires that session.
+              </p>
+            </DocSection>
+
+            <DocSection id="create-scan" eyebrow={<Endpoint method="POST" path="/api/v1/scan" />} title="Queue a scan">
+              <p>
+                Queues an SSRF-hardened deterministic scan of any public URL and returns immediately with links to
+                poll, stream or open the report.
+              </p>
+              <FieldTable caption="Request body fields" rows={SCAN_FIELDS} />
+              <CodeSwitcher caption="Request" variants={createScan} />
+              <CodeBlock label="Response · 202 Accepted" language="json" code={scanResponse} />
+            </DocSection>
+
+            <DocSection id="get-scan" eyebrow={<Endpoint method="GET" path="/api/scan/{id}" />} title="Fetch the typed result">
+              <p>
+                Returns the full scan: scores, the 10 deterministic checks, DOM structure map, entities, machine-readable
+                JSON and the generated <InlineCode>llms.txt</InlineCode>. Poll every few seconds until{" "}
+                <InlineCode>status</InlineCode> is <InlineCode>completed</InlineCode> or <InlineCode>failed</InlineCode>.
+              </p>
+              <CodeSwitcher caption="Request" variants={getScan} />
+              <CodeBlock label="Response · 200 (abridged)" language="json" code={resultResponse} />
+            </DocSection>
+
+            <DocSection id="stream" eyebrow={<Endpoint method="GET" path="/api/scan/{id}/stream" />} title="Stream pipeline events">
+              <p>
+                Server-Sent Events across <InlineCode>parse → perceive → analyze → signalize</InlineCode>. Each stage
+                arrives as a <InlineCode>stage</InlineCode> event; the stream closes after the terminal event or 60
+                seconds, so reconnect or fall back to polling the result.
+              </p>
+              <CodeSwitcher caption="Subscribe" variants={stream} />
+              <CodeBlock label="Event · text/event-stream" language="plain" code={streamEvent} />
+            </DocSection>
+
+            <DocSection id="fix-pack" eyebrow={<Endpoint method="GET" path="/api/scan/{id}/fix-pack" />} title="Download the Fix-Pack ZIP">
+              <p>
+                Builds the repair bundle for a completed scan as <InlineCode>application/zip</InlineCode>. The endpoint
+                is session-authenticated: it works in the browser after the 6-digit email sign-in, not with API keys.
+              </p>
+              <ul className="divide-y divide-white/[0.05] rounded-xl border border-white/[0.07]">
+                {FIX_PACK_FILES.map((file) => (
+                  <li key={file} className="grid gap-1 px-4 py-2.5 sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-4">
+                    <span className="font-mono text-xs text-[#E6E9F5]">{file}</span>
+                    <span className="text-xs text-[#9BA3B3]">{FIX_PACK_NOTES[file]}</span>
+                  </li>
                 ))}
-              </tbody>
-            </table>
+              </ul>
+              <CodeSwitcher caption="Download" variants={fixPack} />
+              <p className="text-xs">
+                Errors: <InlineCode>401</InlineCode> with <InlineCode>{'"code": "AUTH_REQUIRED"'}</InlineCode> without a
+                session, <InlineCode>400</InlineCode> for a malformed id, <InlineCode>404</InlineCode> for an unknown
+                scan and <InlineCode>409</InlineCode> while the scan is still running.
+              </p>
+            </DocSection>
+
+            <DocSection id="badges" eyebrow={<Endpoint method="GET" path="/api/badge/{domain}" />} title="Embed an SVG score badge">
+              <p>
+                A cacheable SVG with the latest completed public score of any domain, tinted by tier and cached for five
+                minutes.
+              </p>
+              <figure className="rounded-xl border border-white/[0.07] bg-[#0B0B12]">
+                <div className="flex min-h-28 items-center justify-center px-4 py-8">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={badgePreview} alt="Example badge: example.app, 94 out of 100, Agent-Ready" width={238} height={28} className="h-7 w-auto max-w-full" />
+                </div>
+                <figcaption className="border-t border-white/[0.06] px-4 py-2.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#7D8597]">
+                  Illustrative badge · rendered by the production badge renderer
+                </figcaption>
+              </figure>
+              <CodeBlock label="Markdown" language="markdown" code={badgeMarkdown} />
+              <CodeBlock label="HTML" language="html" code={badgeHtml} />
+            </DocSection>
+
+            <DocSection id="ci-gate" title="Gate a release on agent readability">
+              <p>
+                Queue a scan, poll until it finishes, then fail the pipeline below the Agent-Ready tier (85). Requires{" "}
+                <InlineCode>curl</InlineCode> and <InlineCode>jq</InlineCode>.
+              </p>
+              <CodeBlock label="ci/parsory-gate.sh" language="shell" code={ciScript} lineNumbers />
+            </DocSection>
+
+            <DocSection id="errors" title="Rate limits & errors">
+              <p>
+                API keys can queue 60 scans per hour each; anonymous web scans are limited per IP. Errors return JSON with
+                an <InlineCode>error</InlineCode> message (and a <InlineCode>code</InlineCode> where one helps).
+              </p>
+              <CodeBlock label="Error body" language="json" code={errorShape} />
+              <div className="min-w-0 overflow-x-auto rounded-xl border border-white/[0.07]">
+                <table className="w-full min-w-[28rem] text-left text-xs">
+                  <caption className="sr-only">HTTP status codes</caption>
+                  <thead className="border-b border-white/[0.07] font-mono text-[10px] uppercase tracking-[0.12em] text-[#7D8597]">
+                    <tr>
+                      <th scope="col" className="w-20 px-4 py-2.5 font-medium">Status</th>
+                      <th scope="col" className="px-4 py-2.5 font-medium">Meaning</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.05]">
+                    {ERRORS.map((item) => (
+                      <tr key={item.code}>
+                        <td className="px-4 py-2.5 align-top font-mono font-semibold text-[#E6E9F5]">{item.code}</td>
+                        <td className="px-4 py-2.5 align-top text-[#9BA3B3]">{item.meaning}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </DocSection>
           </div>
-          <CodeBlock label="Response · 202 Accepted" language="json" code={SCAN_RESPONSE} />
-          <ul className="space-y-1.5">
-            {SCAN_ERRORS.map((item) => (
-              <li key={item.code} className="flex gap-3 text-xs">
-                <span className="shrink-0 rounded-md border border-[#F43F5E]/30 bg-[#F43F5E]/10 px-1.5 py-0.5 font-mono font-semibold text-[#FB7185]">
-                  {item.code}
-                </span>
-                <span className="min-w-0 pt-0.5">{item.note}</span>
-              </li>
-            ))}
-          </ul>
-        </EndpointCard>
-
-        <EndpointCard
-          id="scan-result"
-          icon={<Workflow className="h-4 w-4 text-[#34D399]" />}
-          method="GET"
-          path="/api/scan/{id}"
-          title="Fetch the full typed result"
-        >
-          <p>
-            Returns the complete scan: scores, the 10 deterministic checks, DOM structure map, extracted entities,
-            machine-readable JSON and the generated <code className="font-mono text-[#C9CEDB]">llms.txt</code>. Public
-            scans need no authentication; private ones are visible only to their owner&apos;s session.
-          </p>
-          <CodeBlock label="Request · curl" language="shell" code={RESULT_REQUEST} />
-          <CodeBlock label="Response · 200 (abridged)" language="json" code={RESULT_RESPONSE} />
-        </EndpointCard>
-
-        <EndpointCard
-          id="scan-stream"
-          icon={<Radio className="h-4 w-4 text-[#34D399]" />}
-          method="GET"
-          path="/api/scan/{id}/stream"
-          title="Subscribe to live pipeline events"
-        >
-          <p>
-            Server-Sent Events across{" "}
-            <code className="font-mono text-[#C9CEDB]">parse &rarr; perceive &rarr; analyze &rarr; signalize</code>. Each
-            stage arrives as a <code className="font-mono text-[#C9CEDB]">stage</code> event; the stream closes after
-            the terminal event or 60 seconds, so reconnect or fall back to polling the result endpoint.
-          </p>
-          <CodeBlock label="Request · curl" language="shell" code={STREAM_REQUEST} />
-          <CodeBlock label="Event · text/event-stream" language="plain" code={STREAM_EVENT} />
-        </EndpointCard>
-
-        <EndpointCard
-          id="badge"
-          icon={<Award className="h-4 w-4 text-[#FFB27A]" />}
-          method="GET"
-          path="/api/badge/{domain}"
-          title="Embed a live score badge"
-        >
-          <p>
-            Returns a cacheable SVG badge reflecting the latest completed public score for any domain, cached for
-            five minutes.
-          </p>
-          <div className="relative flex min-h-24 items-center justify-center overflow-hidden rounded-2xl border border-white/[0.07] bg-[#07070C] px-4 py-6">
-            <div aria-hidden="true" className="parsory-mesh-grid absolute inset-0 opacity-80" />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/api/badge/example.com"
-              alt="Live Parsory badge for example.com"
-              height={28}
-              className="relative h-7 w-auto max-w-full"
-            />
-          </div>
-          <CodeBlock label="Markdown" language="markdown" code={BADGE_MARKDOWN} />
-          <CodeBlock label="HTML" language="html" code={BADGE_HTML} />
-        </EndpointCard>
-
-        <section id="ci-recipe" aria-labelledby="ci-recipe-title" className={cn(PANEL_CLASS, "scroll-mt-24 p-5 sm:p-7")}>
-          <p className={cn(EYEBROW_CLASS, "text-[#FFB27A]")}>Recipe</p>
-          <h2 id="ci-recipe-title" className="mt-2 font-display text-lg font-semibold text-[#E6E9F5]">
-            Fail a release when agent readability drops
-          </h2>
-          <p className="mt-2 text-sm leading-relaxed text-[#9BA3B3]">
-            Queue a scan, poll until it finishes, then gate the pipeline on the Agent-Ready tier. Requires{" "}
-            <code className="font-mono text-[#C9CEDB]">curl</code> and <code className="font-mono text-[#C9CEDB]">jq</code>.
-          </p>
-          <CodeBlock className="mt-4" label="ci/parsory-gate.sh" language="shell" code={CI_SCRIPT} lineNumbers />
-        </section>
+        </article>
       </div>
     </div>
   );

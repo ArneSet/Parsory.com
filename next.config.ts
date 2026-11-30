@@ -3,6 +3,9 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  // The dev server only trusts localhost by default; 127.0.0.1:3010 must be
+  // allowed explicitly or HMR and hydration silently fail there.
+  allowedDevOrigins: ["127.0.0.1"],
   serverExternalPackages: ["playwright", "jsdom", "pg", "bullmq", "ioredis"],
   async headers() {
     return [

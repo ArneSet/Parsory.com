@@ -132,80 +132,6 @@
     border: 1px solid var(--line-hairline-soft);
   }
 
-  /* Phase 1 surfaces (kept for existing components) */
-  .parsory-panel {
-    background-color: var(--bg-slate);
-    border: 1px solid var(--border-subtle);
-  }
-
-  .parsory-elevated {
-    background-color: var(--bg-elevated);
-    border: 1px solid var(--border-subtle);
-  }
-
-  /*
-   * Legacy Phase 2 glass classes, now matte aliases of the surface tier.
-   * Frosted blur is reserved for the sticky navbar and modal dialogs.
-   */
-  .parsory-glass,
-  .parsory-glass-strong {
-    background-color: var(--bg-surface);
-    border: 1px solid var(--line-hairline);
-  }
-
-  /* Formerly a gradient specular rim; now only the stacking context it relied on. */
-  .parsory-specular {
-    position: relative;
-    isolation: isolate;
-  }
-
-  .parsory-gradient-text {
-    background: linear-gradient(90deg, var(--brand-indigo) 0%, var(--brand-aurora) 52%, var(--brand-ember) 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-
-  /* Neutral hairline divider that fades out at both ends. */
-  .parsory-hairline {
-    height: 1px;
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      rgba(230, 233, 245, 0.14) 24%,
-      rgba(230, 233, 245, 0.14) 76%,
-      transparent 100%
-    );
-  }
-
-  /* ==========================================================================
-     Report / dashboard backdrops (Sprint B scope — kept until those pages move)
-     ========================================================================== */
-  .parsory-atmosphere {
-    background:
-      radial-gradient(ellipse 52% 46% at 24% 18%, rgba(106, 92, 255, 0.18), transparent 70%),
-      radial-gradient(ellipse 40% 38% at 80% 22%, rgba(255, 138, 61, 0.08), transparent 70%),
-      var(--bg-canvas);
-  }
-
-  .parsory-noise {
-    pointer-events: none;
-    opacity: 0.05;
-    mix-blend-mode: overlay;
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-    background-size: 180px 180px;
-  }
-
-  .parsory-mesh-grid {
-    pointer-events: none;
-    background-image:
-      linear-gradient(rgba(155, 163, 179, 0.05) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(155, 163, 179, 0.05) 1px, transparent 1px);
-    background-size: 64px 64px;
-    -webkit-mask-image: radial-gradient(ellipse 60% 55% at 50% 40%, #000 10%, transparent 75%);
-    mask-image: radial-gradient(ellipse 60% 55% at 50% 40%, #000 10%, transparent 75%);
-  }
-
   /*
    * Static optical plane: the hero's no-WebGL / reduced-motion backdrop. A fine
    * perspective floor grid that recedes into a single horizon hairline.
@@ -291,6 +217,30 @@
   }
 
   /* ==========================================================================
+     Hairline tabs (ui/HairlineTabs.tsx) — same contract as the slider: one
+     Mist indicator glides under the selected tab once JS has measured it.
+     ========================================================================== */
+  .parsory-tab-indicator {
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform, width;
+  }
+
+  [data-tabs-ready] > .parsory-tab-indicator {
+    opacity: 1;
+  }
+
+  [data-tabs-animate] > .parsory-tab-indicator {
+    transition:
+      transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  [data-tabs]:not([data-tabs-ready]) > [aria-selected="true"] {
+    box-shadow: inset 0 -2px 0 #F3F4F8;
+  }
+
+  /* ==========================================================================
      Story chapters — every chapter shares one grid cell so switching never
      shifts layout; the active one settles in with a 6px rise.
      ========================================================================== */
@@ -331,63 +281,6 @@
 /* ==========================================================================
    Motion primitives
    ========================================================================== */
-
-/* Laser glint that travels along a rail (apply to an absolutely positioned child) */
-@keyframes parsory-beam-travel {
-  0% {
-    transform: translateX(-100%);
-    opacity: 0;
-  }
-  12% {
-    opacity: 1;
-  }
-  88% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateX(100%);
-    opacity: 0;
-  }
-}
-
-.parsory-beam-glint {
-  animation: parsory-beam-travel 2.6s cubic-bezier(0.55, 0, 0.35, 1) infinite;
-}
-
-.parsory-beam-glint-slow {
-  animation: parsory-beam-travel 5.5s cubic-bezier(0.55, 0, 0.35, 1) infinite;
-}
-
-/* Soft breathing glow for active telemetry nodes */
-@keyframes parsory-breathe {
-  0%,
-  100% {
-    opacity: 0.55;
-    transform: scale(0.92);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.08);
-  }
-}
-
-.parsory-breathe {
-  animation: parsory-breathe 2.2s ease-in-out infinite;
-}
-
-/* CSS-only optical scan sweep (live scan chamber) */
-@keyframes parsory-css-sweep {
-  0% {
-    transform: translateX(-30vw);
-  }
-  100% {
-    transform: translateX(130vw);
-  }
-}
-
-.parsory-css-sweep {
-  animation: parsory-css-sweep 2.4s cubic-bezier(0.45, 0, 0.25, 1) infinite;
-}
 
 /* Indeterminate progress sweep for live status strips */
 @keyframes parsory-indeterminate {
@@ -444,31 +337,20 @@
   animation: parsory-rise-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Telemetry meters fill from the left */
-@keyframes parsory-bar-grow {
+/* Report lens switch: the refocused workbench settles in with a 4px rise */
+@keyframes parsory-lens-in {
   from {
-    transform: scaleX(0);
+    opacity: 0;
+    transform: translateY(4px);
   }
   to {
-    transform: scaleX(1);
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
-.parsory-bar-grow {
-  transform-origin: left center;
-  animation: parsory-bar-grow 900ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
-}
-
-/*
- * Score count-up gate. With scripting available the server-rendered final
- * value stays invisible until GSAP takes over (useCountUp), so it never flashes
- * before counting up from 0. Without scripting (crawlers, no-JS) the real
- * score renders as-is.
- */
-@media (scripting: enabled) {
-  [data-countup="pending"] [data-countup-target] {
-    opacity: 0;
-  }
+.parsory-lens-in {
+  animation: parsory-lens-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* Terminal caret for live event tickers */
@@ -517,27 +399,21 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .parsory-beam-glint,
-  .parsory-beam-glint-slow,
-  .parsory-breathe,
-  .parsory-css-sweep,
   .parsory-indeterminate,
   .parsory-rise-in,
-  .parsory-bar-grow,
+  .parsory-lens-in,
   .parsory-caret,
-  .parsory-shake {
-    animation: none !important;
-  }
-
+  .parsory-shake,
   .parsory-spinner {
-    animation-duration: 2.4s;
+    animation: none !important;
   }
 
   .parsory-chapter,
   .parsory-chapter[data-active="true"],
   .parsory-chapter .parsory-meter-fill,
   .parsory-chapter[data-active="true"] .parsory-meter-fill,
-  [data-segmented-animate] > .parsory-segmented-thumb {
+  [data-segmented-animate] > .parsory-segmented-thumb,
+  [data-tabs-animate] > .parsory-tab-indicator {
     transition: none !important;
   }
 
@@ -545,10 +421,7 @@
     transform: none;
   }
 
-  /* A frozen glint would read as false progress on the telemetry rail */
-  .parsory-beam-glint,
-  .parsory-beam-glint-slow,
-  .parsory-css-sweep,
+  /* A frozen sweep would read as false progress on a live status strip */
   .parsory-indeterminate {
     display: none;
   }

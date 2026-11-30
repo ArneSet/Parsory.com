@@ -61,7 +61,7 @@ function Viewfinder() {
 
 /**
  * Cinema scrubber: five chapter segments on a 1px rail. Each segment's fill
- * is written straight from the scrubbed GSAP playhead (no React renders);
+ * is written straight from the ScrollTrigger progress (no React renders);
  * clicking a segment scrolls to that chapter's settled camera framing.
  */
 function StoryScrubber({
@@ -126,9 +126,9 @@ function StoryScrubber({
 }
 
 /**
- * Desktop story: a full-viewport stage pinned by GSAP ScrollTrigger. The
- * scrubbed playhead is written to a mutable ref that the WebGL director
- * smooths every frame; React re-renders only when the chapter (0..4) changes.
+ * Desktop story: a full-viewport stage pinned by GSAP ScrollTrigger. The raw
+ * scroll progress is written to a mutable ref that the WebGL director smooths
+ * every frame; React re-renders only when the chapter (0..4) changes.
  */
 export function SensoryPinnedStage() {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -162,23 +162,27 @@ export function SensoryPinnedStage() {
       }
     };
 
+    // The DOM reads the raw scroll progress (no scrubbed tween): chapter,
+    // rail and readout land exactly where the reader stops, and a refresh can
+    // never rewind a tween to 0. The cinematic inertia lives in the WebGL
+    // director (damped progress + critically damped camera springs).
+    // `scrub: true` is required: without it ScrollTrigger is a toggle and
+    // never calls onUpdate. onUpdate is skipped during refreshes, so
+    // onRefresh re-syncs (e.g. a reload that lands below the pin).
     const ctx = gsap.context(() => {
-      const playhead = { progress: 0 };
-      const timeline = gsap.timeline({
-        defaults: { ease: "none" },
-        scrollTrigger: {
-          trigger: stage,
-          start: "top top",
-          end: "+=230%",
-          pin: true,
-          scrub: 0.45,
-          anticipatePin: 1,
-          invalidateOnRefresh: true,
-        },
-        onUpdate: () => render(playhead.progress),
+      triggerRef.current = ScrollTrigger.create({
+        trigger: stage,
+        start: "top top",
+        end: "+=230%",
+        pin: true,
+        scrub: true,
+        anticipatePin: 1,
+        invalidateOnRefresh: true,
+        onUpdate: (self) => render(self.progress),
+        onLeave: () => render(1),
+        onEnterBack: (self) => render(self.progress),
+        onRefresh: (self) => render(self.progress),
       });
-      timeline.to(playhead, { progress: 1, duration: 1 });
-      triggerRef.current = timeline.scrollTrigger ?? null;
     }, stage);
 
     // Webfonts can still shift the layout above the stage after mount.

@@ -2,71 +2,67 @@ import { useLayoutEffect, useRef } from "react";
 import gsap from "gsap";
 
 interface CountUpOptions {
+  /**
+   * Count up only when the score is revealed in this session (a live scan
+   * that just finished). Server-rendered / cached reports pass `false` and
+   * show their exact final score on the very first paint.
+   */
+  animate?: boolean;
+  /** Seconds; kept snappy so the counter never lingers on wrong numbers. */
   duration?: number;
-  /** Stagger between sibling counters (seconds). */
   delay?: number;
 }
 
 /**
- * GSAP count-up (0 -> value) that never re-renders React. Attach the returned
- * refs: `rootRef` to the element carrying `data-countup="pending"` (CSS hides
- * the server-rendered value until the tween starts), `valueRef` to the element
- * whose single text node shows the number, `barRef` to an optional meter fill.
- * The tween writes the existing text node's `nodeValue`, so React's reference
- * to it stays valid. Runs in a layout effect so the first painted frame after
- * hydration already shows 0. Reduced motion shows the final value at once.
+ * Optional, snappy GSAP count-up (0 -> value, power2.out) that never
+ * re-renders React. Nothing is hidden by CSS: the server-rendered final value
+ * is what paints first, and with `animate: false` it is never touched.
+ * `valueRef` points at the element whose single text node shows the number;
+ * `barRef` at an optional meter fill (scaled from its left edge).
  */
-export function useCountUp<
-  Root extends HTMLElement = HTMLElement,
-  Value extends HTMLElement = HTMLSpanElement,
-  Bar extends HTMLElement = HTMLSpanElement,
->(value: number, { duration = 1.4, delay = 0 }: CountUpOptions = {}) {
-  const rootRef = useRef<Root>(null);
+export function useCountUp<Value extends HTMLElement = HTMLSpanElement, Bar extends HTMLElement = HTMLSpanElement>(
+  value: number,
+  { animate = false, duration = 0.45, delay = 0 }: CountUpOptions = {},
+) {
   const valueRef = useRef<Value>(null);
   const barRef = useRef<Bar>(null);
 
   useLayoutEffect(() => {
-    const root = rootRef.current;
+    if (!animate) return;
     const textNode = valueRef.current?.firstChild;
     const bar = barRef.current;
-    if (!root || !(textNode instanceof Text)) return;
+    if (!(textNode instanceof Text)) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const finalText = String(value);
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      textNode.nodeValue = finalText;
-      root.setAttribute("data-countup", "done");
-      return;
-    }
-
-    const ctx = gsap.context(() => {
-      const counter = { value: 0 };
-      textNode.nodeValue = "0";
-      if (bar) gsap.set(bar, { width: "0%" });
-      root.setAttribute("data-countup", "running");
-
+    const counter = { value: 0 };
+    textNode.nodeValue = "0";
+    const tweens: gsap.core.Tween[] = [
       gsap.to(counter, {
         value,
         duration,
         delay,
-        ease: "power3.out",
+        ease: "power2.out",
         onUpdate: () => {
           textNode.nodeValue = String(Math.round(counter.value));
         },
         onComplete: () => {
           textNode.nodeValue = finalText;
         },
-      });
-      if (bar) {
-        gsap.to(bar, { width: `${value}%`, duration, delay, ease: "power3.out" });
-      }
-    }, root);
+      }),
+    ];
+    if (bar) {
+      tweens.push(
+        gsap.fromTo(bar, { scaleX: 0 }, { scaleX: 1, transformOrigin: "left center", duration, delay, ease: "power2.out" }),
+      );
+    }
 
     return () => {
-      ctx.revert();
+      for (const tween of tweens) tween.kill();
       textNode.nodeValue = finalText;
-      root.setAttribute("data-countup", "done");
+      if (bar) gsap.set(bar, { clearProps: "transform,transformOrigin" });
     };
-  }, [value, duration, delay]);
+  }, [value, animate, duration, delay]);
 
-  return { rootRef, valueRef, barRef };
+  return { valueRef, barRef };
 }

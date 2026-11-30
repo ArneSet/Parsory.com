@@ -18,6 +18,16 @@ const CODE_LENGTH = 6;
 const emptyCode = () => Array.from({ length: CODE_LENGTH }, () => "");
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const EMAIL_ERROR_ID = "parsory-auth-email-error";
+
+/** Inline validation message for the email step (null when valid). */
+function validateEmail(value: string): string | null {
+  const email = value.trim();
+  if (!email) return "Enter your email address.";
+  if (!EMAIL_PATTERN.test(email)) return "Enter a valid email address, like you@company.com.";
+  return null;
+}
 
 function AuthModalInner({
   modalReason,
@@ -30,6 +40,7 @@ function AuthModalInner({
 }) {
   const [step, setStep] = useState<"email" | "otp">("email");
   const [email, setEmail] = useState("");
+  const [emailError, setEmailError] = useState<string | null>(null);
   const [digits, setDigits] = useState<string[]>(emptyCode);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +51,9 @@ function AuthModalInner({
   const dialogRef = useRef<HTMLDivElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const digitRefs = useRef<Array<HTMLInputElement | null>>([]);
+  // A click only dismisses when it both started and ended on the backdrop, so
+  // a text selection dragged out of the dialog never closes it.
+  const pressStartedOnBackdrop = useRef(false);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -94,7 +108,7 @@ function AuthModalInner({
         error?: string;
       };
       if (!res.ok) {
-        setError(data.error || "Unable to send verification code.");
+        setError(data.error || "Unable to send the verification code.");
         return;
       }
       setEmail(data.email || targetEmail.trim().toLowerCase());
@@ -104,19 +118,21 @@ function AuthModalInner({
       setDigits(emptyCode());
       focusDigit(0);
     } catch {
-      setError("Network error while sending code.");
+      setError("Network error while sending the code.");
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleEmailSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!email.trim()) {
-      setError("Please enter your email address.");
+  const handleEmailSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    const problem = validateEmail(email);
+    setEmailError(problem);
+    if (problem) {
+      emailRef.current?.focus();
       return;
     }
-    await requestCode(email);
+    await requestCode(email.trim());
   };
 
   const verifyCode = async (codeStr: string) => {
@@ -144,7 +160,7 @@ function AuthModalInner({
       }
       await completeLogin(data.user);
     } catch {
-      setError("Network error while verifying code.");
+      setError("Network error while verifying the code.");
     } finally {
       setSubmitting(false);
     }
@@ -184,28 +200,28 @@ function AuthModalInner({
     fillFrom(index, numeric.length > 1 ? numeric.slice(-1) : numeric);
   };
 
-  const handleDigitKeyDown = (index: number, e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Backspace" && !digits[index] && index > 0) {
-      e.preventDefault();
+  const handleDigitKeyDown = (index: number, event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Backspace" && !digits[index] && index > 0) {
+      event.preventDefault();
       const next = [...digits];
       next[index - 1] = "";
       setDigits(next);
       digitRefs.current[index - 1]?.focus();
-    } else if (e.key === "ArrowLeft" && index > 0) {
-      e.preventDefault();
+    } else if (event.key === "ArrowLeft" && index > 0) {
+      event.preventDefault();
       digitRefs.current[index - 1]?.focus();
-    } else if (e.key === "ArrowRight" && index < CODE_LENGTH - 1) {
-      e.preventDefault();
+    } else if (event.key === "ArrowRight" && index < CODE_LENGTH - 1) {
+      event.preventDefault();
       digitRefs.current[index + 1]?.focus();
-    } else if (e.key === "Enter") {
+    } else if (event.key === "Enter") {
       void verifyCode(digits.join(""));
     }
   };
 
-  const handlePaste = (index: number, e: ClipboardEvent<HTMLInputElement>) => {
-    const pasted = e.clipboardData.getData("text").replace(/\D/g, "");
+  const handlePaste = (index: number, event: ClipboardEvent<HTMLInputElement>) => {
+    const pasted = event.clipboardData.getData("text").replace(/\D/g, "");
     if (!pasted) return;
-    e.preventDefault();
+    event.preventDefault();
     fillFrom(pasted.length >= CODE_LENGTH ? 0 : index, pasted);
   };
 
@@ -227,13 +243,25 @@ function AuthModalInner({
   };
 
   const codeComplete = digits.every(Boolean);
+  // The backdrop dismisses only on the email step, never mid-request: an OTP
+  // in progress should not vanish on a stray click.
+  const backdropDismisses = step === "email" && !submitting;
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex overflow-y-auto bg-[#05050A]/70 p-4 backdrop-blur-md"
+      className={cn(
+        "fixed inset-0 z-[70] flex overflow-y-auto bg-[#05050A]/75 p-4 backdrop-blur-sm",
+        backdropDismisses && "cursor-pointer",
+      )}
       onMouseDown={(event) => {
+        pressStartedOnBackdrop.current = event.target === event.currentTarget;
         // Clicking the backdrop must not pull focus out of the dialog.
         if (event.target === event.currentTarget) event.preventDefault();
+      }}
+      onClick={(event) => {
+        const onBackdrop = event.target === event.currentTarget && pressStartedOnBackdrop.current;
+        pressStartedOnBackdrop.current = false;
+        if (onBackdrop && backdropDismisses) closeAuthModal();
       }}
     >
       <div
@@ -243,42 +271,31 @@ function AuthModalInner({
         aria-labelledby="auth-modal-title"
         aria-describedby="auth-modal-description"
         onKeyDown={onDialogKeyDown}
-        className="parsory-specular relative m-auto w-full max-w-[26.5rem] rounded-3xl border border-white/10 bg-[#0E0E19]/95 shadow-[0_40px_120px_-30px_rgba(0,0,0,0.95),0_0_80px_-30px_rgba(106,92,255,0.65)] backdrop-blur-xl"
+        className="relative m-auto w-full max-w-[25rem] cursor-auto rounded-2xl border border-white/[0.1] bg-[#101018] shadow-[0_32px_90px_-20px_rgba(0,0,0,0.9)]"
       >
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit]">
-          <div className="absolute inset-x-0 top-0 h-[3px] bg-[linear-gradient(90deg,#6A5CFF,#A855F7_55%,#FF8A3D)] shadow-[0_0_20px_2px_rgba(168,85,247,0.75)]" />
-          <div className="absolute inset-0 bg-[radial-gradient(70%_45%_at_50%_0%,rgba(106,92,255,0.22),transparent_70%)]" />
-          <div className="parsory-noise absolute inset-0" />
-        </div>
-
         <button
           type="button"
           onClick={closeAuthModal}
           aria-label="Close sign-in dialog"
-          className="absolute right-4 top-4 rounded-lg p-1.5 text-[#9BA3B3] outline-none transition-colors hover:bg-white/[0.06] hover:text-[#E6E9F5] focus-visible:ring-2 focus-visible:ring-[#A855F7]/70"
+          className="absolute right-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#7D8597] outline-none transition-colors hover:bg-white/[0.06] hover:text-[#E6E9F5] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
         >
           <X aria-hidden="true" className="h-4 w-4" />
         </button>
 
-        <div className="px-6 pb-6 pt-8 sm:px-8 sm:pb-7">
-          <div className="relative mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-white/10 bg-[linear-gradient(160deg,rgba(106,92,255,0.25),rgba(11,11,18,0.95))] shadow-[0_0_34px_-8px_rgba(106,92,255,0.9),inset_0_1px_0_rgba(255,255,255,0.1)]">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/logos/ribbon.svg" alt="" aria-hidden="true" width={30} height={32} className="h-8 w-auto" />
-          </div>
+        <div className="px-6 pb-6 pt-7 sm:px-7">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/logos/ribbon.svg" alt="" aria-hidden="true" width={24} height={26} className="h-6 w-auto" />
 
-          <h2
-            id="auth-modal-title"
-            className="mt-5 text-center font-display text-xl font-semibold tracking-[-0.02em] text-[#E6E9F5]"
-          >
-            {step === "email" ? "Sign in without passwords" : "Enter your 6-digit code"}
+          <h2 id="auth-modal-title" className="mt-5 font-display text-xl font-semibold tracking-[-0.02em] text-[#F3F4F8]">
+            {step === "email" ? "Sign in to Parsory" : "Enter your 6-digit code"}
           </h2>
-          <p id="auth-modal-description" className="mx-auto mt-2 max-w-sm text-center text-sm leading-relaxed text-[#9BA3B3]">
+          <p id="auth-modal-description" className="mt-1.5 text-pretty text-sm leading-relaxed text-[#9BA3B3]">
             {step === "email" ? (
-              modalReason ||
-              "Get a one-time 6-digit sign-in code by email. Scans you just ran link to your workspace automatically."
+              modalReason || "We email you a one-time 6-digit code. No password, and scans you ran here link to your workspace."
             ) : (
               <>
-                We sent a code to <span className="break-all font-medium text-[#E6E9F5]">{email}</span>.
+                We sent a code to <span className="break-all font-medium text-[#E6E9F5]">{email}</span>. It expires in 10
+                minutes.
               </>
             )}
           </p>
@@ -286,54 +303,65 @@ function AuthModalInner({
           {error && (
             <div
               role="alert"
-              className="mt-5 rounded-xl border border-[#F43F5E]/35 bg-[#F43F5E]/[0.08] px-3.5 py-2.5 text-xs text-[#FB7185]"
+              className="mt-5 rounded-lg border border-[#F43F5E]/30 bg-[#F43F5E]/[0.06] px-3.5 py-2.5 text-xs text-[#FB7185]"
             >
               {error}
             </div>
           )}
 
           {step === "email" ? (
-            <form onSubmit={handleEmailSubmit} className="mt-6 space-y-4">
-              <div>
-                <label
-                  htmlFor="parsory-auth-email"
-                  className="mb-2 block font-mono text-[10px] font-medium uppercase tracking-[0.2em] text-[#9BA3B3]"
-                >
-                  Work or personal email
-                </label>
-                <div className="relative">
-                  <Mail aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9BA3B3]" />
-                  <input
-                    ref={emailRef}
-                    id="parsory-auth-email"
-                    type="email"
-                    required
-                    autoComplete="email"
-                    inputMode="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@company.com"
-                    className={cn(INPUT_FIELD, "h-12 pl-10 pr-4")}
-                  />
-                </div>
+            <form noValidate onSubmit={handleEmailSubmit} className="mt-6">
+              <label htmlFor="parsory-auth-email" className="mb-2 block text-xs font-medium text-[#C9CEDB]">
+                Email
+              </label>
+              <div className="relative">
+                <Mail aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7D8597]" />
+                <input
+                  ref={emailRef}
+                  id="parsory-auth-email"
+                  type="email"
+                  autoComplete="email"
+                  inputMode="email"
+                  value={email}
+                  aria-invalid={emailError ? true : undefined}
+                  aria-describedby={emailError ? EMAIL_ERROR_ID : undefined}
+                  onChange={(event) => {
+                    setEmail(event.target.value);
+                    if (emailError) setEmailError(null);
+                  }}
+                  placeholder="you@company.com"
+                  // aria-invalid variants sort after the skin's base border/focus utilities.
+                  className={cn(
+                    INPUT_FIELD,
+                    "h-11 pl-10 pr-4 aria-invalid:border-[#F43F5E]/60 aria-invalid:focus:border-[#F43F5E]/70 aria-invalid:focus:shadow-[0_0_0_3px_rgba(244,63,94,0.16)]",
+                  )}
+                />
               </div>
+              {emailError && (
+                <p id={EMAIL_ERROR_ID} role="alert" className="mt-2 text-xs text-[#FB7185]">
+                  {emailError}
+                </p>
+              )}
 
-              <button type="submit" disabled={submitting} className={cn(PRIMARY_BUTTON, "h-12 w-full text-sm")}>
-                <span className="relative">{submitting ? "Sending 6-digit code…" : "Send 6-digit code"}</span>
-                <ArrowRight aria-hidden="true" className="relative h-4 w-4 transition-transform duration-300 group-hover/btn:translate-x-0.5" />
+              <button type="submit" disabled={submitting} className={cn(PRIMARY_BUTTON, "mt-5 h-11 w-full text-sm")}>
+                {submitting && <span aria-hidden="true" className="parsory-spinner h-4 w-4" />}
+                {submitting ? "Sending code…" : "Send 6-digit code"}
+                {!submitting && (
+                  <ArrowRight aria-hidden="true" className="h-4 w-4 transition-transform duration-200 group-hover/btn:translate-x-0.5" />
+                )}
               </button>
             </form>
           ) : (
             <div className="mt-6 space-y-5">
               {deliveryMode === "dev-console" && (
-                <p className="flex items-start gap-2 rounded-xl border border-[#34D399]/30 bg-[#34D399]/[0.08] px-3.5 py-2.5 text-xs text-[#34D399]">
-                  <Terminal aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <p className="flex items-start gap-2 rounded-lg border border-white/[0.08] px-3.5 py-2.5 text-xs text-[#C9CEDB]">
+                  <Terminal aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#7D8597]" />
                   Dev mode: the 6-digit code is printed in the server terminal.
                 </p>
               )}
 
               <div key={shakeKey} className={cn(shakeKey > 0 && "parsory-shake")}>
-                <div role="group" aria-label="6-digit verification code" className="grid grid-cols-6 gap-2 sm:gap-2.5">
+                <div role="group" aria-label="6-digit verification code" className="grid grid-cols-6 gap-2">
                   {digits.map((digit, i) => (
                     <input
                       key={i}
@@ -347,14 +375,14 @@ function AuthModalInner({
                       maxLength={CODE_LENGTH}
                       value={digit}
                       disabled={submitting}
-                      onChange={(e) => handleDigitChange(i, e.target.value)}
-                      onKeyDown={(e) => handleDigitKeyDown(i, e)}
-                      onPaste={(e) => handlePaste(i, e)}
-                      onFocus={(e) => e.currentTarget.select()}
+                      onChange={(event) => handleDigitChange(i, event.target.value)}
+                      onKeyDown={(event) => handleDigitKeyDown(i, event)}
+                      onPaste={(event) => handlePaste(i, event)}
+                      onFocus={(event) => event.currentTarget.select()}
                       aria-label={`Digit ${i + 1} of ${CODE_LENGTH}`}
                       className={cn(
-                        "h-14 w-full min-w-0 rounded-xl border bg-[#0B0B12]/80 text-center font-mono text-2xl font-semibold text-[#E6E9F5] caret-[#A855F7] outline-none transition-[border-color,box-shadow,background-color] duration-200 focus:border-[#6A5CFF] focus:bg-[#6A5CFF]/[0.08] focus:shadow-[0_0_0_4px_rgba(106,92,255,0.22),0_0_24px_-4px_rgba(106,92,255,0.95)] disabled:opacity-60",
-                        error ? "border-[#F43F5E]/45" : digit ? "border-white/25" : "border-white/10",
+                        "h-12 w-full min-w-0 rounded-lg border bg-[#09090F] text-center font-mono text-xl font-semibold text-[#F3F4F8] caret-[#A9A1FF] outline-none transition-[border-color,box-shadow] duration-150 focus:border-[#6A5CFF]/80 focus:shadow-[0_0_0_3px_rgba(106,92,255,0.16)] disabled:opacity-60 sm:h-14 sm:text-2xl",
+                        error ? "border-[#F43F5E]/50" : digit ? "border-white/[0.2]" : "border-white/[0.09]",
                       )}
                     />
                   ))}
@@ -365,13 +393,10 @@ function AuthModalInner({
                 type="button"
                 disabled={submitting || !codeComplete}
                 onClick={() => void verifyCode(digits.join(""))}
-                className={cn(PRIMARY_BUTTON, "h-12 w-full text-sm")}
+                className={cn(PRIMARY_BUTTON, "h-11 w-full text-sm")}
               >
-                {submitting && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src="/brand/ui/loader-lite.svg" alt="" aria-hidden="true" width={16} height={16} className="relative h-4 w-4" />
-                )}
-                <span className="relative">{submitting ? "Verifying…" : "Verify & Continue"}</span>
+                {submitting && <span aria-hidden="true" className="parsory-spinner h-4 w-4" />}
+                {submitting ? "Verifying…" : "Verify & continue"}
               </button>
 
               <div className="flex items-center justify-between gap-3 text-xs">
@@ -382,7 +407,7 @@ function AuthModalInner({
                     setError(null);
                     setTimeout(() => emailRef.current?.focus(), 30);
                   }}
-                  className="inline-flex items-center gap-1 rounded text-[#9BA3B3] outline-none hover:text-[#E6E9F5] focus-visible:ring-2 focus-visible:ring-[#A855F7]/70"
+                  className="inline-flex min-h-11 items-center gap-1 rounded text-[#9BA3B3] outline-none hover:text-[#E6E9F5] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80 sm:min-h-8"
                 >
                   <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
                   Change email
@@ -391,37 +416,28 @@ function AuthModalInner({
                   type="button"
                   disabled={resendCooldown > 0 || submitting}
                   onClick={() => void requestCode(email)}
-                  className="parsory-tabular rounded font-medium text-[#C4A1FF] outline-none hover:text-[#E6E9F5] focus-visible:ring-2 focus-visible:ring-[#A855F7]/70 disabled:text-[#9BA3B3]/70"
+                  className="parsory-tabular inline-flex min-h-11 items-center rounded font-medium text-[#E6E9F5] outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80 disabled:text-[#7D8597] sm:min-h-8"
                 >
                   {resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : "Resend code"}
                 </button>
               </div>
             </div>
           )}
-
-          <p className="mt-6 flex items-start justify-center gap-2 border-t border-white/[0.06] pt-4 text-center text-[11px] leading-relaxed text-[#9BA3B3]">
-            <ShieldCheck aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#34D399]" />
-            <span>
-              Passwordless 6-digit code via noreply@parsory.com &bull; Auto-links your anonymous scans
-            </span>
-          </p>
         </div>
+
+        <p className="flex items-start gap-2 border-t border-white/[0.06] px-6 py-3.5 text-[11px] leading-relaxed text-[#7D8597] sm:px-7">
+          <ShieldCheck aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <span>Passwordless code from noreply@parsory.com. Anonymous scans from this browser link automatically.</span>
+        </p>
       </div>
     </div>
   );
 }
 
 export function AuthModal() {
-  const { isModalOpen, modalReason, closeAuthModal, completeLogin } =
-    useAuthModal();
+  const { isModalOpen, modalReason, closeAuthModal, completeLogin } = useAuthModal();
 
   if (!isModalOpen) return null;
 
-  return (
-    <AuthModalInner
-      modalReason={modalReason}
-      closeAuthModal={closeAuthModal}
-      completeLogin={completeLogin}
-    />
-  );
+  return <AuthModalInner modalReason={modalReason} closeAuthModal={closeAuthModal} completeLogin={completeLogin} />;
 }

@@ -233,9 +233,14 @@ function AccountMenu({
 /* Navbar                                                                     */
 /* -------------------------------------------------------------------------- */
 
+/** Fades the account controls in when a session resolves after first paint. */
+const SESSION_SWAP_IN = "animate-[parsory-fade-in_220ms_ease-out] motion-reduce:animate-none";
+
 export function TopNavbar() {
   const pathname = usePathname();
-  const { user, isLoading, openAuthModal, logout } = useAuthModal();
+  // First paint always shows a crisp "Sign in" (no skeleton pill); a session
+  // that resolves afterwards swaps in the account controls.
+  const { user, openAuthModal, logout } = useAuthModal();
   const active = resolveActiveNav(pathname);
   const items = NAV_ITEMS.filter((item) => !item.signedInOnly || Boolean(user));
 
@@ -313,10 +318,10 @@ export function TopNavbar() {
         <div className="ml-auto flex items-center gap-2">
           {/* Desktop auth controls */}
           <div className="hidden items-center md:flex">
-            {isLoading ? (
-              <div aria-hidden="true" className="h-9 w-24 animate-pulse rounded-lg bg-white/[0.04]" />
-            ) : user ? (
-              <AccountMenu email={user.email} pathname={pathname} onSignOut={() => void logout()} />
+            {user ? (
+              <div className={SESSION_SWAP_IN}>
+                <AccountMenu email={user.email} pathname={pathname} onSignOut={() => void logout()} />
+              </div>
             ) : (
               <button
                 type="button"
@@ -402,10 +407,8 @@ export function TopNavbar() {
           </nav>
 
           <div className="mt-2 border-t border-white/[0.06] pt-2">
-            {isLoading ? (
-              <div aria-hidden="true" className="h-11 animate-pulse rounded-lg bg-white/[0.04]" />
-            ) : user ? (
-              <>
+            {user ? (
+              <div className={SESSION_SWAP_IN}>
                 <p className="flex min-h-11 items-center gap-2.5 truncate px-3 font-mono text-[12px] text-[#7D8597]">
                   <AvatarTile size={24} />
                   <span className="truncate">{user.email}</span>
@@ -424,7 +427,7 @@ export function TopNavbar() {
                   <LogOut aria-hidden="true" className="h-4 w-4" />
                   Sign out
                 </button>
-              </>
+              </div>
             ) : (
               <button
                 type="button"

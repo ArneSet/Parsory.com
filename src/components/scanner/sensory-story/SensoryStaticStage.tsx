@@ -55,11 +55,16 @@ export function SensoryStaticStage() {
         </figure>
 
         <div className="min-w-0 md:col-span-5">
+          {/*
+            Content-sized tabs share the spare width, so every layer name
+            renders in full at 360px+; narrower screens scroll the strip
+            instead of truncating "Understand".
+          */}
           <div
             role="tablist"
             aria-label="Perception layers"
             onKeyDown={onTabKeyDown}
-            className="grid grid-cols-5 gap-1 rounded-xl border border-white/[0.07] bg-[#09090F] p-1"
+            className="flex gap-1 overflow-x-auto rounded-xl border border-white/[0.07] bg-[#09090F] p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {SENSORY_STORY_LAYERS.map((item, index) => {
               const selected = index === activeIndex;
@@ -74,7 +79,7 @@ export function SensoryStaticStage() {
                   tabIndex={selected ? 0 : -1}
                   onClick={() => setActiveIndex(index)}
                   className={cn(
-                    "relative flex min-h-11 flex-col items-center justify-center rounded-lg border px-1 text-center outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80",
+                    "relative flex min-h-11 flex-auto shrink-0 flex-col items-center justify-center rounded-lg border px-1.5 text-center outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#6A5CFF]/80",
                     selected
                       ? "border-white/[0.14] bg-[#1C1D2B] text-[#F3F4F8]"
                       : "border-transparent text-[#8A93A5] hover:text-[#D5DAE8]",
@@ -88,7 +93,7 @@ export function SensoryStaticStage() {
                     />
                   )}
                   <span className="parsory-tabular font-mono text-[10px] leading-none opacity-80">{item.index}</span>
-                  <span className="mt-1 w-full truncate text-[11px] font-medium leading-none">{item.name}</span>
+                  <span className="mt-1 whitespace-nowrap text-[11px] font-medium leading-none">{item.name}</span>
                 </button>
               );
             })}

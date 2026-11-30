@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { ExternalLink, Globe, Radio, ShieldCheck } from "lucide-react";
-import { PipelineProgressBar } from "@/components/scanner/PipelineProgressBar";
+import { useState, useSyncExternalStore } from "react";
+import { Check, ExternalLink, Radio, ShieldCheck } from "lucide-react";
+import { cn } from "@/lib/utils/cn";
 import { PIPELINE_STAGES, type ScanResult, type ScanStatus, type ScanStreamEvent } from "@/types/scan";
 
 type TickerSource = "sse" | "snapshot" | "poll" | "inferred";
@@ -17,14 +17,14 @@ interface TickerEntry {
 
 const LIVE_ORDER: ScanStatus[] = ["queued", "parse", "perceive", "analyze", "signalize"];
 
-const STAGE_COPY: Record<ScanStatus, { tag: string; verb: string; ink: string; message: string }> = {
-  queued: { tag: "Queued", verb: "Queuing", ink: "#9BA3B3", message: "Scan accepted · waiting for a sandboxed worker" },
-  parse: { tag: "Parse", verb: "Parsing", ink: "#A9A1FF", message: stageDescription("parse") },
-  perceive: { tag: "Perceive", verb: "Perceiving", ink: "#C4A1FF", message: stageDescription("perceive") },
-  analyze: { tag: "Analyze", verb: "Analyzing", ink: "#F0A3C0", message: stageDescription("analyze") },
-  signalize: { tag: "Signalize", verb: "Signalizing", ink: "#FFB27A", message: stageDescription("signalize") },
-  completed: { tag: "Complete", verb: "Finalizing", ink: "#34D399", message: "Scan complete" },
-  failed: { tag: "Failed", verb: "Failed", ink: "#FB7185", message: "Scan failed" },
+const STAGE_COPY: Record<ScanStatus, { tag: string; verb: string; message: string }> = {
+  queued: { tag: "queued", verb: "Queued", message: "Scan accepted · waiting for a sandboxed worker" },
+  parse: { tag: "parse", verb: "Parsing", message: stageDescription("parse") },
+  perceive: { tag: "perceive", verb: "Perceiving", message: stageDescription("perceive") },
+  analyze: { tag: "analyze", verb: "Analyzing", message: stageDescription("analyze") },
+  signalize: { tag: "signalize", verb: "Signalizing", message: stageDescription("signalize") },
+  completed: { tag: "done", verb: "Finalizing", message: "Scan complete · loading the report" },
+  failed: { tag: "failed", verb: "Failed", message: "Scan failed" },
 };
 
 /** Worker-reported progress per stage (mirrors the SSE payloads). */
@@ -79,12 +79,32 @@ function seedLog(scan: ScanResult, status: ScanStatus, event: ScanStreamEvent | 
   return status === "queued" ? [queued] : appendEntry([queued], entryFor(status, event));
 }
 
-function formatElapsed(at: string | null, origin: string): string {
+function formatOffset(at: string | null, origin: string): string {
   if (!at) return "··.··s";
   const ms = new Date(at).getTime() - new Date(origin).getTime();
   if (Number.isNaN(ms)) return "··.··s";
   const seconds = Math.max(0, ms) / 1000;
   return seconds >= 100 ? `+${Math.round(seconds)}s` : `+${seconds.toFixed(2)}s`;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Live elapsed clock: null on the server and during hydration (no mismatch) */
+/* ------------------------------------------------------------------------ */
+
+const TICK_MS = 100;
+const subscribeTicker = (notify: () => void) => {
+  const id = setInterval(notify, TICK_MS);
+  return () => clearInterval(id);
+};
+const getTick = () => Math.floor(Date.now() / TICK_MS) * TICK_MS;
+const getServerTick = () => null;
+
+function formatClock(ms: number): string {
+  const safe = Math.max(0, ms);
+  const minutes = Math.floor(safe / 60_000);
+  const seconds = Math.floor((safe % 60_000) / 1000);
+  const tenths = Math.floor((safe % 1000) / 100);
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${tenths}`;
 }
 
 interface LiveScanChamberProps {
@@ -94,9 +114,10 @@ interface LiveScanChamberProps {
 }
 
 /**
- * Cinematic in-progress state: the orbital Ribbon-P spinner, target badge,
- * 4-stage telemetry rail and a monospace ticker fed by the SSE stream
- * (falling back to polled status when the stream is buffered or blocked).
+ * In-progress state as a build-log terminal: target + live elapsed clock, the
+ * four-stage pipeline (01 Parse → 04 Signalize) and a monospace log fed by the
+ * SSE stream (falling back to polled status when the stream is buffered).
+ * Parents key it by scan id, so a rescan always starts with a fresh log.
  */
 export function LiveScanChamber({ scan, currentStatus, streamEvent }: LiveScanChamberProps) {
   const [log, setLog] = useState(() => seedLog(scan, currentStatus, streamEvent));
@@ -108,116 +129,137 @@ export function LiveScanChamber({ scan, currentStatus, streamEvent }: LiveScanCh
     setLog((previous) => appendEntry(previous, entryFor(currentStatus, streamEvent)));
   }
 
+  const now = useSyncExternalStore(subscribeTicker, getTick, getServerTick);
+  const startedAt = new Date(scan.createdAt).getTime();
+  const elapsed = now === null || Number.isNaN(startedAt) ? "--:--.-" : formatClock(now - startedAt);
+
   const copy = STAGE_COPY[currentStatus];
   const progress =
     streamEvent && streamEvent.status === currentStatus ? streamEvent.progress : STATUS_PROGRESS[currentStatus];
-  const currentIndex = LIVE_ORDER.indexOf(currentStatus);
-  const nextStatus = currentIndex >= 0 ? LIVE_ORDER[currentIndex + 1] : undefined;
-  const awaiting = nextStatus ? STAGE_COPY[nextStatus].tag.toLowerCase() : "the full report";
+  const stageIndex =
+    currentStatus === "completed" ? PIPELINE_STAGES.length : PIPELINE_STAGES.findIndex((stage) => stage.id === currentStatus);
+  const liveIndex = LIVE_ORDER.indexOf(currentStatus);
+  const nextStatus = liveIndex >= 0 ? LIVE_ORDER[liveIndex + 1] : undefined;
+  const awaiting = nextStatus ? STAGE_COPY[nextStatus].tag : "the full report";
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-20 pt-8 sm:px-6 sm:pt-14">
-      <section
-        aria-labelledby="live-scan-title"
-        className="parsory-glass-strong parsory-specular relative isolate rounded-[2rem] px-5 pb-6 pt-9 text-center sm:px-10 sm:pb-9 sm:pt-12"
-      >
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit]">
-          <div className="absolute inset-0 bg-[radial-gradient(55%_45%_at_50%_0%,rgba(106,92,255,0.3),transparent_70%),radial-gradient(40%_40%_at_85%_100%,rgba(255,138,61,0.14),transparent_70%)]" />
-          <div className="parsory-mesh-grid absolute inset-0 opacity-70" />
-          <div className="parsory-noise absolute inset-0" />
-          <div className="parsory-css-sweep absolute inset-y-0 left-0 w-24 bg-[linear-gradient(90deg,transparent,rgba(106,92,255,0.12),rgba(255,138,61,0.16),transparent)] blur-xl" />
-        </div>
-        <div aria-hidden="true" className="parsory-hairline absolute inset-x-12 top-0" />
-
-        <div className="relative mx-auto flex h-[72px] w-[72px] items-center justify-center">
-          <span
-            aria-hidden="true"
-            className="parsory-breathe absolute -inset-5 rounded-full bg-[radial-gradient(circle,rgba(168,85,247,0.42),rgba(106,92,255,0.14)_55%,transparent_72%)]"
-          />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/ui/loading.svg" alt="" aria-hidden="true" width={72} height={72} className="relative h-[72px] w-[72px]" />
-        </div>
-
-        <p className="mt-6 flex items-center justify-center gap-2 font-mono text-[11px] uppercase tracking-[0.24em] text-[#34D399]">
-          <span aria-hidden="true" className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#34D399] opacity-60 motion-reduce:animate-none" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-[#34D399]" />
-          </span>
-          Live deterministic scan
-        </p>
-        <h1
-          id="live-scan-title"
-          className="mt-3 font-display text-2xl font-bold tracking-[-0.03em] text-[#E6E9F5] sm:text-[2rem]"
-        >
-          {copy.verb} <span className="parsory-gradient-text">{scan.normalizedDomain}</span>
-        </h1>
-
-        <a
-          href={scan.targetUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mx-auto mt-4 inline-flex max-w-full items-center gap-2 rounded-full border border-white/10 bg-[#0B0B12]/70 py-1.5 pl-1.5 pr-3.5 text-left outline-none transition-colors hover:border-[#6A5CFF]/50 focus-visible:ring-2 focus-visible:ring-[#A855F7]/70"
-        >
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#6A5CFF]/20 text-[#A9A1FF]">
-            <Globe aria-hidden="true" className="h-3.5 w-3.5" />
-          </span>
-          <span className="min-w-0 truncate font-mono text-xs text-[#E6E9F5]/90">{scan.targetUrl}</span>
-          <ExternalLink aria-hidden="true" className="h-3 w-3 shrink-0 text-[#9BA3B3]" />
-          <span className="sr-only">(opens in a new tab)</span>
-        </a>
-
-        <div className="mx-auto mt-9 max-w-xl">
-          <PipelineProgressBar currentStatus={currentStatus} />
-        </div>
-
-        <div className="mt-9 overflow-hidden rounded-2xl border border-white/[0.07] bg-[#07070C]/90 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
-          <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-2.5">
-            <p className="flex min-w-0 items-center gap-2 font-mono text-[10px] uppercase tracking-[0.2em] text-[#9BA3B3]">
-              <Radio aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#34D399]" />
-              <span className="truncate">{streamEvent ? "SSE event stream" : "Connecting to event stream"}</span>
+      <section aria-labelledby="live-scan-title" className="overflow-hidden rounded-2xl border border-white/[0.07] bg-[#101018]">
+        <div className="flex items-start justify-between gap-4 p-5 sm:p-6">
+          <div className="min-w-0">
+            <p className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[#9BA3B3]">
+              <span aria-hidden="true" className="parsory-spinner h-3 w-3 text-[#A9A1FF]" />
+              Live scan
             </p>
-            <p className="parsory-tabular flex shrink-0 items-center gap-2 font-mono text-[11px] text-[#E6E9F5]">
-              <span className="relative h-1 w-14 overflow-hidden rounded-full bg-white/[0.07]" aria-hidden="true">
-                <span
-                  className="absolute inset-y-0 left-0 rounded-full bg-[linear-gradient(90deg,#6A5CFF,#A855F7,#FF8A3D)] transition-[width] duration-700"
-                  style={{ width: `${progress}%` }}
-                />
-              </span>
-              {progress}%
+            <h1 id="live-scan-title" className="mt-2 min-w-0 font-display text-xl font-semibold tracking-[-0.02em] text-[#F3F4F8] sm:text-2xl">
+              {copy.verb} <span className="[overflow-wrap:anywhere]">{scan.normalizedDomain}</span>
+            </h1>
+            <a
+              href={scan.targetUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-1 inline-flex max-w-full items-center gap-1.5 rounded font-mono text-xs text-[#9BA3B3] outline-none transition-colors hover:text-[#E6E9F5] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
+            >
+              <span className="min-w-0 truncate">{scan.targetUrl}</span>
+              <ExternalLink aria-hidden="true" className="h-3 w-3 shrink-0" />
+              <span className="sr-only">(opens in a new tab)</span>
+            </a>
+          </div>
+          <div className="shrink-0 text-right">
+            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#7D8597]">Elapsed</p>
+            <p className="parsory-tabular mt-1 font-mono text-lg font-medium text-[#F3F4F8]" aria-hidden="true">
+              {elapsed}
             </p>
           </div>
+        </div>
 
-          <div role="log" aria-label="Scan event stream" className="px-4 py-3 font-mono text-[11px] leading-5 sm:text-xs">
+        <ol aria-label="Scan pipeline" className="grid grid-cols-2 gap-px border-t border-white/[0.06] bg-white/[0.06] sm:grid-cols-4">
+          {PIPELINE_STAGES.map((stage, index) => {
+            const state = index < stageIndex ? "done" : index === stageIndex ? "active" : "pending";
+            return (
+              <li
+                key={stage.id}
+                aria-current={state === "active" ? "step" : undefined}
+                className="min-w-0 bg-[#101018] px-4 py-3"
+              >
+                <p className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[#7D8597]">
+                  {state === "done" ? (
+                    <Check aria-hidden="true" className="h-3 w-3 text-[#34D399]" strokeWidth={3} />
+                  ) : state === "active" ? (
+                    <span aria-hidden="true" className="parsory-spinner h-2.5 w-2.5 text-[#A9A1FF]" />
+                  ) : (
+                    <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full border border-[#5F6678]" />
+                  )}
+                  <span className="parsory-tabular">{String(index + 1).padStart(2, "0")}</span>
+                  <span className="sr-only">
+                    {state === "done" ? "complete" : state === "active" ? "in progress" : "pending"}
+                  </span>
+                </p>
+                <p
+                  className={cn(
+                    "mt-1 text-[13px] font-medium",
+                    state === "pending" ? "text-[#7D8597]" : "text-[#E6E9F5]",
+                  )}
+                >
+                  {stage.label}
+                </p>
+              </li>
+            );
+          })}
+        </ol>
+        <div
+          role="progressbar"
+          aria-label="Scan progress"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={progress}
+          className="relative h-0.5 bg-white/[0.06]"
+        >
+          <span
+            className="absolute inset-y-0 left-0 bg-[#6A5CFF] transition-[width] duration-700 ease-out motion-reduce:transition-none"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+
+        <div className="bg-[#0B0B12]">
+          <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-2.5">
+            <p className="flex min-w-0 items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[#7D8597]">
+              <Radio aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{streamEvent ? "Event stream · SSE" : "Connecting to event stream"}</span>
+            </p>
+            <p className="parsory-tabular shrink-0 font-mono text-[11px] text-[#C9CEDB]">{progress}%</p>
+          </div>
+
+          <div role="log" aria-label="Scan event stream" className="max-h-80 overflow-auto px-4 py-3 font-mono text-[11px] leading-5 sm:text-xs">
             <ol className="space-y-1">
               {log.map((entry, index) => {
-                const stage = STAGE_COPY[entry.status];
                 const isCurrent = index === log.length - 1;
                 return (
                   <li key={`${entry.status}-${index}`} className="parsory-rise-in flex gap-3">
-                    <span className="parsory-tabular w-[4.25rem] shrink-0 text-[#9BA3B3]/80">
-                      {formatElapsed(entry.at, scan.createdAt)}
+                    <span className="parsory-tabular w-[4.25rem] shrink-0 text-[#5F6678]">
+                      {formatOffset(entry.at, scan.createdAt)}
                     </span>
                     <p className="min-w-0 flex-1 break-words sm:flex sm:gap-2">
                       <span
-                        className="mr-2 inline-block w-[5.25rem] uppercase tracking-[0.12em] sm:mr-0 sm:shrink-0"
-                        style={{ color: stage.ink }}
+                        className={cn(
+                          "mr-2 inline-block w-[5.25rem] sm:mr-0 sm:shrink-0",
+                          isCurrent ? "text-[#A9A1FF]" : "text-[#7D8597]",
+                        )}
                       >
-                        {stage.tag}
+                        {STAGE_COPY[entry.status].tag}
                       </span>
                       <span className="min-w-0">
-                        <span className={isCurrent ? "text-[#E6E9F5]" : "text-[#E6E9F5]/60"}>{entry.message}</span>
-                        {entry.source === "inferred" && (
-                          <span className="ml-2 text-[#9BA3B3]/70">(completed between updates)</span>
-                        )}
+                        <span className={isCurrent ? "text-[#E6E9F5]" : "text-[#9BA3B3]"}>{entry.message}</span>
+                        {entry.source === "inferred" && <span className="ml-2 text-[#5F6678]">(completed between updates)</span>}
                       </span>
                     </p>
                   </li>
                 );
               })}
-              <li aria-hidden="true" className="flex gap-3 text-[#9BA3B3]">
+              <li aria-hidden="true" className="flex gap-3 text-[#7D8597]">
                 <span className="w-[4.25rem] shrink-0" />
                 <p className="min-w-0 flex-1 sm:pl-[5.75rem]">
-                  <span className="parsory-caret mr-1.5 inline-block h-3.5 w-[7px] translate-y-0.5 bg-[#A855F7]" />
+                  <span className="parsory-caret mr-1.5 inline-block h-3.5 w-[7px] translate-y-0.5 bg-[#C9CEDB]" />
                   awaiting {awaiting}&hellip;
                 </p>
               </li>
@@ -225,15 +267,14 @@ export function LiveScanChamber({ scan, currentStatus, streamEvent }: LiveScanCh
           </div>
         </div>
 
-        <p className="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-[#9BA3B3]">
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-white/[0.06] px-5 py-3 font-mono text-[10px] uppercase tracking-[0.12em] text-[#7D8597]">
           <span className="inline-flex items-center gap-1.5">
-            <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5 text-[#34D399]" />
-            SSRF shield active
+            <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5" />
+            SSRF shield
           </span>
-          <span aria-hidden="true" className="text-[#9BA3B3]/40">&bull;</span>
           <span>Sandboxed Chromium</span>
-          <span aria-hidden="true" className="text-[#9BA3B3]/40">&bull;</span>
-          <span>Results open automatically</span>
+          <span>Non-root worker</span>
+          <span className="normal-case tracking-normal sm:ml-auto">The report opens automatically</span>
         </p>
       </section>
     </div>

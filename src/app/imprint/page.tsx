@@ -9,8 +9,8 @@ export const metadata: Metadata = {
 export default function ImprintPage() {
   return (
     <LegalPage current="imprint" title="Imprint">
-      <p className="font-semibold text-[#E6E9F5]">
-        Parsory.com &mdash; An Orchspire Product
+      <p>
+        <strong>Parsory.com &mdash; An Orchspire Product</strong>
       </p>
       <p>
         Responsible for content in accordance with applicable statutory
