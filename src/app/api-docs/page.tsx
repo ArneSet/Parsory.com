@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Award, Gauge, KeyRound, Radio, Workflow } from "lucide-react";
-import { PRIMARY_BUTTON, PRIMARY_BUTTON_SHINE } from "@/components/ui/buttons";
+import { PRIMARY_BUTTON } from "@/components/ui/buttons";
 import { CodeBlock } from "@/components/ui/CodeBlock";
 import { EYEBROW_CLASS, PANEL_CLASS } from "@/components/ui/panel";
 import { cn } from "@/lib/utils/cn";
@@ -203,7 +203,6 @@ export default function ApiDocsPage() {
             </div>
           </div>
           <Link href="/dashboard?tab=api-keys" className={cn(PRIMARY_BUTTON, "h-10 shrink-0 px-4 text-xs")}>
-            <span aria-hidden="true" className={PRIMARY_BUTTON_SHINE} />
             <span className="relative">Manage API Keys</span>
             <ArrowRight aria-hidden="true" className="relative h-3.5 w-3.5" />
           </Link>

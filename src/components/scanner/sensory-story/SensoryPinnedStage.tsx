@@ -9,13 +9,15 @@ import type { SensoryCanvasStatus } from "@/components/three/SensoryStackCanvas"
 import { ScanFocusButton } from "@/components/scanner/ScanFocusButton";
 import { cn } from "@/lib/utils/cn";
 import {
+  chapterFillFromProgress,
   LAYER_FOCUS_PROGRESS,
   layerIndexFromProgress,
-  railPositionFromProgress,
   STORY_LAYER_COUNT,
 } from "./choreography";
-import { LayerNarrative } from "./LayerNarrative";
-import { SENSORY_STORY_LAYERS } from "./layers";
+import { IsometricStackArt } from "./IsometricStackArt";
+import { accentInk, SENSORY_STORY_LAYERS } from "./layers";
+import { StoryChapters } from "./StoryChapters";
+import { StoryHeader } from "./StoryHeader";
 
 const SensoryStackCanvas = dynamic(
   () => import("@/components/three/SensoryStackCanvas").then((mod) => mod.SensoryStackCanvas),
@@ -44,68 +46,71 @@ class CanvasErrorBoundary extends Component<
 
 type CanvasStatus = "loading" | SensoryCanvasStatus;
 
-function StepRail({
+/** Hairline viewfinder brackets framing the 3D stage. */
+function Viewfinder() {
+  const corner = "absolute h-3.5 w-3.5 border-white/[0.16]";
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+      <span className={cn(corner, "left-0 top-0 border-l border-t")} />
+      <span className={cn(corner, "right-0 top-0 border-r border-t")} />
+      <span className={cn(corner, "bottom-0 left-0 border-b border-l")} />
+      <span className={cn(corner, "bottom-0 right-0 border-b border-r")} />
+    </div>
+  );
+}
+
+/**
+ * Cinema scrubber: five chapter segments on a 1px rail. Each segment's fill
+ * is written straight from the scrubbed GSAP playhead (no React renders);
+ * clicking a segment scrolls to that chapter's settled camera framing.
+ */
+function StoryScrubber({
   activeIndex,
-  fillRef,
+  fillRefs,
   onSelect,
+  className,
 }: {
   activeIndex: number;
-  fillRef: RefObject<HTMLSpanElement | null>;
+  fillRefs: RefObject<Array<HTMLSpanElement | null>>;
   onSelect: (index: number) => void;
+  className?: string;
 }) {
+  const active = SENSORY_STORY_LAYERS[activeIndex] ?? SENSORY_STORY_LAYERS[0];
   return (
-    <nav aria-label="Perception layers" className="relative shrink-0 self-center">
-      <span aria-hidden="true" className="absolute bottom-3.5 left-[13px] top-3.5 w-px bg-white/[0.09]" />
-      <span
-        ref={fillRef}
-        aria-hidden="true"
-        className="absolute bottom-3.5 left-[13px] top-3.5 w-px origin-top bg-[linear-gradient(to_bottom,#6A5CFF,#A855F7_55%,#FF8A3D)] shadow-[0_0_10px_rgba(168,85,247,0.75)]"
-        style={{ transform: "scaleY(0)" }}
-      />
-      <ol className="relative flex flex-col gap-6">
+    <nav aria-label="Perception layers" className={cn("shrink-0", className)}>
+      <p className="parsory-tabular font-mono text-[11px] uppercase tracking-[0.12em] text-[#7D8597]">
+        <span className="text-[#F3F4F8]">{active.index}</span> / 05 &mdash;{" "}
+        <span style={{ color: accentInk(active.accent) }}>{active.name}</span>
+      </p>
+      <ol className="mt-1 grid grid-cols-5 gap-3">
         {SENSORY_STORY_LAYERS.map((layer, index) => {
           const isActive = index === activeIndex;
-          const isDone = index < activeIndex;
           return (
             <li key={layer.id}>
               <button
                 type="button"
                 onClick={() => onSelect(index)}
                 aria-current={isActive ? "step" : undefined}
-                aria-label={`Layer ${layer.index}: ${layer.name}`}
-                className="group flex h-7 items-center gap-3 rounded-lg pr-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-[#A855F7]/70"
+                aria-label={`Jump to layer ${layer.index}: ${layer.name}`}
+                className="group block w-full rounded-sm pb-1.5 pt-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
               >
-                <span
-                  aria-hidden="true"
-                  className="relative flex h-[27px] w-[27px] shrink-0 items-center justify-center rounded-full border bg-[#0B0B12] transition-[border-color,box-shadow,background-color] duration-300"
-                  style={
-                    isActive
-                      ? {
-                          borderColor: layer.accent,
-                          backgroundColor: `${layer.accent}26`,
-                          boxShadow: `0 0 16px ${layer.accent}a6`,
-                        }
-                      : {
-                          borderColor: isDone ? `${layer.accent}80` : "rgba(155,163,179,0.25)",
-                        }
-                  }
-                >
+                <span className="relative block h-px w-full bg-white/[0.1] transition-colors duration-200 group-hover:bg-white/[0.18]">
                   <span
-                    className="h-1.5 w-1.5 rounded-full transition-colors duration-300"
-                    style={{
-                      backgroundColor: isActive || isDone ? layer.accent : "rgba(155,163,179,0.45)",
+                    ref={(element) => {
+                      fillRefs.current[index] = element;
                     }}
+                    className="absolute inset-x-0 -top-px h-[3px] origin-left rounded-full"
+                    style={{ transform: "scaleX(0)", backgroundColor: accentInk(layer.accent, 0.15) }}
                   />
                 </span>
-                <span aria-hidden="true" className="flex flex-col leading-none">
-                  <span className="parsory-tabular font-mono text-[10px] text-[#9BA3B3]/75">
+                <span className="mt-2 flex items-baseline gap-2 font-mono text-[11px]">
+                  <span className={cn("parsory-tabular", isActive ? "text-[#F3F4F8]" : "text-[#5F6678]")}>
                     {layer.index}
                   </span>
-                  {/* Names hide on tablet splits; the narrative badge names the layer. */}
                   <span
                     className={cn(
-                      "mt-1 hidden text-xs font-medium transition-colors duration-300 lg:block",
-                      isActive ? "text-[#E6E9F5]" : "text-[#9BA3B3] group-hover:text-[#E6E9F5]",
+                      "truncate transition-colors duration-200",
+                      isActive ? "text-[#E6E9F5]" : "text-[#7D8597] group-hover:text-[#C9CEDB]",
                     )}
                   >
                     {layer.name}
@@ -121,14 +126,14 @@ function StepRail({
 }
 
 /**
- * Desktop story: a full-viewport stage pinned by GSAP ScrollTrigger. Scroll
- * drives a mutable progress ref read by the WebGL stack each frame; React
- * only re-renders when the active layer (0..4) changes.
+ * Desktop story: a full-viewport stage pinned by GSAP ScrollTrigger. The
+ * scrubbed playhead is written to a mutable ref that the WebGL director
+ * smooths every frame; React re-renders only when the chapter (0..4) changes.
  */
 export function SensoryPinnedStage() {
   const stageRef = useRef<HTMLDivElement>(null);
-  const railFillRef = useRef<HTMLSpanElement>(null);
-  const scrollHintRef = useRef<HTMLParagraphElement>(null);
+  const fillRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const hintRef = useRef<HTMLParagraphElement>(null);
   const progressRef = useRef(0);
   const activeIndexRef = useRef(0);
   const triggerRef = useRef<ScrollTrigger | null>(null);
@@ -140,6 +145,23 @@ export function SensoryPinnedStage() {
     if (!stage) return;
     gsap.registerPlugin(ScrollTrigger);
 
+    // One source of truth: the chapter index, rail fills and the WebGL
+    // progress all derive from the same playhead value.
+    const render = (progress: number) => {
+      progressRef.current = progress;
+      for (let i = 0; i < STORY_LAYER_COUNT; i++) {
+        const fill = fillRefs.current[i];
+        if (fill) fill.style.transform = `scaleX(${chapterFillFromProgress(progress, i)})`;
+      }
+      const hint = hintRef.current;
+      if (hint) hint.style.opacity = String(Math.max(0, 1 - progress / 0.06));
+      const next = layerIndexFromProgress(progress);
+      if (next !== activeIndexRef.current) {
+        activeIndexRef.current = next;
+        setActiveIndex(next);
+      }
+    };
+
     const ctx = gsap.context(() => {
       const playhead = { progress: 0 };
       const timeline = gsap.timeline({
@@ -147,29 +169,13 @@ export function SensoryPinnedStage() {
         scrollTrigger: {
           trigger: stage,
           start: "top top",
-          end: "+=340%",
+          end: "+=230%",
           pin: true,
-          scrub: 0.6,
+          scrub: 0.45,
           anticipatePin: 1,
           invalidateOnRefresh: true,
         },
-        onUpdate: () => {
-          const progress = playhead.progress;
-          progressRef.current = progress;
-
-          const railFill = railFillRef.current;
-          if (railFill) {
-            railFill.style.transform = `scaleY(${railPositionFromProgress(progress) / (STORY_LAYER_COUNT - 1)})`;
-          }
-          const hint = scrollHintRef.current;
-          if (hint) hint.style.opacity = String(Math.max(0, 1 - progress / 0.05));
-
-          const next = layerIndexFromProgress(progress);
-          if (next !== activeIndexRef.current) {
-            activeIndexRef.current = next;
-            setActiveIndex(next);
-          }
-        },
+        onUpdate: () => render(playhead.progress),
       });
       timeline.to(playhead, { progress: 1, duration: 1 });
       triggerRef.current = timeline.scrollTrigger ?? null;
@@ -198,91 +204,76 @@ export function SensoryPinnedStage() {
     });
   };
 
-  const layer = SENSORY_STORY_LAYERS[activeIndex] ?? SENSORY_STORY_LAYERS[0];
-
   return (
     // Stable React-owned wrapper: GSAP inserts its pin-spacer inside it.
     <div className="relative">
-      <div ref={stageRef} className="relative isolate h-screen min-h-screen w-full overflow-hidden">
+      <div ref={stageRef} className="relative isolate h-[100dvh] w-full overflow-hidden bg-[#09090F]">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10 [mask-image:linear-gradient(to_bottom,transparent_0%,#000_14%,#000_86%,transparent_100%)]"
-        >
-          <div className="parsory-atmosphere absolute inset-0 opacity-70" />
-          <div className="parsory-mesh-grid absolute inset-0 opacity-40" />
-          <div className="parsory-noise absolute inset-0" />
-        </div>
+          className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(44%_46%_at_30%_58%,rgba(106,92,255,0.07),transparent_72%)]"
+        />
 
-        <div className="mx-auto grid h-full w-full max-w-7xl grid-cols-12 gap-x-6 px-6 pb-8 pt-[calc(var(--nav-height)+1rem)] lg:gap-x-10">
-          {/* Live 3D stage */}
-          <div className="relative col-span-6 min-h-0 lg:col-span-7">
-            <div
-              aria-hidden="true"
-              className={cn(
-                "pointer-events-none absolute inset-0 flex items-center justify-center transition-opacity duration-700",
-                canvasStatus === "ready" ? "opacity-0" : "opacity-100",
-              )}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/brand/art/scanner-hero.svg"
-                alt=""
-                width={680}
-                height={312}
-                className="h-auto w-full max-w-xl"
-              />
-            </div>
+        <div className="mx-auto flex h-full w-full max-w-7xl flex-col px-6 pb-4 pt-[calc(var(--nav-height)+1.25rem)] lg:px-8 [@media(max-height:760px)]:pt-[calc(var(--nav-height)+0.75rem)]">
+          <StoryHeader compact />
 
-            {canvasStatus !== "lost" && (
-              <CanvasErrorBoundary onError={() => setCanvasStatus("lost")}>
-                <SensoryStackCanvas
-                  progressRef={progressRef}
-                  onStatusChange={setCanvasStatus}
-                  className={cn(
-                    "absolute inset-0 transition-opacity duration-1000",
-                    canvasStatus === "ready" ? "opacity-100" : "opacity-0",
-                  )}
-                />
-              </CanvasErrorBoundary>
-            )}
-
-            <p className="pointer-events-none absolute left-0 top-0 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.24em] text-[#9BA3B3]/70">
-              <span
+          <div className="mt-5 grid min-h-0 flex-1 grid-cols-12 gap-x-8 lg:gap-x-12 [@media(max-height:760px)]:mt-3">
+            {/* Live 3D stage */}
+            <div className="relative col-span-6 min-h-0 lg:col-span-7">
+              <Viewfinder />
+              <div
                 aria-hidden="true"
-                className="h-1.5 w-1.5 rounded-full bg-[#34D399] shadow-[0_0_8px_rgba(52,211,153,0.9)]"
-              />
-              Live perception stack
-            </p>
-            <p
-              ref={scrollHintRef}
-              aria-hidden="true"
-              className="pointer-events-none absolute bottom-0 left-0 font-mono text-[10px] uppercase tracking-[0.24em] text-[#9BA3B3]/70"
-            >
-              Scroll to decompose &darr;
-            </p>
-          </div>
-
-          {/* Narrative + telemetry proof */}
-          <div className="col-span-6 flex min-h-0 items-center lg:col-span-5">
-            <div className="flex w-full gap-6 xl:gap-8">
-              <StepRail activeIndex={activeIndex} fillRef={railFillRef} onSelect={scrollToLayer} />
-              <div className="flex min-h-[27rem] min-w-0 flex-1 flex-col justify-center">
-                <p className="sr-only" aria-live="polite">
-                  {`Layer ${layer.index} of 05: ${layer.name}`}
-                </p>
-                <div key={layer.id} className="parsory-rise-in">
-                  <LayerNarrative layer={layer} />
-                </div>
-                <ScanFocusButton className="group mt-6 inline-flex w-fit items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-[#E6E9F5] outline-none transition-[border-color,background-color,box-shadow] duration-300 hover:border-[#A855F7]/50 hover:bg-[#A855F7]/10 hover:shadow-[0_0_26px_-8px_rgba(168,85,247,0.85)] focus-visible:ring-2 focus-visible:ring-[#A855F7]/70">
-                  Run this 5-layer scan on your site
-                  <ArrowUp
-                    aria-hidden="true"
-                    className="h-4 w-4 text-[#A855F7] transition-transform duration-300 group-hover:-translate-y-0.5"
-                  />
-                </ScanFocusButton>
+                className={cn(
+                  "pointer-events-none absolute inset-8 flex items-center justify-center transition-opacity duration-300",
+                  canvasStatus === "ready" ? "opacity-0" : "opacity-100",
+                )}
+              >
+                <IsometricStackArt gap={0.07} className="h-auto max-h-full w-full max-w-md" />
               </div>
+
+              {canvasStatus !== "lost" && (
+                <CanvasErrorBoundary onError={() => setCanvasStatus("lost")}>
+                  <SensoryStackCanvas
+                    progressRef={progressRef}
+                    onStatusChange={setCanvasStatus}
+                    className={cn(
+                      "absolute inset-0 transition-opacity duration-300",
+                      canvasStatus === "ready" ? "opacity-100" : "opacity-0",
+                    )}
+                  />
+                </CanvasErrorBoundary>
+              )}
+
+              <p className="pointer-events-none absolute left-4 top-3 font-mono text-[10px] uppercase tracking-[0.14em] text-[#7D8597]">
+                Perception architecture &middot; 5 layers
+              </p>
+              <p
+                ref={hintRef}
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-3 left-4 font-mono text-[10px] uppercase tracking-[0.14em] text-[#7D8597]"
+              >
+                Scroll to decompose &darr;
+              </p>
+            </div>
+
+            {/* Narrative + telemetry proof */}
+            <div className="col-span-6 flex min-h-0 flex-col justify-center lg:col-span-5">
+              <StoryChapters activeIndex={activeIndex} compact />
+              <ScanFocusButton className="group mt-6 inline-flex w-fit items-center gap-1.5 rounded-md text-[13px] font-medium text-[#C9CEDB] outline-none transition-colors duration-150 hover:text-[#F3F4F8] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80 [@media(max-height:760px)]:hidden">
+                Run this scan on your site
+                <ArrowUp
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-y-0.5"
+                />
+              </ScanFocusButton>
             </div>
           </div>
+
+          <StoryScrubber
+            activeIndex={activeIndex}
+            fillRefs={fillRefs}
+            onSelect={scrollToLayer}
+            className="mt-4 [@media(max-height:760px)]:mt-2"
+          />
         </div>
       </div>
     </div>

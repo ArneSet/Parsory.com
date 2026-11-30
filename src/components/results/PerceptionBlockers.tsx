@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertTriangle, ArrowRight, FileArchive } from "lucide-react";
-import { PRIMARY_BUTTON, PRIMARY_BUTTON_SHINE } from "@/components/ui/buttons";
+import { PRIMARY_BUTTON } from "@/components/ui/buttons";
 import { cn } from "@/lib/utils/cn";
 import type { ScanCheck } from "@/types/scan";
 import { FIX_PACK_FILES } from "./fix-pack";
@@ -118,7 +118,6 @@ export function PerceptionBlockers({ blockers, isAuthenticated, downloading, onU
           disabled={downloading}
           className={cn(PRIMARY_BUTTON, "h-11 shrink-0 px-5 text-sm")}
         >
-          <span aria-hidden="true" className={PRIMARY_BUTTON_SHINE} />
           <span className="relative whitespace-nowrap">
             {downloading ? "Building ZIP…" : isAuthenticated ? "Download Fix-Pack ZIP" : "Unlock Fix-Pack ZIP"}
           </span>

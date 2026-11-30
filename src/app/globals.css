@@ -16,15 +16,22 @@
   --text-graphite: #9BA3B3;
   --border-subtle: rgba(155, 163, 179, 0.14);
 
-  /* Phase 2 — Obsidian Glass layer */
-  --glass-fill: rgba(19, 19, 32, 0.58);
-  --glass-fill-strong: rgba(15, 15, 26, 0.82);
-  --glass-rim: rgba(230, 233, 245, 0.09);
-  --glass-rim-strong: rgba(230, 233, 245, 0.16);
-  --glass-specular: rgba(255, 255, 255, 0.07);
-  --gradient-brand: linear-gradient(90deg, var(--brand-indigo) 0%, var(--brand-aurora) 52%, var(--brand-ember) 100%);
-  --gradient-cta: linear-gradient(135deg, #5B4BFF 0%, var(--brand-indigo) 38%, #8B5CF6 72%, var(--brand-aurora) 100%);
-  --nav-height: 4.5rem;
+  /*
+   * Phase 2.5 — Precision surface ladder. Three matte tiers, no frosted glass:
+   *   canvas  #09090F  the page itself
+   *   surface #101018  cards and panels (1px hairline rim)
+   *   well    #0B0B12  recessed code, terminals, tracks (= --bg-obsidian)
+   */
+  --bg-canvas: #09090F;
+  --bg-surface: #101018;
+  --bg-surface-raised: #15151F;
+  --bg-well: var(--bg-obsidian);
+  --line-hairline: rgba(255, 255, 255, 0.07);
+  --line-hairline-strong: rgba(255, 255, 255, 0.13);
+  --line-hairline-soft: rgba(255, 255, 255, 0.05);
+  --ink-mist: #F3F4F8;
+  --ink-obsidian: #09090F;
+  --nav-height: 3.5rem;
 }
 
 @theme inline {
@@ -37,290 +44,287 @@
   --color-signal-mint: var(--signal-mint);
   --color-signal-danger: var(--signal-danger);
   --color-mist: var(--text-mist);
+  --color-mist-strong: var(--ink-mist);
   --color-graphite: var(--text-graphite);
+  --color-graphite-dim: #7D8597;
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-surface-raised: var(--bg-surface-raised);
+  --color-well: var(--bg-well);
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
-/* Animatable angle for the rotating focus halo */
-@property --parsory-halo-angle {
-  syntax: "<angle>";
-  initial-value: 0deg;
-  inherits: false;
-}
+@layer base {
+  * {
+    box-sizing: border-box;
+    scrollbar-width: thin;
+  }
 
-* {
-  box-sizing: border-box;
-}
+  /*
+   * No `scroll-behavior: smooth` here: native smooth scrolling fights GSAP
+   * ScrollTrigger pinning (jitter, rubber-banding). Scripted scrolls opt in
+   * per call with `behavior: "smooth"`.
+   */
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--text-mist);
+    color-scheme: dark;
+    scroll-padding-top: var(--nav-height);
+    /* Inherited by every scroll container: quiet thumb, invisible track. */
+    scrollbar-color: rgba(155, 163, 179, 0.22) transparent;
+  }
 
-html {
-  background-color: var(--bg-obsidian);
-  color: var(--text-mist);
-  color-scheme: dark;
-  scroll-behavior: smooth;
-  scroll-padding-top: var(--nav-height);
-}
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--bg-canvas);
+    color: var(--text-mist);
+    font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
 
-body {
-  margin: 0;
-  min-height: 100vh;
-  background-color: var(--bg-obsidian);
-  color: var(--text-mist);
-  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
+  }
 
-h1, h2, h3, h4, .font-display {
-  font-family: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
-}
+  code, pre, .font-mono {
+    font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+  }
 
-code, pre, .font-mono {
-  font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
-}
+  /* WebKit / older Chromium fallback for the thin dark scrollbars above. */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
 
-/* ==========================================================================
-   Phase 1 surfaces (kept for existing components)
-   ========================================================================== */
-.parsory-panel {
-  background-color: var(--bg-slate);
-  border: 1px solid var(--border-subtle);
-}
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
 
-.parsory-elevated {
-  background-color: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
-}
+  ::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-color: rgba(155, 163, 179, 0.22);
+    background-clip: padding-box;
+  }
 
-.parsory-gradient-text {
-  background: var(--gradient-brand);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.parsory-hero-glow {
-  background:
-    radial-gradient(640px 260px at 35% 15%, rgba(106, 92, 255, 0.22), transparent 70%),
-    radial-gradient(520px 240px at 70% 25%, rgba(255, 138, 61, 0.14), transparent 70%),
-    radial-gradient(480px 220px at 50% 45%, rgba(168, 85, 247, 0.12), transparent 75%);
-}
-
-/* ==========================================================================
-   Obsidian Glass
-   ========================================================================== */
-
-/* Translucent obsidian glass with a crisp hairline rim + top specular line */
-.parsory-glass {
-  background-color: var(--glass-fill);
-  border: 1px solid var(--glass-rim);
-  box-shadow:
-    inset 0 1px 0 0 var(--glass-specular),
-    0 18px 48px -24px rgba(0, 0, 0, 0.7);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  backdrop-filter: blur(18px) saturate(140%);
-}
-
-.parsory-glass-strong {
-  background-color: var(--glass-fill-strong);
-  border: 1px solid var(--glass-rim);
-  box-shadow:
-    inset 0 1px 0 0 var(--glass-specular),
-    0 24px 60px -28px rgba(0, 0, 0, 0.85);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
-  backdrop-filter: blur(22px) saturate(150%);
-}
-
-/*
- * Specular gradient rim — light catches the top-left edge and fades out,
- * like polished obsidian. Drawn with a masked pseudo-element so it works
- * on any border-radius. Pair with .parsory-glass or .parsory-glass-strong.
- */
-.parsory-specular {
-  position: relative;
-  isolation: isolate;
-}
-
-.parsory-specular::before {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  z-index: -1;
-  border-radius: inherit;
-  padding: 1px;
-  background: linear-gradient(
-    160deg,
-    rgba(230, 233, 245, 0.34) 0%,
-    rgba(168, 85, 247, 0.22) 22%,
-    rgba(230, 233, 245, 0.04) 48%,
-    rgba(106, 92, 255, 0.16) 100%
-  );
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  mask-composite: exclude;
-  pointer-events: none;
-}
-
-/* Hairline gradient divider (Indigo -> Aurora -> Ember, fading at both ends) */
-.parsory-hairline {
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(106, 92, 255, 0.55) 22%,
-    rgba(168, 85, 247, 0.6) 50%,
-    rgba(255, 138, 61, 0.45) 78%,
-    transparent 100%
-  );
-}
-
-/* ==========================================================================
-   Cosmic atmosphere — CSS radial aurora mesh + film-grain noise.
-   Also the static fallback for the WebGL ambient canvas.
-   ========================================================================== */
-.parsory-atmosphere {
-  background:
-    radial-gradient(ellipse 52% 46% at 24% 18%, rgba(106, 92, 255, 0.26), transparent 70%),
-    radial-gradient(ellipse 44% 40% at 52% 34%, rgba(168, 85, 247, 0.16), transparent 72%),
-    radial-gradient(ellipse 40% 38% at 80% 22%, rgba(255, 138, 61, 0.15), transparent 70%),
-    radial-gradient(ellipse 70% 50% at 50% 110%, rgba(106, 92, 255, 0.1), transparent 70%),
-    var(--bg-obsidian);
-}
-
-.parsory-noise {
-  pointer-events: none;
-  opacity: 0.07;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-  background-size: 180px 180px;
-}
-
-/* Fine perspective grid that fades toward the edges */
-.parsory-mesh-grid {
-  pointer-events: none;
-  background-image:
-    linear-gradient(rgba(155, 163, 179, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(155, 163, 179, 0.06) 1px, transparent 1px);
-  background-size: 64px 64px;
-  -webkit-mask-image: radial-gradient(ellipse 60% 55% at 50% 40%, #000 10%, transparent 75%);
-  mask-image: radial-gradient(ellipse 60% 55% at 50% 40%, #000 10%, transparent 75%);
-}
-
-/* ==========================================================================
-   Animated Indigo -> Aurora -> Ember focus halo
-   Put .parsory-halo on a background-less WRAPPER around the glass shell
-   (same border-radius). The rim + bloom render behind the shell and light
-   up on :focus-within or data-active="true".
-   ========================================================================== */
-.parsory-halo {
-  position: relative;
-  isolation: isolate;
-}
-
-.parsory-halo::after {
-  content: "";
-  position: absolute;
-  inset: -1.5px;
-  z-index: -1;
-  border-radius: inherit;
-  padding: 1.5px;
-  background: conic-gradient(
-    from var(--parsory-halo-angle),
-    var(--brand-indigo),
-    var(--brand-aurora),
-    var(--brand-ember),
-    var(--brand-aurora),
-    var(--brand-indigo)
-  );
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  mask-composite: exclude;
-  opacity: 0;
-  transition: opacity 320ms ease;
-  pointer-events: none;
-}
-
-.parsory-halo::before {
-  content: "";
-  position: absolute;
-  inset: -14px;
-  z-index: -2;
-  border-radius: inherit;
-  background: conic-gradient(
-    from var(--parsory-halo-angle),
-    rgba(106, 92, 255, 0.5),
-    rgba(168, 85, 247, 0.42),
-    rgba(255, 138, 61, 0.36),
-    rgba(168, 85, 247, 0.42),
-    rgba(106, 92, 255, 0.5)
-  );
-  filter: blur(26px);
-  opacity: 0;
-  transition: opacity 420ms ease;
-  pointer-events: none;
-}
-
-.parsory-halo:focus-within::after,
-.parsory-halo[data-active="true"]::after {
-  opacity: 1;
-  animation: parsory-halo-spin 4.5s linear infinite;
-}
-
-.parsory-halo:focus-within::before,
-.parsory-halo[data-active="true"]::before {
-  opacity: 0.55;
-  animation: parsory-halo-spin 4.5s linear infinite;
-}
-
-@keyframes parsory-halo-spin {
-  to {
-    --parsory-halo-angle: 360deg;
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(155, 163, 179, 0.38);
   }
 }
 
-/* ==========================================================================
-   Typography helpers
-   ========================================================================== */
-
-/* Tabular numerals for scores, counters and telemetry */
-.parsory-tabular {
-  font-variant-numeric: tabular-nums slashed-zero;
-  font-feature-settings: "tnum" 1, "zero" 1;
-}
-
-/* Gradient text with a slow specular sheen sweep */
-.parsory-gradient-sheen {
-  background-image:
-    linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.5) 50%, transparent 62%),
-    var(--gradient-brand);
-  background-size: 260% 100%, 100% 100%;
-  background-position: 160% 0, 0 0;
-  background-repeat: no-repeat;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: parsory-sheen 7s cubic-bezier(0.45, 0, 0.2, 1) 1.2s infinite;
-}
-
-@keyframes parsory-sheen {
-  0% {
-    background-position: 160% 0, 0 0;
+@layer components {
+  /* ==========================================================================
+     Surfaces — the matte 3-tier ladder
+     ========================================================================== */
+  .parsory-surface {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--line-hairline);
   }
-  38%,
-  100% {
-    background-position: -60% 0, 0 0;
+
+  .parsory-well {
+    background-color: var(--bg-well);
+    border: 1px solid var(--line-hairline-soft);
+  }
+
+  /* Phase 1 surfaces (kept for existing components) */
+  .parsory-panel {
+    background-color: var(--bg-slate);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .parsory-elevated {
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+  }
+
+  /*
+   * Legacy Phase 2 glass classes, now matte aliases of the surface tier.
+   * Frosted blur is reserved for the sticky navbar and modal dialogs.
+   */
+  .parsory-glass,
+  .parsory-glass-strong {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--line-hairline);
+  }
+
+  /* Formerly a gradient specular rim; now only the stacking context it relied on. */
+  .parsory-specular {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .parsory-gradient-text {
+    background: linear-gradient(90deg, var(--brand-indigo) 0%, var(--brand-aurora) 52%, var(--brand-ember) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Neutral hairline divider that fades out at both ends. */
+  .parsory-hairline {
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(230, 233, 245, 0.14) 24%,
+      rgba(230, 233, 245, 0.14) 76%,
+      transparent 100%
+    );
+  }
+
+  /* ==========================================================================
+     Report / dashboard backdrops (Sprint B scope — kept until those pages move)
+     ========================================================================== */
+  .parsory-atmosphere {
+    background:
+      radial-gradient(ellipse 52% 46% at 24% 18%, rgba(106, 92, 255, 0.18), transparent 70%),
+      radial-gradient(ellipse 40% 38% at 80% 22%, rgba(255, 138, 61, 0.08), transparent 70%),
+      var(--bg-canvas);
+  }
+
+  .parsory-noise {
+    pointer-events: none;
+    opacity: 0.05;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    background-size: 180px 180px;
+  }
+
+  .parsory-mesh-grid {
+    pointer-events: none;
+    background-image:
+      linear-gradient(rgba(155, 163, 179, 0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(155, 163, 179, 0.05) 1px, transparent 1px);
+    background-size: 64px 64px;
+    -webkit-mask-image: radial-gradient(ellipse 60% 55% at 50% 40%, #000 10%, transparent 75%);
+    mask-image: radial-gradient(ellipse 60% 55% at 50% 40%, #000 10%, transparent 75%);
+  }
+
+  /*
+   * Static optical plane: the hero's no-WebGL / reduced-motion backdrop. A fine
+   * perspective floor grid that recedes into a single horizon hairline.
+   */
+  .parsory-optical-plane {
+    pointer-events: none;
+    position: absolute;
+    inset: auto -25% 0 -25%;
+    height: 58%;
+    perspective: 520px;
+    perspective-origin: 50% 0%;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 62%, transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 62%, transparent 100%);
+  }
+
+  .parsory-optical-plane::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 0%;
+    transform: rotateX(64deg);
+    background-image:
+      linear-gradient(rgba(230, 233, 245, 0.07) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(230, 233, 245, 0.07) 1px, transparent 1px);
+    background-size: 56px 56px;
+    background-position: center top;
+  }
+
+  .parsory-optical-plane::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent 8%,
+      rgba(106, 92, 255, 0.45) 34%,
+      rgba(230, 233, 245, 0.55) 50%,
+      rgba(255, 138, 61, 0.4) 66%,
+      transparent 92%
+    );
+  }
+
+  /* ==========================================================================
+     Typography helpers
+     ========================================================================== */
+
+  /* Tabular numerals for scores, counters and telemetry */
+  .parsory-tabular {
+    font-variant-numeric: tabular-nums slashed-zero;
+    font-feature-settings: "tnum" 1, "zero" 1;
+  }
+
+  /* ==========================================================================
+     Segmented slider (ui/SegmentedSlider.tsx)
+     One absolutely positioned thumb glides behind the checked option. JS sets
+     its size/offset; until then the checked option paints its own fill, so the
+     server-rendered control never looks unselected.
+     ========================================================================== */
+  .parsory-segmented-thumb {
+    position: absolute;
+    top: 0;
+    left: 0;
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform, width;
+  }
+
+  [data-segmented-ready] > .parsory-segmented-thumb {
+    opacity: 1;
+  }
+
+  [data-segmented-animate] > .parsory-segmented-thumb {
+    transition:
+      transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      height 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  [data-segmented]:not([data-segmented-ready]) > [data-checked="true"] {
+    background-color: #1C1D2B;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  }
+
+  /* ==========================================================================
+     Story chapters — every chapter shares one grid cell so switching never
+     shifts layout; the active one settles in with a 6px rise.
+     ========================================================================== */
+  .parsory-chapter {
+    grid-area: 1 / 1;
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+    visibility: hidden;
+    transition:
+      opacity 200ms ease-in,
+      transform 260ms ease-in,
+      visibility 0s linear 260ms;
+  }
+
+  .parsory-chapter[data-active="true"] {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    visibility: visible;
+    transition:
+      opacity 460ms cubic-bezier(0.22, 1, 0.36, 1) 90ms,
+      transform 560ms cubic-bezier(0.22, 1, 0.36, 1) 90ms,
+      visibility 0s linear 0s;
+  }
+
+  /* Telemetry meters refill every time their chapter becomes active. */
+  .parsory-chapter .parsory-meter-fill {
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 160ms ease-in;
+  }
+
+  .parsory-chapter[data-active="true"] .parsory-meter-fill {
+    transform: scaleX(1);
+    transition: transform 820ms cubic-bezier(0.22, 1, 0.36, 1) 220ms;
   }
 }
 
@@ -371,30 +375,7 @@ code, pre, .font-mono {
   animation: parsory-breathe 2.2s ease-in-out infinite;
 }
 
-/* Scroll cue dot */
-@keyframes parsory-scroll-cue {
-  0% {
-    transform: translateY(0);
-    opacity: 0;
-  }
-  25% {
-    opacity: 1;
-  }
-  80% {
-    transform: translateY(12px);
-    opacity: 0;
-  }
-  100% {
-    transform: translateY(12px);
-    opacity: 0;
-  }
-}
-
-.parsory-scroll-cue-dot {
-  animation: parsory-scroll-cue 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
-}
-
-/* CSS-only optical scan sweep (mobile / reduced-WebGL fallback) */
+/* CSS-only optical scan sweep (live scan chamber) */
 @keyframes parsory-css-sweep {
   0% {
     transform: translateX(-30vw);
@@ -408,6 +389,35 @@ code, pre, .font-mono {
   animation: parsory-css-sweep 2.4s cubic-bezier(0.45, 0, 0.25, 1) infinite;
 }
 
+/* Indeterminate progress sweep for live status strips */
+@keyframes parsory-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+.parsory-indeterminate {
+  animation: parsory-indeterminate 1.6s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+
+/* Small inline spinner (border ring), inherits currentColor */
+@keyframes parsory-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.parsory-spinner {
+  display: inline-block;
+  border-radius: 999px;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  animation: parsory-spin 0.7s linear infinite;
+}
+
 /* Fade-in for progressively enhanced layers (WebGL canvas) */
 @keyframes parsory-fade-in {
   from {
@@ -418,11 +428,11 @@ code, pre, .font-mono {
   }
 }
 
-/* Narrative swap: content rises into place when the active layer changes */
+/* Content rises into place (live scan log rows) */
 @keyframes parsory-rise-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -431,7 +441,7 @@ code, pre, .font-mono {
 }
 
 .parsory-rise-in {
-  animation: parsory-rise-in 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: parsory-rise-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* Telemetry meters fill from the left */
@@ -503,39 +513,43 @@ code, pre, .font-mono {
 
 ::selection {
   background-color: rgba(106, 92, 255, 0.35);
-  color: #E6E9F5;
+  color: #F3F4F8;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-
-  .parsory-gradient-sheen,
   .parsory-beam-glint,
   .parsory-beam-glint-slow,
   .parsory-breathe,
-  .parsory-scroll-cue-dot,
   .parsory-css-sweep,
+  .parsory-indeterminate,
   .parsory-rise-in,
   .parsory-bar-grow,
   .parsory-caret,
-  .parsory-shake,
-  .parsory-halo:focus-within::after,
-  .parsory-halo:focus-within::before,
-  .parsory-halo[data-active="true"]::after,
-  .parsory-halo[data-active="true"]::before {
+  .parsory-shake {
     animation: none !important;
   }
 
-  .parsory-gradient-sheen {
-    background-position: 160% 0, 0 0;
+  .parsory-spinner {
+    animation-duration: 2.4s;
+  }
+
+  .parsory-chapter,
+  .parsory-chapter[data-active="true"],
+  .parsory-chapter .parsory-meter-fill,
+  .parsory-chapter[data-active="true"] .parsory-meter-fill,
+  [data-segmented-animate] > .parsory-segmented-thumb {
+    transition: none !important;
+  }
+
+  .parsory-chapter {
+    transform: none;
   }
 
   /* A frozen glint would read as false progress on the telemetry rail */
   .parsory-beam-glint,
   .parsory-beam-glint-slow,
-  .parsory-css-sweep {
+  .parsory-css-sweep,
+  .parsory-indeterminate {
     display: none;
   }
 }

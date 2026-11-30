@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { ArrowLeft, ArrowRight, Mail, ShieldCheck, Terminal, X } from "lucide-react";
-import { INPUT_FIELD, PRIMARY_BUTTON, PRIMARY_BUTTON_SHINE } from "@/components/ui/buttons";
+import { INPUT_FIELD, PRIMARY_BUTTON } from "@/components/ui/buttons";
 import { useAuthModal } from "@/hooks/useAuthModal";
 import { cn } from "@/lib/utils/cn";
 import type { UserProfile } from "@/types/scan";
@@ -319,7 +319,6 @@ function AuthModalInner({
               </div>
 
               <button type="submit" disabled={submitting} className={cn(PRIMARY_BUTTON, "h-12 w-full text-sm")}>
-                <span aria-hidden="true" className={PRIMARY_BUTTON_SHINE} />
                 <span className="relative">{submitting ? "Sending 6-digit code…" : "Send 6-digit code"}</span>
                 <ArrowRight aria-hidden="true" className="relative h-4 w-4 transition-transform duration-300 group-hover/btn:translate-x-0.5" />
               </button>
@@ -368,7 +367,6 @@ function AuthModalInner({
                 onClick={() => void verifyCode(digits.join(""))}
                 className={cn(PRIMARY_BUTTON, "h-12 w-full text-sm")}
               >
-                <span aria-hidden="true" className={PRIMARY_BUTTON_SHINE} />
                 {submitting && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src="/brand/ui/loader-lite.svg" alt="" aria-hidden="true" width={16} height={16} className="relative h-4 w-4" />

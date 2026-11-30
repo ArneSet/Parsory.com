@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowRight, FileCode2, FolderTree, Gauge, PackageCheck } from "lucide-react";
-import { PRIMARY_BUTTON, PRIMARY_BUTTON_SHINE } from "@/components/ui/buttons";
+import { PRIMARY_BUTTON } from "@/components/ui/buttons";
 import { EYEBROW_CLASS, PANEL_CLASS } from "@/components/ui/panel";
 import { cn } from "@/lib/utils/cn";
 
@@ -112,16 +112,7 @@ export function UnscannedDomainTrigger({ domain }: { domain: string }) {
           onClick={() => void handleScan()}
           className={cn(PRIMARY_BUTTON, "mt-7 h-12 w-full max-w-sm px-6 text-[15px] sm:w-auto")}
         >
-          <span aria-hidden="true" className={PRIMARY_BUTTON_SHINE} />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={loading ? "/brand/ui/loader-lite.svg" : "/brand/logos/ribbon.svg"}
-            alt=""
-            aria-hidden="true"
-            width={20}
-            height={20}
-            className="relative h-5 w-5 object-contain"
-          />
+          {loading && <span aria-hidden="true" className="parsory-spinner h-4 w-4 shrink-0" />}
           <span className="relative min-w-0 truncate">{loading ? "Launching scan…" : `Scan https://${domain}`}</span>
           {!loading && <ArrowRight aria-hidden="true" className="relative h-4 w-4 shrink-0 transition-transform duration-300 group-hover/btn:translate-x-0.5" />}
         </button>

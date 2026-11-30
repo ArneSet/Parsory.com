@@ -1,4 +1,4 @@
-import { Cpu, Eye, FileCode2, Layers, Sparkles } from "lucide-react";
+import type { BrandIconName } from "@/components/brand/BrandIcon";
 
 /**
  * The five machine-perception layers, top of the glass stack (01) to the
@@ -11,67 +11,66 @@ export const SENSORY_STORY_LAYERS = [
     id: "perceive",
     name: "Perceive",
     accent: "#6A5CFF",
-    icon: Eye,
-    tagline: "Raw HTTP vs. Hydrated Reality",
-    description:
-      "Most AI crawlers never execute client-side JavaScript bundles. Parsory captures both raw HTML and sandboxed Chromium DOM to expose blank-shell CSR blind spots.",
+    icon: "perception",
+    tagline: "Raw HTTP vs. hydrated reality",
     summary:
-      "Most AI crawlers never run your JavaScript. Parsory diffs raw HTTP against the hydrated Chromium DOM.",
-    signal: "SSR Retention & WAF Friction",
+      "Most AI crawlers never run your JavaScript. Parsory fetches the raw HTML and the hydrated Chromium DOM, then measures what survives without JS.",
+    signal: "SSR retention · WAF friction",
   },
   {
     index: "02",
     id: "parse",
     name: "Parse",
-    accent: "#7C5CFF",
-    icon: FileCode2,
-    tagline: "Crawler Rules & Discovery Contracts",
-    description:
-      "Evaluates robots.txt directives for GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, and Google-Extended alongside /llms.txt, sitemaps, and MCP manifests.",
+    accent: "#8B5CF6",
+    icon: "code",
+    tagline: "Crawler rules and discovery files",
     summary:
-      "robots.txt rules for GPTBot, ClaudeBot & co., plus /llms.txt and sitemaps, decide which agents get in.",
-    signal: "AI Policy & /llms.txt",
+      "robots.txt decides which agents get in. Parsory resolves the rules for GPTBot, ClaudeBot, PerplexityBot and Google-Extended, then checks /llms.txt and sitemap.xml.",
+    signal: "AI crawler policy · /llms.txt",
   },
   {
     index: "03",
     id: "structure",
     name: "Structure",
     accent: "#A855F7",
-    icon: Layers,
-    tagline: "Semantic Landmarks Over Div-Soup",
-    description:
-      "Maps your document outline (<main>, <article>, <section>, H1–H3) and strips layout noise so retrieval agents locate canonical meaning without burning context tokens.",
+    icon: "structure",
+    tagline: "Semantic landmarks over div soup",
     summary:
-      "Semantic landmarks let agents find canonical meaning fast instead of burning tokens on div-soup.",
-    signal: "DOM / Structure Map",
+      "<main>, <article> and a clean H1–H3 outline let retrieval agents find canonical content without spending tokens on layout markup.",
+    signal: "Landmark ratio · heading outline",
   },
   {
     index: "04",
     id: "extract",
     name: "Extract",
     accent: "#D96B96",
-    icon: Cpu,
-    tagline: "Deterministic Entities & Schema.org",
-    description:
-      "Parses application/ld+json graphs, OpenGraph metadata, pricing offers, and product entities so LLM answer engines cite facts accurately instead of hallucinating.",
+    icon: "database",
+    tagline: "Entities and Schema.org graphs",
     summary:
-      "JSON-LD, OpenGraph and pricing entities let answer engines cite facts instead of hallucinating.",
-    signal: "Entities & Metadata Integrity",
+      "JSON-LD, OpenGraph and pricing offers give answer engines facts to cite — organization, product and price — instead of guesses.",
+    signal: "Entities · metadata integrity",
   },
   {
     index: "05",
     id: "understand",
     name: "Understand",
     accent: "#FF8A3D",
-    icon: Sparkles,
-    tagline: "Machine-Readable Signals & Fix-Pack",
-    description:
-      "Synthesizes clean agent JSON, a ready-to-deploy /llms.txt index, and a downloadable Fix-Pack ZIP containing tailored patches and an AI-IDE repair prompt.",
+    icon: "spark",
+    tagline: "Agent-ready output and Fix-Pack",
     summary:
-      "Everything fuses into agent-ready JSON, a deployable /llms.txt and a one-click Fix-Pack ZIP.",
-    signal: "JSON + llms.txt + Fix-Pack",
+      "Everything resolves into machine-readable JSON, a deployable /llms.txt and a Fix-Pack ZIP with drop-in patches for your codebase.",
+    signal: "JSON · llms.txt · Fix-Pack",
   },
-] as const;
+] as const satisfies ReadonlyArray<{
+  index: string;
+  id: string;
+  name: string;
+  accent: string;
+  icon: BrandIconName;
+  tagline: string;
+  summary: string;
+  signal: string;
+}>;
 
 export type SensoryStoryLayer = (typeof SENSORY_STORY_LAYERS)[number];
 export type SensoryLayerId = SensoryStoryLayer["id"];

@@ -3,9 +3,10 @@ import { useSyncExternalStore } from "react";
 /*
  * The pinned WebGL story needs a desktop-class viewport, motion, and WebGL2
  * (three r163+ dropped WebGL1). The min-height guard keeps landscape phones —
- * which are often >= 768px wide — on the static stage.
+ * which are often >= 768px wide — on the static stage; below 600px the
+ * cinema frame (header + stage + scrubber) no longer fits one viewport.
  */
-const PINNED_STAGE_QUERY = "(min-width: 768px) and (min-height: 560px)";
+const PINNED_STAGE_QUERY = "(min-width: 768px) and (min-height: 600px)";
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
 let webgl2SupportCache: boolean | null = null;

@@ -6,32 +6,20 @@ import { nextTabIndex } from "@/components/a11y/roving-tabs";
 import { ScanFocusButton } from "@/components/scanner/ScanFocusButton";
 import { cn } from "@/lib/utils/cn";
 import { STORY_LAYER_COUNT } from "./choreography";
-import { LayerNarrative } from "./LayerNarrative";
+import { IsometricStackArt } from "./IsometricStackArt";
 import { accentInk, SENSORY_STORY_LAYERS } from "./layers";
+import { StoryChapters } from "./StoryChapters";
+import { StoryHeader } from "./StoryHeader";
 
 /**
- * Where each layer lives on /brand/art/scanner-hero.svg (percent of the
- * 680x312 artboard): the website card, the node graph, then the three glass
- * planes the ember beam converges through.
- */
-const ART_LENSES = [
-  { left: 3, top: 8, width: 31, height: 81 },
-  { left: 34.5, top: 25, width: 17, height: 38 },
-  { left: 38, top: 4, width: 22, height: 87 },
-  { left: 53.5, top: 9, width: 21.5, height: 79 },
-  { left: 67, top: 16, width: 30, height: 68 },
-] as const;
-
-/**
- * Mobile / reduced-motion / no-WebGL story: the official vector art with a
- * focus lens, selectable layer pills and the same telemetry proof cards.
- * No pinning, no scroll hijacking.
+ * Mobile / reduced-motion / no-WebGL story: the projected vector stack with
+ * a lifted focus plate, 44px layer tabs and the same chapters. No pinning,
+ * no scroll hijacking.
  */
 export function SensoryStaticStage() {
   const baseId = useId();
   const [activeIndex, setActiveIndex] = useState(0);
   const layer = SENSORY_STORY_LAYERS[activeIndex] ?? SENSORY_STORY_LAYERS[0];
-  const lens = ART_LENSES[activeIndex] ?? ART_LENSES[0];
   const tabId = (index: number) => `${baseId}-tab-${index}`;
   const panelId = `${baseId}-panel`;
 
@@ -44,79 +32,34 @@ export function SensoryStaticStage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 pb-20 pt-10 sm:px-6 md:pb-28">
-      <div className="grid gap-8 md:grid-cols-12 md:items-center lg:gap-12">
-        <figure className="parsory-glass-strong parsory-specular relative rounded-3xl md:col-span-7">
-          {/* Decorative layers clip here, not on the figure, so the specular rim survives. */}
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
-            {SENSORY_STORY_LAYERS.map((item, index) => (
-              <div
-                key={item.id}
-                className={cn(
-                  "absolute inset-0 transition-opacity duration-700 motion-reduce:transition-none",
-                  index === activeIndex ? "opacity-100" : "opacity-0",
-                )}
-                style={{
-                  background: `radial-gradient(70% 80% at ${ART_LENSES[index]?.left ?? 50}% 55%, ${item.accent}33, transparent 72%)`,
-                }}
-              />
-            ))}
-            <div className="parsory-mesh-grid absolute inset-0 opacity-50" />
-            <div className="parsory-css-sweep absolute inset-y-0 left-0 w-16 bg-[linear-gradient(90deg,transparent,rgba(106,92,255,0.16),rgba(255,138,61,0.22),transparent)] blur-md" />
-          </div>
+    <div className="mx-auto w-full max-w-7xl px-4 pb-20 pt-16 sm:px-6 md:pb-24 md:pt-20">
+      <StoryHeader />
 
-          <div className="relative px-3 pb-9 pt-6 sm:px-6 sm:pb-12 sm:pt-10">
-            <div className="relative">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/brand/art/scanner-hero.svg"
-                alt="A website card decomposed into translucent glass perception layers, pierced by an amber focal beam"
-                width={680}
-                height={312}
-                className="relative block h-auto w-full"
-              />
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute rounded-xl border-2 transition-[left,top,width,height,border-color,box-shadow] duration-500 ease-out motion-reduce:transition-none"
-                style={{
-                  left: `${lens.left}%`,
-                  top: `${lens.top}%`,
-                  width: `${lens.width}%`,
-                  height: `${lens.height}%`,
-                  borderColor: layer.accent,
-                  boxShadow: `0 0 24px -4px ${layer.accent}, inset 0 0 18px -6px ${layer.accent}`,
-                }}
-              />
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute whitespace-nowrap rounded-md border bg-[#0B0B12]/85 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] transition-[left,top] duration-500 ease-out motion-reduce:transition-none"
-                style={{
-                  // Clamp so right-hand lenses never push the chip past the figure edge.
-                  left: `min(${lens.left}%, calc(100% - 8rem))`,
-                  top: `calc(${lens.top + lens.height}% + 0.4rem)`,
-                  color: accentInk(layer.accent),
-                  borderColor: `${layer.accent}66`,
-                }}
-              >
-                {layer.index} &middot; {layer.name}
-              </span>
-            </div>
+      <div className="mt-8 grid gap-8 md:grid-cols-12 md:items-center lg:gap-12">
+        <figure className="overflow-hidden rounded-2xl border border-white/[0.07] bg-[#101018] md:col-span-7">
+          <div className="px-5 py-7 sm:px-10 sm:py-10">
+            <IsometricStackArt
+              activeIndex={activeIndex}
+              gap={0.7}
+              showIndices
+              title="Five glass perception layers stacked above an ember baseplate"
+              className="mx-auto h-auto w-full max-w-lg"
+            />
           </div>
-
-          <figcaption className="relative flex items-center justify-between gap-3 border-t border-white/[0.06] px-5 py-3 font-mono text-[10px] uppercase tracking-[0.2em] text-[#9BA3B3]/80">
-            <span>Perception stack</span>
+          <figcaption className="flex items-center justify-between gap-3 border-t border-white/[0.06] px-5 py-3 font-mono text-[10px] uppercase tracking-[0.14em] text-[#7D8597]">
+            <span>Perception architecture</span>
             <span className="parsory-tabular">
-              {layer.index} / 05
+              <span style={{ color: accentInk(layer.accent) }}>{layer.index}</span> / 05
             </span>
           </figcaption>
         </figure>
 
-        <div className="md:col-span-5">
+        <div className="min-w-0 md:col-span-5">
           <div
             role="tablist"
             aria-label="Perception layers"
             onKeyDown={onTabKeyDown}
-            className="flex flex-wrap gap-2"
+            className="grid grid-cols-5 gap-1 rounded-xl border border-white/[0.07] bg-[#09090F] p-1"
           >
             {SENSORY_STORY_LAYERS.map((item, index) => {
               const selected = index === activeIndex;
@@ -131,47 +74,36 @@ export function SensoryStaticStage() {
                   tabIndex={selected ? 0 : -1}
                   onClick={() => setActiveIndex(index)}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium outline-none transition-[border-color,background-color,color,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-[#A855F7]/70",
+                    "relative flex min-h-11 flex-col items-center justify-center rounded-lg border px-1 text-center outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80",
                     selected
-                      ? "text-white"
-                      : "border-white/[0.08] bg-white/[0.025] text-[#9BA3B3] hover:border-white/20 hover:text-[#E6E9F5]",
+                      ? "border-white/[0.14] bg-[#1C1D2B] text-[#F3F4F8]"
+                      : "border-transparent text-[#8A93A5] hover:text-[#D5DAE8]",
                   )}
-                  style={
-                    selected
-                      ? {
-                          borderColor: `${item.accent}99`,
-                          backgroundColor: `${item.accent}24`,
-                          boxShadow: `0 0 18px -6px ${item.accent}`,
-                        }
-                      : undefined
-                  }
                 >
-                  <span
-                    className="parsory-tabular font-mono text-[10px]"
-                    style={{ color: selected ? accentInk(item.accent) : undefined }}
-                  >
-                    {item.index}
-                  </span>
-                  {item.name}
+                  {selected && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-[26%] -top-px h-[2px] rounded-full"
+                      style={{ backgroundColor: item.accent }}
+                    />
+                  )}
+                  <span className="parsory-tabular font-mono text-[10px] leading-none opacity-80">{item.index}</span>
+                  <span className="mt-1 w-full truncate text-[11px] font-medium leading-none">{item.name}</span>
                 </button>
               );
             })}
           </div>
 
-          <div
-            role="tabpanel"
-            id={panelId}
-            aria-labelledby={tabId(activeIndex)}
+          <StoryChapters
+            activeIndex={activeIndex}
+            panelId={panelId}
+            labelledBy={tabId(activeIndex)}
             className="mt-7"
-          >
-            <div key={layer.id} className="parsory-rise-in">
-              <LayerNarrative layer={layer} />
-            </div>
-          </div>
+          />
 
-          <ScanFocusButton className="group mt-6 inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-[#E6E9F5] outline-none transition-[border-color,background-color,box-shadow] duration-300 hover:border-[#A855F7]/50 hover:bg-[#A855F7]/10 focus-visible:ring-2 focus-visible:ring-[#A855F7]/70">
-            Run this 5-layer scan on your site
-            <ArrowUp aria-hidden="true" className="h-4 w-4 text-[#A855F7]" />
+          <ScanFocusButton className="group mt-6 inline-flex min-h-11 items-center gap-1.5 rounded-md text-[13px] font-medium text-[#C9CEDB] outline-none transition-colors duration-150 hover:text-[#F3F4F8] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80">
+            Run this scan on your site
+            <ArrowUp aria-hidden="true" className="h-3.5 w-3.5" />
           </ScanFocusButton>
         </div>
       </div>

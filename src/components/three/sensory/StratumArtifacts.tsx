@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { FINALE_AZIMUTH } from "@/components/three/sensory/cameraShots";
 import { smoothstep, type StackFrame } from "@/components/three/sensory/frame";
 import {
   createFilamentGeometry,
@@ -13,12 +14,25 @@ import {
   resolveLabelFontFamily,
 } from "@/components/three/sensory/labelTexture";
 import {
+  createOutputCardTexture,
+  OUTPUT_CARDS,
+  paintOutputCard,
+  type OutputCardSpec,
+} from "@/components/three/sensory/outputCardTexture";
+import {
+  DISCOVERY_LINKS,
+  DISCOVERY_NODES,
+  DISCOVERY_PILLARS,
   ENTITY_LINKS,
   ENTITY_NODES,
   LANDMARK_BLOCKS,
+  LANDMARK_FLOOR_INDEX,
   PLATE,
+  pillarHeight,
   RENDER_ORDER,
   STRATUM_LABELS,
+  STRATUM_SLOT,
+  type DiscoveryNodeId,
   type EntityNode,
   type LandmarkBlock,
   type StackLabel,
@@ -28,14 +42,14 @@ import {
   BLOCK_VERTEX,
   createBlockUniforms,
   createFilamentUniforms,
-  createGemUniforms,
+  createWaferUniforms,
   FILAMENT_FRAGMENT,
   FILAMENT_VERTEX,
-  GEM_FRAGMENT,
-  GEM_VERTEX,
+  WAFER_FRAGMENT,
+  WAFER_VERTEX,
   type BlockUniforms,
   type FilamentUniforms,
-  type GemUniforms,
+  type WaferUniforms,
 } from "@/components/three/shaders/sensoryArtifacts";
 import {
   createSheetUniforms,
@@ -48,6 +62,16 @@ interface ArtifactProps {
   accent: string;
   frameRef: RefObject<StackFrame>;
 }
+
+const DANGER = "#F43F5E";
+const PERCEIVE_INDEX = 0;
+const PARSE_INDEX = 1;
+const STRUCTURE_INDEX = 2;
+const EXTRACT_INDEX = 3;
+const UNDERSTAND_INDEX = 4;
+
+const artifactOrder = (layer: number, offset = 0) =>
+  RENDER_ORDER.stratum(layer) + STRATUM_SLOT.artifact + offset;
 
 /* -------------------------------------------------------------------------- */
 /* 01 Perceive — CSR/SSR scan sheet riding the optical scanline              */
@@ -70,12 +94,12 @@ function PerceiveScanSheet({
     if (material) {
       const edgeFade = 1 - smoothstep(PLATE.halfX - 0.3, PLATE.halfX + 0.25, Math.abs(frame.sweep));
       const u = material.uniforms as unknown as SheetUniforms;
-      u.uIntensity.value = (frame.focus[0] ?? 0) * edgeFade * frame.intro;
+      u.uIntensity.value = (frame.focus[PERCEIVE_INDEX] ?? 0) * edgeFade * frame.intro;
     }
   });
 
   return (
-    <mesh ref={meshRef} geometry={geometry} renderOrder={RENDER_ORDER.stratum(0) + 4} frustumCulled={false}>
+    <mesh ref={meshRef} geometry={geometry} renderOrder={artifactOrder(PERCEIVE_INDEX, 1)} frustumCulled={false}>
       <shaderMaterial
         ref={materialRef}
         uniforms={uniforms}
@@ -168,40 +192,101 @@ export function StratumLabels({
 }
 
 /* -------------------------------------------------------------------------- */
-/* 03 Structure — extruded semantic landmark blocks                           */
+/* Shared: hairline filament with a travelling light packet                   */
 /* -------------------------------------------------------------------------- */
 
-const STRUCTURE_INDEX = 2;
+function Filament({
+  from,
+  to,
+  arc,
+  seed,
+  accent,
+  layerIndex,
+  frameRef,
+  renderOrder,
+}: ArtifactProps & {
+  from: THREE.Vector3;
+  to: THREE.Vector3;
+  arc: number;
+  seed: number;
+  layerIndex: number;
+  renderOrder: number;
+}) {
+  const materialRef = useRef<THREE.ShaderMaterial>(null);
+  const geometry = useMemo(() => createFilamentGeometry(from, to, arc), [from, to, arc]);
+  const uniforms = useMemo(() => createFilamentUniforms(accent, seed), [accent, seed]);
 
-function LandmarkBlockMesh({
-  block,
+  useEffect(() => () => geometry.dispose(), [geometry]);
+
+  useFrame(() => {
+    const material = materialRef.current;
+    if (!material) return;
+    const frame = frameRef.current;
+    const u = material.uniforms as unknown as FilamentUniforms;
+    u.uTime.value = frame.time;
+    u.uActive.value = frame.focus[layerIndex] ?? 0;
+    u.uOpacity.value = frame.intro * frame.explode;
+  });
+
+  return (
+    <mesh geometry={geometry} renderOrder={renderOrder} frustumCulled={false}>
+      <shaderMaterial
+        ref={materialRef}
+        uniforms={uniforms}
+        vertexShader={FILAMENT_VERTEX}
+        fragmentShader={FILAMENT_FRAGMENT}
+        transparent
+        premultipliedAlpha
+        blending={THREE.AdditiveBlending}
+        depthTest={false}
+        depthWrite={false}
+      />
+    </mesh>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* 02 Parse — contract pillars + crawl-path signal pulses                     */
+/* -------------------------------------------------------------------------- */
+
+function ContractPillar({
+  node,
+  height,
+  width,
+  missing,
   accent,
   frameRef,
   geometry,
-}: ArtifactProps & { block: LandmarkBlock; geometry: THREE.BufferGeometry }) {
+}: ArtifactProps & {
+  node: DiscoveryNodeId;
+  height: number;
+  width: number;
+  missing: boolean;
+  geometry: THREE.BufferGeometry;
+}) {
   const meshRef = useRef<THREE.Mesh>(null);
   const materialRef = useRef<THREE.ShaderMaterial>(null);
-  const uniforms = useMemo(() => createBlockUniforms(accent), [accent]);
+  const tone = missing ? DANGER : accent;
+  const uniforms = useMemo(() => createBlockUniforms(tone), [tone]);
+  const [x, z] = DISCOVERY_NODES[node];
 
   useFrame(() => {
     const frame = frameRef.current;
-    const focus = frame.focus[STRUCTURE_INDEX] ?? 0;
-    // Blocks extrude out of the plate as the Structure layer takes focus.
-    const extrude = frame.explode * (0.22 + 0.78 * focus);
-    const height = Math.max(block.height * extrude, 0.002);
-
+    const focus = frame.focus[PARSE_INDEX] ?? 0;
+    // Pillars rise out of the plate as Parse takes focus.
+    const rise = frame.explode * (0.3 + 0.7 * focus);
+    const h = Math.max(height * rise, 0.002);
     const mesh = meshRef.current;
-    if (mesh) {
-      mesh.position.y = block.base * extrude;
-      mesh.scale.set(block.width, height, block.depth);
-    }
+    if (mesh) mesh.scale.set(width, h, width);
     const material = materialRef.current;
     if (material) {
       const u = material.uniforms as unknown as BlockUniforms;
-      u.uSize.value.set(block.width, height, block.depth);
-      u.uActive.value = focus;
-      u.uOpacity.value = frame.intro * frame.explode;
-      u.uTime.value = frame.time;
+      u.uSize.value.set(width, h, width);
+      // The missing /llms.txt contract flickers like a dead link.
+      const flicker = missing ? 0.55 + 0.25 * Math.sin(frame.time * 5.2) * Math.sin(frame.time * 2.3) : 1;
+      u.uActive.value = focus * flicker;
+      u.uOpacity.value = frame.intro * frame.explode * (missing ? 0.75 : 1);
+      u.uTime.value = frame.time + x * 2.1;
     }
   });
 
@@ -209,8 +294,8 @@ function LandmarkBlockMesh({
     <mesh
       ref={meshRef}
       geometry={geometry}
-      position={[block.x, 0, block.z]}
-      renderOrder={RENDER_ORDER.stratum(STRUCTURE_INDEX) + 2}
+      position={[x, 0, z]}
+      renderOrder={artifactOrder(PARSE_INDEX, 1)}
       frustumCulled={false}
     >
       <shaderMaterial
@@ -227,52 +312,127 @@ function LandmarkBlockMesh({
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* 04 Extract — entity gems bound by glowing filaments                        */
-/* -------------------------------------------------------------------------- */
-
-const EXTRACT_INDEX = 3;
-
-function nodePosition(node: EntityNode): THREE.Vector3 {
-  return new THREE.Vector3(node.x, node.lift, node.z);
+function pillarTop(node: DiscoveryNodeId): THREE.Vector3 {
+  const [x, z] = DISCOVERY_NODES[node];
+  return new THREE.Vector3(x, pillarHeight(node), z);
 }
 
-function EntityFilament({
-  from,
-  to,
-  seed,
+const DISCOVERY_PATHS = DISCOVERY_LINKS.map(([from, to], i) => ({
+  key: `${from}-${to}`,
+  from: pillarTop(from),
+  to: pillarTop(to),
+  missing: to === "llms",
+  seed: i * 0.31,
+}));
+
+function ParseNetwork({
   accent,
   frameRef,
-}: ArtifactProps & { from: EntityNode; to: EntityNode; seed: number }) {
-  const materialRef = useRef<THREE.ShaderMaterial>(null);
-  const geometry = useMemo(
-    () => createFilamentGeometry(nodePosition(from), nodePosition(to)),
-    [from, to],
-  );
-  const uniforms = useMemo(() => createFilamentUniforms(accent, seed), [accent, seed]);
+  geometry,
+}: ArtifactProps & { geometry: THREE.BufferGeometry }) {
+  const pathsRef = useRef<THREE.Group>(null);
 
-  useEffect(() => () => geometry.dispose(), [geometry]);
-
+  // Crawl paths ride on the pillar tops, so they rise with the pillars.
   useFrame(() => {
-    const material = materialRef.current;
-    if (!material) return;
     const frame = frameRef.current;
-    const u = material.uniforms as unknown as FilamentUniforms;
-    u.uTime.value = frame.time;
-    u.uActive.value = frame.focus[EXTRACT_INDEX] ?? 0;
-    u.uOpacity.value = frame.intro * frame.explode;
+    const rise = frame.explode * (0.3 + 0.7 * (frame.focus[PARSE_INDEX] ?? 0));
+    pathsRef.current?.scale.set(1, Math.max(rise, 0.001), 1);
   });
 
   return (
-    <mesh geometry={geometry} renderOrder={RENDER_ORDER.stratum(EXTRACT_INDEX) + 2} frustumCulled={false}>
+    <>
+      {DISCOVERY_PILLARS.map((pillar) => (
+        <ContractPillar
+          key={pillar.node}
+          node={pillar.node}
+          height={pillar.height}
+          width={pillar.width}
+          missing={Boolean(pillar.missing)}
+          accent={accent}
+          frameRef={frameRef}
+          geometry={geometry}
+        />
+      ))}
+      <group ref={pathsRef}>
+        {DISCOVERY_PATHS.map((path) => (
+          <Filament
+            key={path.key}
+            from={path.from}
+            to={path.to}
+            arc={0.14}
+            seed={path.seed}
+            accent={path.missing ? DANGER : accent}
+            layerIndex={PARSE_INDEX}
+            frameRef={frameRef}
+            renderOrder={artifactOrder(PARSE_INDEX, 2)}
+          />
+        ))}
+      </group>
+    </>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* 03 Structure — extruded semantic landmark blocks, depth-sorted             */
+/* -------------------------------------------------------------------------- */
+
+const LANDMARK_COUNT = LANDMARK_BLOCKS.length;
+
+function LandmarkBlockMesh({
+  block,
+  accent,
+  frameRef,
+  geometry,
+  meshRef,
+}: ArtifactProps & {
+  block: LandmarkBlock;
+  geometry: THREE.BufferGeometry;
+  meshRef: (mesh: THREE.Mesh | null) => void;
+}) {
+  const localRef = useRef<THREE.Mesh>(null);
+  const materialRef = useRef<THREE.ShaderMaterial>(null);
+  const uniforms = useMemo(() => createBlockUniforms(accent), [accent]);
+
+  useFrame(() => {
+    const frame = frameRef.current;
+    const focus = frame.focus[STRUCTURE_INDEX] ?? 0;
+    // Blocks extrude out of the plate as the Structure layer takes focus.
+    const extrude = frame.explode * (0.22 + 0.78 * focus);
+    const height = Math.max(block.height * extrude, 0.002);
+
+    const mesh = localRef.current;
+    if (mesh) {
+      mesh.position.y = block.base * extrude;
+      mesh.scale.set(block.width, height, block.depth);
+    }
+    const material = materialRef.current;
+    if (material) {
+      const u = material.uniforms as unknown as BlockUniforms;
+      u.uSize.value.set(block.width, height, block.depth);
+      u.uActive.value = focus;
+      u.uOpacity.value = frame.intro * frame.explode;
+      u.uTime.value = frame.time;
+    }
+  });
+
+  return (
+    <mesh
+      ref={(mesh) => {
+        localRef.current = mesh;
+        meshRef(mesh);
+      }}
+      geometry={geometry}
+      position={[block.x, 0, block.z]}
+      renderOrder={artifactOrder(STRUCTURE_INDEX)}
+      frustumCulled={false}
+    >
       <shaderMaterial
         ref={materialRef}
         uniforms={uniforms}
-        vertexShader={FILAMENT_VERTEX}
-        fragmentShader={FILAMENT_FRAGMENT}
+        vertexShader={BLOCK_VERTEX}
+        fragmentShader={BLOCK_FRAGMENT}
         transparent
         premultipliedAlpha
-        blending={THREE.AdditiveBlending}
         depthTest={false}
         depthWrite={false}
       />
@@ -280,7 +440,83 @@ function EntityFilament({
   );
 }
 
-function EntityGem({
+/**
+ * The translucent landmark blocks overlap on screen, so they are drawn back
+ * to front relative to the live camera every frame (by block centre). <main>
+ * is the slab the others stand on and always goes first.
+ */
+function LandmarkBlocks({
+  accent,
+  frameRef,
+  geometry,
+}: ArtifactProps & { geometry: THREE.BufferGeometry }) {
+  const meshes = useRef<Array<THREE.Mesh | null>>([]);
+  const order = useRef<number[]>(Array.from({ length: LANDMARK_COUNT }, (_, i) => i));
+  const distances = useRef<number[]>(Array.from({ length: LANDMARK_COUNT }, () => 0));
+
+  useFrame((state) => {
+    const frame = frameRef.current;
+    const camera = state.camera.position;
+    const plateY = frame.layerY[STRUCTURE_INDEX] ?? 0;
+    const focus = frame.focus[STRUCTURE_INDEX] ?? 0;
+    const extrude = frame.explode * (0.22 + 0.78 * focus);
+    const dist = distances.current;
+
+    for (let i = 0; i < LANDMARK_COUNT; i++) {
+      const block = LANDMARK_BLOCKS[i];
+      if (!block) continue;
+      const dx = block.x - camera.x;
+      const dy = plateY + (block.base + block.height * 0.5) * extrude - camera.y;
+      const dz = block.z - camera.z;
+      dist[i] = dx * dx + dy * dy + dz * dz;
+    }
+
+    const sorted = order.current;
+    sorted.sort((a, b) => {
+      if (a === LANDMARK_FLOOR_INDEX) return -1;
+      if (b === LANDMARK_FLOOR_INDEX) return 1;
+      return (dist[b] ?? 0) - (dist[a] ?? 0);
+    });
+    sorted.forEach((blockIndex, rank) => {
+      const mesh = meshes.current[blockIndex];
+      if (mesh) mesh.renderOrder = artifactOrder(STRUCTURE_INDEX, rank);
+    });
+  });
+
+  return (
+    <>
+      {LANDMARK_BLOCKS.map((block, index) => (
+        <LandmarkBlockMesh
+          key={`${block.x}:${block.z}`}
+          block={block}
+          accent={accent}
+          frameRef={frameRef}
+          geometry={geometry}
+          meshRef={(mesh) => {
+            meshes.current[index] = mesh;
+          }}
+        />
+      ))}
+    </>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* 04 Extract — machined entity wafers bound by hairline vectors              */
+/* -------------------------------------------------------------------------- */
+
+function nodePosition(node: EntityNode): THREE.Vector3 {
+  return new THREE.Vector3(node.x, node.lift, node.z);
+}
+
+const ENTITY_PATHS = ENTITY_LINKS.map(([from, to], i) => ({
+  key: `${from.label}-${to.label}`,
+  from: nodePosition(from),
+  to: nodePosition(to),
+  seed: i * 0.27,
+}));
+
+function EntityWafer({
   node,
   accent,
   frameRef,
@@ -294,49 +530,32 @@ function EntityGem({
   const meshRef = useRef<THREE.Mesh>(null);
   const materialRef = useRef<THREE.ShaderMaterial>(null);
   const glowRef = useRef<THREE.SpriteMaterial>(null);
-  const uniforms = useMemo(() => createGemUniforms(accent), [accent]);
-  const spin = node.x * 3.1;
+  const uniforms = useMemo(() => createWaferUniforms(accent), [accent]);
+  const phase = node.x * 3.1 + node.z * 1.7;
+  const size = node.size * 1.35;
 
   useFrame(() => {
     const frame = frameRef.current;
     const focus = frame.focus[EXTRACT_INDEX] ?? 0;
     const mesh = meshRef.current;
     if (mesh) {
-      mesh.rotation.y = frame.time * 0.6 + spin;
-      mesh.rotation.x = frame.time * 0.31 + spin;
+      mesh.rotation.y = frame.time * 0.35 + phase;
+      mesh.position.y = Math.sin(frame.time * 1.1 + phase) * 0.014;
     }
     const material = materialRef.current;
     if (material) {
-      const u = material.uniforms as unknown as GemUniforms;
+      const u = material.uniforms as unknown as WaferUniforms;
       u.uTime.value = frame.time;
       u.uActive.value = focus;
       u.uOpacity.value = frame.intro * frame.explode;
     }
     const glow = glowRef.current;
-    if (glow) glow.opacity = frame.intro * frame.explode * (0.25 + 0.6 * focus);
+    if (glow) glow.opacity = frame.intro * frame.explode * (0.08 + 0.32 * focus);
   });
 
   return (
     <group position={[node.x, node.lift, node.z]}>
-      <mesh
-        ref={meshRef}
-        geometry={geometry}
-        scale={node.size}
-        renderOrder={RENDER_ORDER.stratum(EXTRACT_INDEX) + 4}
-        frustumCulled={false}
-      >
-        <shaderMaterial
-          ref={materialRef}
-          uniforms={uniforms}
-          vertexShader={GEM_VERTEX}
-          fragmentShader={GEM_FRAGMENT}
-          transparent
-          premultipliedAlpha
-          depthTest={false}
-          depthWrite={false}
-        />
-      </mesh>
-      <sprite scale={[node.size * 5.5, node.size * 5.5, 1]} renderOrder={RENDER_ORDER.stratum(EXTRACT_INDEX) + 3}>
+      <sprite scale={[size * 4.2, size * 4.2, 1]} renderOrder={artifactOrder(EXTRACT_INDEX, 1)}>
         <spriteMaterial
           ref={glowRef}
           map={glowTexture}
@@ -348,6 +567,24 @@ function EntityGem({
           toneMapped={false}
         />
       </sprite>
+      <mesh
+        ref={meshRef}
+        geometry={geometry}
+        scale={[size, size, size]}
+        renderOrder={artifactOrder(EXTRACT_INDEX, 3)}
+        frustumCulled={false}
+      >
+        <shaderMaterial
+          ref={materialRef}
+          uniforms={uniforms}
+          vertexShader={WAFER_VERTEX}
+          fragmentShader={WAFER_FRAGMENT}
+          transparent
+          premultipliedAlpha
+          depthTest={false}
+          depthWrite={false}
+        />
+      </mesh>
     </group>
   );
 }
@@ -368,18 +605,21 @@ function EntityGraph({
 
   return (
     <group ref={groupRef}>
-      {ENTITY_LINKS.map(([from, to], i) => (
-        <EntityFilament
-          key={`${from.label}-${to.label}`}
-          from={from}
-          to={to}
-          seed={i * 0.27}
+      {ENTITY_PATHS.map((path) => (
+        <Filament
+          key={path.key}
+          from={path.from}
+          to={path.to}
+          arc={0.2}
+          seed={path.seed}
           accent={accent}
+          layerIndex={EXTRACT_INDEX}
           frameRef={frameRef}
+          renderOrder={artifactOrder(EXTRACT_INDEX, 2)}
         />
       ))}
       {ENTITY_NODES.map((node) => (
-        <EntityGem
+        <EntityWafer
           key={node.label}
           node={node}
           accent={accent}
@@ -389,6 +629,102 @@ function EntityGraph({
         />
       ))}
     </group>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* 05 Understand — { JSON } + llms.txt output cards fanning into focus        */
+/* -------------------------------------------------------------------------- */
+
+const TOWARD_CAMERA = new THREE.Vector3(Math.sin(FINALE_AZIMUTH), 0, Math.cos(FINALE_AZIMUTH));
+const CAMERA_RIGHT = new THREE.Vector3(Math.cos(FINALE_AZIMUTH), 0, -Math.sin(FINALE_AZIMUTH));
+const CARD_FORWARD = 1.4;
+const CARD_SPREAD = 1.12;
+const CARD_HEIGHT = 1.0;
+const CARD_FAN = 0.16;
+
+function OutputCard({
+  spec,
+  side,
+  frameRef,
+  geometry,
+}: {
+  spec: OutputCardSpec;
+  /** -1 = left of the beam, +1 = right. */
+  side: -1 | 1;
+  frameRef: RefObject<StackFrame>;
+  geometry: THREE.BufferGeometry;
+}) {
+  const meshRef = useRef<THREE.Mesh>(null);
+  const materialRef = useRef<THREE.MeshBasicMaterial>(null);
+  const texture = useMemo(() => createOutputCardTexture(), []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const fontFamily = resolveLabelFontFamily();
+    const paint = () => {
+      if (!cancelled) paintOutputCard(texture, spec, fontFamily);
+    };
+    paint();
+    document.fonts.load(`500 44px ${fontFamily}`).then(paint, () => undefined);
+    return () => {
+      cancelled = true;
+      texture.dispose();
+    };
+  }, [texture, spec]);
+
+  useFrame(() => {
+    const frame = frameRef.current;
+    const reveal = frame.outputs;
+    const eased = 1 - Math.pow(1 - reveal, 3);
+    const mesh = meshRef.current;
+    if (mesh) {
+      const spread = CARD_SPREAD * (0.35 + 0.65 * eased);
+      const bob = Math.sin(frame.time * 0.9 + side) * 0.02 * eased;
+      mesh.position.set(
+        TOWARD_CAMERA.x * CARD_FORWARD + CAMERA_RIGHT.x * spread * side,
+        -0.25 + (CARD_HEIGHT + 0.25) * eased + bob,
+        TOWARD_CAMERA.z * CARD_FORWARD + CAMERA_RIGHT.z * spread * side,
+      );
+      // Fan: each card turns slightly toward the beam between them.
+      mesh.rotation.set(-0.05, FINALE_AZIMUTH - side * CARD_FAN * eased, 0);
+      const scale = 0.9 + 0.1 * eased;
+      mesh.scale.set(scale, scale, 1);
+      mesh.visible = reveal > 0.001;
+    }
+    const material = materialRef.current;
+    if (material) material.opacity = reveal * frame.intro;
+  });
+
+  return (
+    <mesh ref={meshRef} geometry={geometry} renderOrder={RENDER_ORDER.outputs} frustumCulled={false} visible={false}>
+      <meshBasicMaterial
+        ref={materialRef}
+        map={texture}
+        transparent
+        opacity={0}
+        side={THREE.DoubleSide}
+        depthTest={false}
+        depthWrite={false}
+        toneMapped={false}
+      />
+    </mesh>
+  );
+}
+
+function OutputCards({ frameRef, geometry }: { frameRef: RefObject<StackFrame>; geometry: THREE.BufferGeometry }) {
+  return (
+    <>
+      {OUTPUT_CARDS.map((spec, index) => (
+        <OutputCard
+          key={spec.title}
+          spec={spec}
+          side={index === 0 ? -1 : 1}
+          frameRef={frameRef}
+          geometry={geometry}
+        />
+      ))}
+    </>
   );
 }
 
@@ -408,31 +744,23 @@ export function StratumArtifacts({
   glowTexture: THREE.Texture;
 }) {
   switch (layerIndex) {
-    case 0:
+    case PERCEIVE_INDEX:
       return <PerceiveScanSheet accent={accent} frameRef={frameRef} geometry={geometries.sheet} />;
+    case PARSE_INDEX:
+      return <ParseNetwork accent={accent} frameRef={frameRef} geometry={geometries.block} />;
     case STRUCTURE_INDEX:
-      return (
-        <>
-          {LANDMARK_BLOCKS.map((block) => (
-            <LandmarkBlockMesh
-              key={`${block.x}:${block.z}`}
-              block={block}
-              accent={accent}
-              frameRef={frameRef}
-              geometry={geometries.block}
-            />
-          ))}
-        </>
-      );
+      return <LandmarkBlocks accent={accent} frameRef={frameRef} geometry={geometries.block} />;
     case EXTRACT_INDEX:
       return (
         <EntityGraph
           accent={accent}
           frameRef={frameRef}
-          geometry={geometries.gem}
+          geometry={geometries.wafer}
           glowTexture={glowTexture}
         />
       );
+    case UNDERSTAND_INDEX:
+      return <OutputCards frameRef={frameRef} geometry={geometries.card} />;
     default:
       return null;
   }

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, X } from "lucide-react";
+import { copyText } from "@/lib/utils/clipboard";
 import { cn } from "@/lib/utils/cn";
 
 type CopyState = "idle" | "copied" | "error";
@@ -36,13 +37,8 @@ export function CopyButton({
   );
 
   const handleCopy = async () => {
-    let next: CopyState = "error";
-    try {
-      await navigator.clipboard.writeText(text);
-      next = "copied";
-    } catch {
-      // Clipboard API unavailable (insecure origin) or permission denied.
-    }
+    // Falls back to execCommand on plain-HTTP origins (no Clipboard API there).
+    const next: CopyState = (await copyText(text)) ? "copied" : "error";
     setState(next);
     if (resetTimer.current) clearTimeout(resetTimer.current);
     resetTimer.current = setTimeout(() => setState("idle"), 1800);
@@ -59,13 +55,14 @@ export function CopyButton({
         aria-label={ariaLabel ?? (iconOnly ? label : undefined)}
         title={iconOnly ? label : undefined}
         className={cn(
-          "inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg border text-[11px] font-medium outline-none transition-[border-color,background-color,color] duration-200 focus-visible:ring-2 focus-visible:ring-[#A855F7]/70",
+          // The ::before pad grows the touch target to 44px without changing the visual size.
+          "relative inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg border text-[11px] font-medium outline-none transition-[border-color,background-color,color] duration-200 before:absolute before:-inset-x-1 before:-inset-y-[9px] before:content-[''] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80",
           iconOnly ? "w-7" : "px-2.5",
           state === "copied"
             ? "border-[#34D399]/45 bg-[#34D399]/10 text-[#34D399]"
             : state === "error"
               ? "border-[#F43F5E]/45 bg-[#F43F5E]/10 text-[#FB7185]"
-              : "border-white/10 bg-white/[0.04] text-[#E6E9F5] hover:border-[#6A5CFF]/60 hover:bg-[#6A5CFF]/10",
+              : "border-white/10 bg-white/[0.03] text-[#E6E9F5] hover:border-white/20 hover:bg-white/[0.06]",
           className,
         )}
       >

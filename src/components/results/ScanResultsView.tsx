@@ -16,7 +16,7 @@ import { MachineOutputTabs } from "@/components/results/MachineOutputTabs";
 import { PerceptionBlockers } from "@/components/results/PerceptionBlockers";
 import { ReportHeader } from "@/components/results/ReportHeader";
 import { TelemetryScoreCard } from "@/components/results/TelemetryScoreCard";
-import { GHOST_BUTTON, PRIMARY_BUTTON, PRIMARY_BUTTON_SHINE } from "@/components/ui/buttons";
+import { GHOST_BUTTON, PRIMARY_BUTTON } from "@/components/ui/buttons";
 import { PANEL_CLASS } from "@/components/ui/panel";
 import { useAuthModal } from "@/hooks/useAuthModal";
 import { useScanStream } from "@/hooks/useScanStream";
@@ -255,7 +255,6 @@ export function ScanResultsView({ initialScan }: ScanResultsViewProps) {
                   onClick={() => void handleRescan()}
                   className={cn(PRIMARY_BUTTON, "h-11 px-5 text-sm")}
                 >
-                  <span aria-hidden="true" className={PRIMARY_BUTTON_SHINE} />
                   <RefreshCw aria-hidden="true" className={cn("relative h-4 w-4", rescanning && "animate-spin motion-reduce:animate-none")} />
                   <span className="relative">{rescanning ? "Restarting…" : "Try Again"}</span>
                 </button>

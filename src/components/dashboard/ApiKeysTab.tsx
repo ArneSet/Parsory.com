@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Check, KeyRound, LockKeyhole, ShieldOff } from "lucide-react";
 import { CodeBlock } from "@/components/ui/CodeBlock";
 import { CopyButton } from "@/components/ui/CopyButton";
-import { DANGER_BUTTON, GHOST_BUTTON, INPUT_FIELD, PRIMARY_BUTTON, PRIMARY_BUTTON_SHINE } from "@/components/ui/buttons";
+import { DANGER_BUTTON, GHOST_BUTTON, INPUT_FIELD, PRIMARY_BUTTON } from "@/components/ui/buttons";
 import { PANEL_CLASS, PanelHeader } from "@/components/ui/panel";
 import { RelativeTime } from "@/components/ui/RelativeTime";
 import { cn } from "@/lib/utils/cn";
@@ -154,7 +154,6 @@ export function ApiKeysTab({ apiKeys, loaded, revealedKey, onDismissRevealed, on
               disabled={creating || name.trim().length < 2}
               className={cn(PRIMARY_BUTTON, "h-11 shrink-0 px-5 text-sm")}
             >
-              <span aria-hidden="true" className={PRIMARY_BUTTON_SHINE} />
               <span className="relative">{creating ? "Generating…" : "Generate prs_live_ key"}</span>
             </button>
           </div>

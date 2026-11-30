@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, FolderKanban, History, KeyRound, Plus, X } from "lucide-react";
 import { nextTabIndex } from "@/components/a11y/roving-tabs";
 import { downloadFixPackZip } from "@/components/results/fix-pack";
-import { PRIMARY_BUTTON, PRIMARY_BUTTON_SHINE } from "@/components/ui/buttons";
+import { PRIMARY_BUTTON } from "@/components/ui/buttons";
 import { EYEBROW_CLASS } from "@/components/ui/panel";
 import { RelativeTime } from "@/components/ui/RelativeTime";
 import { useAuthModal } from "@/hooks/useAuthModal";
@@ -272,7 +272,6 @@ export function DashboardWorkspace({ user }: { user: UserProfile }) {
           </p>
         </div>
         <Link href="/" className={cn(PRIMARY_BUTTON, "h-11 shrink-0 self-start px-5 text-sm sm:self-auto")}>
-          <span aria-hidden="true" className={PRIMARY_BUTTON_SHINE} />
           <Plus aria-hidden="true" className="relative h-4 w-4" />
           <span className="relative">New Website Scan</span>
         </Link>

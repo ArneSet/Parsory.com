@@ -6,25 +6,30 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type RefObject,
 } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { cn } from "@/lib/utils/cn";
 
 /**
- * Ambient hero backdrop: a dark-space Indigo -> Aurora -> Ember light field
- * (domain-warped volumetric haze + horizon swoosh) with drifting micro-signal
- * particles and gentle pointer parallax. While `isScanning` is true an
- * electric Indigo -> Ember optical scan beam sweeps across the field.
+ * Hero backdrop: an understated optical plane. A hairline perspective floor
+ * grid recedes into a single horizon line that sits behind the command
+ * console; a faint scan plane sweeps toward the viewer, splitting the grid
+ * into indigo/ember fringes (micro-refraction) as it passes. While a scan is
+ * running the sweep accelerates and brightens.
  *
- * Progressive enhancement only — renders nothing on < 768px, with
- * prefers-reduced-motion, or without WebGL. The hero's CSS aurora
- * (.parsory-atmosphere) underneath is the fallback. Always load this module via
- * next/dynamic(..., { ssr: false }).
+ * Progressive enhancement only: renders nothing below 768px, with
+ * prefers-reduced-motion, or without WebGL — the CSS .parsory-optical-plane
+ * underneath is the fallback. Load via next/dynamic(..., { ssr: false }).
  */
 
 export interface HeroAmbientCanvasProps {
   isScanning?: boolean;
+  /** Element the horizon line should run behind (the command console). */
+  anchorRef?: RefObject<HTMLElement | null>;
+  /** Fires once the GL context exists, so the CSS fallback can fade out. */
+  onReady?: () => void;
   className?: string;
 }
 
@@ -51,10 +56,7 @@ function hasWebGL(): boolean {
 }
 
 function subscribeToCapabilities(onChange: () => void) {
-  const queries = [
-    window.matchMedia(DESKTOP_QUERY),
-    window.matchMedia(REDUCED_MOTION_QUERY),
-  ];
+  const queries = [window.matchMedia(DESKTOP_QUERY), window.matchMedia(REDUCED_MOTION_QUERY)];
   queries.forEach((mq) => mq.addEventListener("change", onChange));
   return () => queries.forEach((mq) => mq.removeEventListener("change", onChange));
 }
@@ -72,22 +74,10 @@ function getServerSnapshot(): boolean {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Shaders                                                                    */
+/* Shader                                                                     */
 /* -------------------------------------------------------------------------- */
 
-const BRAND_GLSL = /* glsl */ `
-  const vec3 INDIGO = vec3(0.416, 0.361, 1.0);
-  const vec3 AURORA = vec3(0.659, 0.333, 0.969);
-  const vec3 EMBER = vec3(1.0, 0.541, 0.239);
-
-  vec3 brandRamp(float x) {
-    x = clamp(x, 0.0, 1.0);
-    vec3 c = mix(INDIGO, AURORA, smoothstep(0.0, 0.55, x));
-    return mix(c, EMBER, smoothstep(0.55, 1.0, x));
-  }
-`;
-
-const FIELD_VERTEX = /* glsl */ `
+const PLANE_VERTEX = /* glsl */ `
   varying vec2 vUv;
   void main() {
     vUv = uv;
@@ -95,15 +85,24 @@ const FIELD_VERTEX = /* glsl */ `
   }
 `;
 
-const FIELD_FRAGMENT = /* glsl */ `
+const PLANE_FRAGMENT = /* glsl */ `
   uniform float uTime;
   uniform vec2 uResolution;
   uniform vec2 uPointer;
+  uniform float uHorizon;
   uniform float uScan;
-  uniform float uScanPos;
+  uniform float uSweep;
   varying vec2 vUv;
 
-  ${BRAND_GLSL}
+  const vec3 INDIGO = vec3(0.416, 0.361, 1.0);
+  const vec3 EMBER = vec3(1.0, 0.541, 0.239);
+  const vec3 MIST = vec3(0.902, 0.914, 0.961);
+
+  // Anti-aliased grid coverage for a coordinate whose screen derivative is d.
+  float gridLines(vec2 g, vec2 d) {
+    vec2 dist = abs(fract(g - 0.5) - 0.5) / max(d, vec2(1e-4));
+    return 1.0 - min(min(dist.x, dist.y), 1.0);
+  }
 
   float hash(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -111,230 +110,99 @@ const FIELD_FRAGMENT = /* glsl */ `
     return fract(p.x * p.y);
   }
 
-  float noise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(
-      mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
-      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-      u.y
-    );
-  }
-
-  float fbm(vec2 p) {
-    float v = 0.0;
-    float a = 0.5;
-    mat2 r = mat2(0.8, 0.6, -0.6, 0.8);
-    for (int i = 0; i < 4; i++) {
-      v += a * noise(p);
-      p = r * p * 2.02 + 3.1;
-      a *= 0.5;
-    }
-    return v;
-  }
-
-  // Haze ramp ends in a rose bridge before Ember: low-luminance orange
-  // reads muddy on obsidian, so pure Ember is kept for accents & the beam.
-  vec3 hazeRamp(float x) {
-    x = clamp(x, 0.0, 1.0);
-    vec3 c = mix(INDIGO, AURORA, smoothstep(0.0, 0.5, x));
-    c = mix(c, vec3(0.86, 0.42, 0.64), smoothstep(0.55, 0.86, x));
-    return mix(c, EMBER, smoothstep(0.88, 1.0, x) * 0.55);
-  }
-
   void main() {
     vec2 uv = vUv;
     float aspect = uResolution.x / max(uResolution.y, 1.0);
-    vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
-    p -= uPointer * vec2(0.04, 0.03);
-    float t = uTime * 0.035;
+    float horizon = uHorizon + uPointer.y * 0.008;
+    float vanishX = 0.5 + uPointer.x * 0.018;
 
-    // Domain-warped volumetric haze
-    vec2 q = vec2(
-      fbm(p * 1.25 + vec2(t, -t * 0.7)),
-      fbm(p * 1.25 + vec2(-t * 0.8, t) + 5.2)
-    );
-    float n = fbm(p * 1.6 + q * 1.9 + vec2(t * 0.5, 0.0));
+    // Ground-plane projection: depth grows toward the horizon. Everything is
+    // computed branch-free so the derivatives stay well defined.
+    float below = max(horizon - uv.y, 1e-3);
+    float floorMask = step(uv.y, horizon);
+    float depth = 0.16 / below;
+    float lateral = (uv.x - vanishX) * aspect * depth;
+    // Half-cell lateral offset: lines pair up around the vanishing point
+    // instead of one axis line running down through the content.
+    vec2 g = vec2(lateral * 1.9 + 0.5, depth * 1.9 + uTime * 0.035);
+    vec2 d = fwidth(g);
 
-    vec3 hazeColor = hazeRamp(uv.x * 1.05 - 0.03 + (q.x - 0.5) * 0.5);
-    float upper = smoothstep(0.02, 0.8, uv.y);
-    float vignette = 1.0 - smoothstep(0.3, 1.05, length(p * vec2(0.62, 1.05) - vec2(0.0, 0.12)));
-    float density = smoothstep(0.32, 0.9, n) * (0.3 + 0.7 * upper) * vignette;
+    // Scan plane: a band travelling from the horizon toward the viewer.
+    float bandDepth = mix(9.0, 0.35, uSweep);
+    float bandWidth = 0.1 * bandDepth + 0.04;
+    float band = exp(-pow((depth - bandDepth) / bandWidth, 2.0)) * floorMask;
+    float bandPower = 0.22 + 0.78 * uScan;
 
-    // Scan beam: electric Indigo -> Ember sweep with a lit wake
-    float dx = uv.x - uScanPos + (uv.y - 0.5) * 0.06;
-    float beamCore = exp(-dx * dx * 26000.0);
-    float beamGlow = exp(-dx * dx * 380.0);
-    // Lit wake trails behind (left of) the beam head
-    float wake = smoothstep(-0.32, 0.0, dx) * (1.0 - step(0.0, dx));
-    float beamFade = smoothstep(0.0, 0.18, uv.y) * smoothstep(1.0, 0.82, uv.y);
-    vec3 beamColor = mix(INDIGO, EMBER, clamp(uScanPos, 0.0, 1.0));
-    density *= 1.0 + wake * uScan * 1.6;
+    // Micro-refraction: the plane bends the grid and splits it into fringes.
+    float shift = band * bandPower * 0.08;
+    float gridR = gridLines(g + vec2(0.0, shift), d);
+    float gridG = gridLines(g, d);
+    float gridB = gridLines(g - vec2(0.0, shift), d);
 
-    vec3 col = hazeColor * density * 0.44;
+    float density = 1.0 - smoothstep(0.22, 0.8, max(d.x, d.y));
+    float nearFade = smoothstep(0.0, 0.2, horizon - uv.y);
+    float sideFade = 1.0 - smoothstep(0.26, 0.56, abs(uv.x - 0.5));
+    float gridMask = floorMask * density * nearFade * sideFade;
 
-    // Horizon swoosh — echoes the brand board light arc
-    float arcY = 0.07 + 0.15 * pow(uv.x, 1.7) + 0.008 * sin(uv.x * 7.0 + uTime * 0.35);
-    float d = uv.y - arcY;
-    float arcMask = smoothstep(0.02, 0.35, uv.x) * (0.75 + 0.25 * sin(uTime * 0.5));
-    col += brandRamp(uv.x * 0.9 + 0.1) * (exp(-d * d * 14000.0) * 0.38 + exp(-d * d * 300.0) * 0.12) * arcMask;
+    vec3 fringe = mix(INDIGO, EMBER, smoothstep(0.25, 0.75, uv.x));
+    vec3 col = vec3(gridR, gridG, gridB) * MIST * 0.085 * gridMask;
+    col += fringe * band * bandPower * 0.05 * sideFade;
+    col += vec3(gridR * 0.9, 0.0, gridB) * fringe * band * bandPower * 0.32 * gridMask;
 
-    col += (beamColor * (beamCore * 1.15 + beamGlow * 0.32) + vec3(1.0) * beamCore * 0.4) * uScan * beamFade;
+    // Horizon hairline with a whisper of bloom, fading toward the edges.
+    float px = (uv.y - horizon) * uResolution.y;
+    float hairline = exp(-px * px * 0.45);
+    float bloom = exp(-abs(px) * 0.05);
+    float horizonMask = 1.0 - smoothstep(0.12, 0.5, abs(uv.x - vanishX));
+    vec3 horizonColor = mix(fringe, MIST, 0.45 * (1.0 - smoothstep(0.0, 0.25, abs(uv.x - vanishX))));
+    col += horizonColor * (hairline * (0.42 + 0.3 * uScan) + bloom * (0.03 + 0.05 * uScan)) * horizonMask;
 
-    // Dither against gradient banding
+    // Faint indigo haze just above the horizon.
+    float sky = max(uv.y - horizon, 0.0);
+    col += INDIGO * exp(-sky * 7.0) * (1.0 - step(uv.y, horizon)) * horizonMask * 0.045;
+
+    // Dither against banding, then emit premultiplied light.
     col += (hash(gl_FragCoord.xy + fract(uTime)) - 0.5) / 255.0;
     col = clamp(col, 0.0, 1.0);
-
-    // Premultiplied output: light is added on top of the obsidian page
-    float alpha = max(col.r, max(col.g, col.b));
-    gl_FragColor = vec4(col, alpha);
+    gl_FragColor = vec4(col, max(col.r, max(col.g, col.b)));
   }
 `;
 
-const PARTICLE_VERTEX = /* glsl */ `
-  uniform float uTime;
-  uniform float uPixelRatio;
-  uniform float uSize;
-  uniform float uScan;
-  uniform float uScanPos;
-  attribute float aSeed;
-  attribute float aScale;
-  varying vec3 vColor;
-  varying float vAlpha;
+function createPlaneUniforms() {
+  return {
+    uTime: { value: 0 },
+    uResolution: { value: new THREE.Vector2(1, 1) },
+    uPointer: { value: new THREE.Vector2(0, 0) },
+    uHorizon: { value: 0.42 },
+    uScan: { value: 0 },
+    uSweep: { value: 0 },
+  };
+}
 
-  ${BRAND_GLSL}
-
-  void main() {
-    vec3 pos = position;
-    float t = uTime;
-    pos.y = mod(pos.y + t * (0.04 + aSeed * 0.07) + 4.0, 8.0) - 4.0;
-    pos.x += sin(t * 0.22 + aSeed * 12.0) * 0.14;
-    pos.z += cos(t * 0.18 + aSeed * 9.0) * 0.12;
-
-    vec4 mv = modelViewMatrix * vec4(pos, 1.0);
-    vec4 clip = projectionMatrix * mv;
-    gl_Position = clip;
-
-    float sx = clip.x / clip.w * 0.5 + 0.5;
-    float d = sx - uScanPos;
-    float lit = exp(-d * d * 520.0) * uScan;
-    float twinkle = 0.5 + 0.5 * sin(t * (0.9 + aSeed * 1.8) + aSeed * 40.0);
-    float edge = smoothstep(4.0, 3.1, abs(pos.y));
-
-    gl_PointSize = uSize * aScale * uPixelRatio * (1.0 + lit * 1.8) / max(-mv.z, 0.5);
-    vColor = mix(brandRamp(sx + (aSeed - 0.5) * 0.25), vec3(1.0, 0.96, 0.92), lit * 0.65);
-    vAlpha = ((0.18 + 0.5 * twinkle) * (0.45 + 0.55 * aScale) + lit) * edge;
-  }
-`;
-
-const PARTICLE_FRAGMENT = /* glsl */ `
-  varying vec3 vColor;
-  varying float vAlpha;
-
-  void main() {
-    float r = length(gl_PointCoord - 0.5);
-    float disc = smoothstep(0.5, 0.0, r);
-    disc *= disc;
-    float a = clamp(disc * vAlpha, 0.0, 1.0);
-    if (a < 0.004) discard;
-    gl_FragColor = vec4(vColor * a, a);
-  }
-`;
+type PlaneUniforms = ReturnType<typeof createPlaneUniforms>;
 
 /* -------------------------------------------------------------------------- */
 /* Scene                                                                      */
 /* -------------------------------------------------------------------------- */
 
-const PARTICLE_COUNT = 520;
+const IDLE_SWEEP_SECONDS = 7.5;
+const SCAN_SWEEP_SECONDS = 1.7;
 
-/** Deterministic PRNG (mulberry32) — keeps render pure and the field stable. */
-function createRandom(seed: number) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function buildParticleGeometry(count: number): THREE.BufferGeometry {
-  const random = createRandom(0x9a750f);
-  const positions = new Float32Array(count * 3);
-  const seeds = new Float32Array(count);
-  const scales = new Float32Array(count);
-
-  for (let i = 0; i < count; i++) {
-    positions[i * 3] = (random() - 0.5) * 15;
-    positions[i * 3 + 1] = (random() - 0.5) * 8;
-    positions[i * 3 + 2] = -3 + random() * 4.5;
-    seeds[i] = random();
-    scales[i] = 0.35 + Math.pow(random(), 2.2) * 1.15;
-  }
-
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  geometry.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 1));
-  geometry.setAttribute("aScale", new THREE.BufferAttribute(scales, 1));
-  return geometry;
-}
-
-function createFieldUniforms() {
-  return {
-    uTime: { value: 0 },
-    uResolution: { value: new THREE.Vector2(1, 1) },
-    uPointer: { value: new THREE.Vector2(0, 0) },
-    uScan: { value: 0 },
-    uScanPos: { value: -0.25 },
-  };
-}
-
-function createParticleUniforms() {
-  return {
-    uTime: { value: 0 },
-    uPixelRatio: { value: 1 },
-    uSize: { value: 30 },
-    uScan: { value: 0 },
-    uScanPos: { value: -0.25 },
-  };
-}
-
-type FieldUniforms = ReturnType<typeof createFieldUniforms>;
-type ParticleUniforms = ReturnType<typeof createParticleUniforms>;
-
-function AmbientScene({ isScanning }: { isScanning: boolean }) {
-  const fieldRef = useRef<THREE.Mesh>(null);
-  const fieldMaterialRef = useRef<THREE.ShaderMaterial>(null);
-  const pointsRef = useRef<THREE.Points>(null);
-  const particleMaterialRef = useRef<THREE.ShaderMaterial>(null);
-
+function OpticalPlane({
+  isScanning,
+  horizonRef,
+}: {
+  isScanning: boolean;
+  horizonRef: RefObject<number>;
+}) {
+  const materialRef = useRef<THREE.ShaderMaterial>(null);
+  const uniforms = useMemo(() => createPlaneUniforms(), []);
   const pointerTarget = useRef({ x: 0, y: 0 });
-  const motion = useRef({ x: 0, y: 0, scan: 0, sweep: -0.25 });
+  const motion = useRef({ x: 0, y: 0, scan: 0, sweep: 0, horizon: -1 });
 
-  const fieldUniforms = useMemo(() => createFieldUniforms(), []);
-  const particleUniforms = useMemo(() => createParticleUniforms(), []);
+  useEffect(() => () => materialRef.current?.dispose(), []);
 
-  const particleGeometry = useMemo(
-    () => buildParticleGeometry(PARTICLE_COUNT),
-    [],
-  );
-
-  // Explicit GPU resource cleanup on unmount.
-  useEffect(() => {
-    const field = fieldRef.current;
-    const fieldMaterial = fieldMaterialRef.current;
-    const particleMaterial = particleMaterialRef.current;
-    return () => {
-      field?.geometry.dispose();
-      fieldMaterial?.dispose();
-      particleMaterial?.dispose();
-      particleGeometry.dispose();
-    };
-  }, [particleGeometry]);
-
-  // Canvas is pointer-events:none, so track the pointer on the window.
+  // The canvas is pointer-events:none, so track the pointer on the window.
   useEffect(() => {
     const onPointerMove = (event: PointerEvent) => {
       pointerTarget.current.x = (event.clientX / window.innerWidth) * 2 - 1;
@@ -349,86 +217,43 @@ function AmbientScene({ isScanning }: { isScanning: boolean }) {
     const m = motion.current;
     const target = pointerTarget.current;
 
-    const follow = 1 - Math.exp(-dt * 2.4);
+    const follow = 1 - Math.exp(-dt * 2.2);
     m.x += (target.x - m.x) * follow;
     m.y += (target.y - m.y) * follow;
 
-    const scanFollow = 1 - Math.exp(-dt * (isScanning ? 3.2 : 1.4));
-    m.scan += ((isScanning ? 1 : 0) - m.scan) * scanFollow;
-    if (m.scan > 0.002) {
-      m.sweep += dt / 2.3;
-      if (m.sweep > 1.3) m.sweep = -0.3;
-    } else {
-      m.sweep = -0.3;
-    }
+    // Scanning eases in/out, and so does the sweep tempo — no tempo jumps.
+    m.scan += ((isScanning ? 1 : 0) - m.scan) * (1 - Math.exp(-dt * (isScanning ? 3 : 1.2)));
+    const period = IDLE_SWEEP_SECONDS + (SCAN_SWEEP_SECONDS - IDLE_SWEEP_SECONDS) * m.scan;
+    m.sweep = (m.sweep + dt / period) % 1;
 
-    const t = state.clock.elapsedTime;
+    const horizonTarget = horizonRef.current;
+    m.horizon = m.horizon < 0 ? horizonTarget : m.horizon + (horizonTarget - m.horizon) * (1 - Math.exp(-dt * 8));
 
-    const fieldMaterial = fieldMaterialRef.current;
-    if (fieldMaterial) {
-      const u = fieldMaterial.uniforms as unknown as FieldUniforms;
-      u.uTime.value = t;
-      u.uResolution.value.set(state.size.width, state.size.height);
-      u.uPointer.value.set(m.x, m.y);
-      u.uScan.value = m.scan;
-      u.uScanPos.value = m.sweep;
-    }
-
-    const particleMaterial = particleMaterialRef.current;
-    if (particleMaterial) {
-      const u = particleMaterial.uniforms as unknown as ParticleUniforms;
-      u.uTime.value = t;
-      u.uPixelRatio.value = state.viewport.dpr;
-      u.uScan.value = m.scan;
-      u.uScanPos.value = m.sweep;
-    }
-
-    const points = pointsRef.current;
-    if (points) {
-      points.rotation.y = m.x * 0.08;
-      points.rotation.x = -m.y * 0.05;
-    }
-
-    state.camera.position.x = m.x * 0.4;
-    state.camera.position.y = m.y * 0.25;
-    state.camera.lookAt(0, 0, 0);
+    const material = materialRef.current;
+    if (!material) return;
+    const u = material.uniforms as unknown as PlaneUniforms;
+    u.uTime.value = state.clock.elapsedTime;
+    u.uResolution.value.set(state.size.width * state.viewport.dpr, state.size.height * state.viewport.dpr);
+    u.uPointer.value.set(m.x, m.y);
+    u.uHorizon.value = m.horizon;
+    u.uScan.value = m.scan;
+    u.uSweep.value = m.sweep;
   });
 
   return (
-    <>
-      <mesh ref={fieldRef} frustumCulled={false} renderOrder={-1}>
-        <planeGeometry args={[2, 2]} />
-        <shaderMaterial
-          ref={fieldMaterialRef}
-          uniforms={fieldUniforms}
-          vertexShader={FIELD_VERTEX}
-          fragmentShader={FIELD_FRAGMENT}
-          transparent
-          premultipliedAlpha
-          depthTest={false}
-          depthWrite={false}
-        />
-      </mesh>
-
-      <points
-        ref={pointsRef}
-        geometry={particleGeometry}
-        frustumCulled={false}
-        renderOrder={1}
-      >
-        <shaderMaterial
-          ref={particleMaterialRef}
-          uniforms={particleUniforms}
-          vertexShader={PARTICLE_VERTEX}
-          fragmentShader={PARTICLE_FRAGMENT}
-          transparent
-          premultipliedAlpha
-          blending={THREE.AdditiveBlending}
-          depthTest={false}
-          depthWrite={false}
-        />
-      </points>
-    </>
+    <mesh frustumCulled={false}>
+      <planeGeometry args={[2, 2]} />
+      <shaderMaterial
+        ref={materialRef}
+        uniforms={uniforms}
+        vertexShader={PLANE_VERTEX}
+        fragmentShader={PLANE_FRAGMENT}
+        transparent
+        premultipliedAlpha
+        depthTest={false}
+        depthWrite={false}
+      />
+    </mesh>
   );
 }
 
@@ -436,8 +261,12 @@ function AmbientScene({ isScanning }: { isScanning: boolean }) {
 /* Canvas shell                                                               */
 /* -------------------------------------------------------------------------- */
 
+const DEFAULT_HORIZON = 0.42;
+
 export function HeroAmbientCanvas({
   isScanning = false,
+  anchorRef,
+  onReady,
   className,
 }: HeroAmbientCanvasProps) {
   const canRender = useSyncExternalStore(
@@ -446,20 +275,42 @@ export function HeroAmbientCanvas({
     getServerSnapshot,
   );
   const containerRef = useRef<HTMLDivElement>(null);
+  const horizonRef = useRef(DEFAULT_HORIZON);
   const [inView, setInView] = useState(true);
   const [ready, setReady] = useState(false);
 
   // Pause the render loop entirely while the hero is scrolled offscreen.
   useEffect(() => {
-    const el = containerRef.current;
-    if (!el || !canRender) return;
+    const element = containerRef.current;
+    if (!element || !canRender) return;
     const observer = new IntersectionObserver(
       ([entry]) => setInView(entry?.isIntersecting ?? true),
       { threshold: 0 },
     );
-    observer.observe(el);
+    observer.observe(element);
     return () => observer.disconnect();
   }, [canRender]);
+
+  // Keep the horizon running through the vertical centre of the anchor.
+  useEffect(() => {
+    const container = containerRef.current;
+    const anchor = anchorRef?.current;
+    if (!container || !anchor || !canRender) return;
+    const measure = () => {
+      const box = container.getBoundingClientRect();
+      const target = anchor.getBoundingClientRect();
+      if (box.height <= 0) return;
+      const centre = target.top + target.height * 0.5 - box.top;
+      horizonRef.current = Math.min(0.8, Math.max(0.2, 1 - centre / box.height));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    observer.observe(anchor);
+    // Status rows / errors re-centre the hero content without resizing the anchor.
+    if (anchor.parentElement) observer.observe(anchor.parentElement);
+    return () => observer.disconnect();
+  }, [anchorRef, canRender]);
 
   if (!canRender) return null;
 
@@ -468,7 +319,7 @@ export function HeroAmbientCanvas({
       ref={containerRef}
       aria-hidden="true"
       className={cn(
-        "pointer-events-none absolute inset-0 transition-opacity duration-[1600ms] ease-out",
+        "pointer-events-none absolute inset-0 transition-opacity duration-700 ease-out",
         ready ? "opacity-100" : "opacity-0",
         className,
       )}
@@ -476,7 +327,7 @@ export function HeroAmbientCanvas({
       <Canvas
         dpr={[1, 1.5]}
         frameloop={inView ? "always" : "never"}
-        camera={{ position: [0, 0, 6], fov: 50, near: 0.1, far: 40 }}
+        camera={{ position: [0, 0, 1] }}
         gl={{
           alpha: true,
           antialias: false,
@@ -484,10 +335,13 @@ export function HeroAmbientCanvas({
           stencil: false,
           powerPreference: "high-performance",
         }}
-        onCreated={() => setReady(true)}
+        onCreated={() => {
+          setReady(true);
+          onReady?.();
+        }}
         style={{ pointerEvents: "none" }}
       >
-        <AmbientScene isScanning={isScanning} />
+        <OpticalPlane isScanning={isScanning} horizonRef={horizonRef} />
       </Canvas>
     </div>
   );

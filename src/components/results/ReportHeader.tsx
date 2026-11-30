@@ -5,7 +5,6 @@ import { Bell, BellRing, Check, Download, ExternalLink, Globe, RefreshCw, Share2
 import {
   GHOST_BUTTON,
   PRIMARY_BUTTON,
-  PRIMARY_BUTTON_SHINE,
   SECONDARY_BUTTON,
 } from "@/components/ui/buttons";
 import { EYEBROW_CLASS, PANEL_CLASS } from "@/components/ui/panel";
@@ -102,7 +101,6 @@ export function ReportHeader({
             aria-describedby="fix-pack-files-hint"
             className={cn(PRIMARY_BUTTON, "h-11 px-4 text-sm sm:px-5")}
           >
-            <span aria-hidden="true" className={PRIMARY_BUTTON_SHINE} />
             {downloadingFixPack ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src="/brand/ui/loader-lite.svg" alt="" aria-hidden="true" width={16} height={16} className="relative h-4 w-4" />
@@ -112,7 +110,7 @@ export function ReportHeader({
             <span className="relative whitespace-nowrap">
               {downloadingFixPack ? "Building ZIP…" : "Generate Full Fix-Pack (ZIP)"}
             </span>
-            <span className="relative rounded-full border border-white/25 bg-white/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.12em] text-white/90">
+            <span className="relative rounded-md border border-[#09090F]/15 bg-[#09090F]/[0.06] px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.12em] text-[#09090F]/75">
               {FIX_PACK_FILES.length} Files
             </span>
           </button>

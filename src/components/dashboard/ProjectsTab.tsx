@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Download, FolderKanban, Globe, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { ScorePill } from "@/components/score/ScorePill";
-import { DANGER_BUTTON, GHOST_BUTTON, INPUT_FIELD, PRIMARY_BUTTON, PRIMARY_BUTTON_SHINE, SECONDARY_BUTTON } from "@/components/ui/buttons";
+import { DANGER_BUTTON, GHOST_BUTTON, INPUT_FIELD, PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui/buttons";
 import { PANEL_CLASS } from "@/components/ui/panel";
 import { RelativeTime } from "@/components/ui/RelativeTime";
 import { cn } from "@/lib/utils/cn";
@@ -239,7 +239,6 @@ export function ProjectsTab({
             />
           </div>
           <button type="submit" disabled={adding || !url.trim()} className={cn(PRIMARY_BUTTON, "h-11 px-5 text-sm")}>
-            <span aria-hidden="true" className={PRIMARY_BUTTON_SHINE} />
             <Plus aria-hidden="true" className="relative h-4 w-4" />
             <span className="relative">{adding ? "Saving…" : "Monitor Domain"}</span>
           </button>

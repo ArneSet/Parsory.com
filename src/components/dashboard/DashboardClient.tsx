@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight, FolderKanban, History, KeyRound, PackageCheck } from "lucide-react";
-import { PRIMARY_BUTTON, PRIMARY_BUTTON_SHINE } from "@/components/ui/buttons";
+import { PRIMARY_BUTTON } from "@/components/ui/buttons";
 import { EYEBROW_CLASS, PANEL_CLASS } from "@/components/ui/panel";
 import { useAuthModal } from "@/hooks/useAuthModal";
 import { cn } from "@/lib/utils/cn";
@@ -74,7 +74,6 @@ function SignInGate({ onSignIn }: { onSignIn: () => void }) {
         </ul>
 
         <button type="button" onClick={onSignIn} className={cn(PRIMARY_BUTTON, "mt-8 h-12 px-6 text-[15px]")}>
-          <span aria-hidden="true" className={PRIMARY_BUTTON_SHINE} />
           <span className="relative">Sign in with 6-digit code</span>
           <ArrowRight aria-hidden="true" className="relative h-4 w-4 transition-transform duration-300 group-hover/btn:translate-x-0.5" />
         </button>
