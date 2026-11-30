@@ -1,0 +1,495 @@
+"use client";
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { AlertTriangle, ArrowRight, Check, RefreshCw, ShieldAlert, X } from "lucide-react";
+import { AgentDigest } from "@/components/results/AgentDigest";
+import { AuditBreakdown } from "@/components/results/AuditBreakdown";
+import { BadgeEmbedCard } from "@/components/results/BadgeEmbedCard";
+import { CheckStatusStrip } from "@/components/results/CheckStatusStrip";
+import { ContentSignalsPanel } from "@/components/results/ContentSignalsPanel";
+import { CoreSignalsList, countVerifiedSignals } from "@/components/results/CoreSignalsCard";
+import { CrawlerPolicyMatrix } from "@/components/results/CrawlerPolicyMatrix";
+import { DomTreeExplorer } from "@/components/results/DomTreeExplorer";
+import { EntityExtractionPanel } from "@/components/results/EntityExtractionPanel";
+import { downloadFixPackZip } from "@/components/results/fix-pack";
+import { LiveScanChamber } from "@/components/results/LiveScanChamber";
+import { MachineOutputTabs } from "@/components/results/MachineOutputTabs";
+import { PerceptionBlockers } from "@/components/results/PerceptionBlockers";
+import { ReportHeader, type ShareState } from "@/components/results/ReportHeader";
+import { ReportLensBar } from "@/components/results/ReportLensBar";
+import { isFilterMode, LENS_CHECK_CATEGORIES, topBlockers } from "@/components/results/report-model";
+import { resolveShareUrl } from "@/components/results/share-url";
+import { SsrRealityPanel } from "@/components/results/SsrRealityPanel";
+import { TelemetryRibbon } from "@/components/results/TelemetryRibbon";
+import { TelemetryScoreCard } from "@/components/results/TelemetryScoreCard";
+import { METADATA_TIERS, SCORE_TIERS } from "@/components/score/score-tier";
+import { GHOST_BUTTON, PRIMARY_BUTTON } from "@/components/ui/buttons";
+import { PANEL_CLASS, PanelHeader } from "@/components/ui/panel";
+import { useAuthModal } from "@/hooks/useAuthModal";
+import { useScanStream } from "@/hooks/useScanStream";
+import { copyText } from "@/lib/utils/clipboard";
+import { cn } from "@/lib/utils/cn";
+import type { FilterMode, ProjectSummary, ScanResult, ScanStatus } from "@/types/scan";
+
+const STATUS_RANK: Record<ScanStatus, number> = {
+  queued: 0,
+  parse: 1,
+  perceive: 2,
+  analyze: 3,
+  signalize: 4,
+  completed: 5,
+  failed: 5,
+};
+
+const SHARE_RESET_MS = 2000;
+
+export interface ScanResultsViewProps {
+  initialScan: ScanResult;
+  /** Public origin for embed snippets, resolved on the server (hydration-safe). */
+  publicOrigin: string;
+}
+
+/** Notice row under the header (errors, clipboard fallback, monitoring saved). */
+function Notice({
+  tone,
+  children,
+  onDismiss,
+}: {
+  tone: "error" | "neutral";
+  children: ReactNode;
+  onDismiss?: () => void;
+}) {
+  return (
+    <div
+      role={tone === "error" ? "alert" : "status"}
+      className={cn(
+        "flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-xs",
+        tone === "error" ? "border-[#F43F5E]/30 bg-[#F43F5E]/[0.06] text-[#FB7185]" : "border-white/[0.08] bg-[#101018] text-[#C9CEDB]",
+      )}
+    >
+      <div className="min-w-0 flex-1">{children}</div>
+      {onDismiss && (
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss"
+          className="-my-2 -mr-2 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#9BA3B3] outline-none hover:bg-white/[0.05] hover:text-[#E6E9F5] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
+        >
+          <X aria-hidden="true" className="h-4 w-4" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewProps) {
+  const router = useRouter();
+  const { user, openAuthModal } = useAuthModal();
+  const { scan: liveScan, streamEvent, currentStatus, isLive } = useScanStream({
+    scanId: initialScan.id,
+    initialScan,
+  });
+  const scan = liveScan ?? initialScan;
+
+  // Cached / server-rendered reports show exact scores on first paint; only a
+  // report revealed live in this session counts up (snappy, 0.45s).
+  const [revealedLive] = useState(() => initialScan.status !== "completed" || !initialScan.completedAt);
+  const scanFocus: FilterMode = isFilterMode(initialScan.filterMode) ? initialScan.filterMode : "full";
+  const [lens, setLens] = useState<FilterMode>(scanFocus);
+
+  const [shareState, setShareState] = useState<ShareState>("idle");
+  const [shareFallbackUrl, setShareFallbackUrl] = useState<string | null>(null);
+  const shareTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [rescanning, setRescanning] = useState(false);
+  const [monitoring, setMonitoring] = useState(false);
+  const [savedMonitorFor, setSavedMonitorFor] = useState<string | null>(null);
+  const [monitorLookup, setMonitorLookup] = useState<{ userId: string; domains: ReadonlySet<string> } | null>(null);
+  const [showMonitorSaved, setShowMonitorSaved] = useState(false);
+  const [downloadingFixPack, setDownloadingFixPack] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  useEffect(
+    () => () => {
+      if (shareTimer.current) clearTimeout(shareTimer.current);
+    },
+    [],
+  );
+
+  // "Monitoring weekly" must survive reloads: ask the projects API once per
+  // signed-in user and derive the state from the answer.
+  const userId = user?.id ?? null;
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    fetch("/api/projects", { credentials: "same-origin" })
+      .then((res) => (res.ok ? (res.json() as Promise<{ projects?: ProjectSummary[] }>) : null))
+      .then((data) => {
+        if (!active || !data?.projects) return;
+        const weekly = data.projects.filter((project) => project.scanFrequency === "weekly").map((project) => project.domain);
+        setMonitorLookup({ userId, domains: new Set(weekly) });
+      })
+      .catch(() => {
+        // Non-fatal: the button simply stays in its "Monitor weekly" state.
+      });
+    return () => {
+      active = false;
+    };
+  }, [userId]);
+
+  const monitored =
+    userId !== null &&
+    (savedMonitorFor === userId || (monitorLookup?.userId === userId && monitorLookup.domains.has(scan.normalizedDomain)));
+
+  // A live scan that finishes here retitles the tab (the server rendered "Scanning …").
+  const finalScore = scan.status === "completed" && scan.completedAt ? scan.agentReadabilityScore : null;
+  useEffect(() => {
+    if (!revealedLive) return;
+    if (finalScore !== null) {
+      document.title = `${scan.normalizedDomain} — ${finalScore}/100 Agent Readability | Parsory`;
+    } else if (scan.status === "failed") {
+      document.title = `Scan failed · ${scan.normalizedDomain} | Parsory`;
+    }
+  }, [revealedLive, finalScore, scan.status, scan.normalizedDomain]);
+
+  /* ----------------------------------------------------------- actions -- */
+
+  const triggerFixPackDownload = async () => {
+    setActionError(null);
+    setDownloadingFixPack(true);
+    // Shared helper: appends the anchor and revokes the blob URL after a beat,
+    // which Safari and Firefox need to actually start the download.
+    const result = await downloadFixPackZip(scan.id, scan.normalizedDomain);
+    setDownloadingFixPack(false);
+    if (result.ok) return;
+    if (result.status === 401) {
+      openAuthModal({
+        reason: "Your session expired. Verify with a 6-digit code to download the Fix-Pack ZIP.",
+        onSuccess: () => {
+          void triggerFixPackDownload();
+        },
+      });
+      return;
+    }
+    setActionError(result.error);
+  };
+
+  const handleDownloadFixPack = () => {
+    if (!user) {
+      openAuthModal({
+        reason:
+          "Sign in with a 6-digit code to download the Fix-Pack ZIP: llms.txt, schema-org.jsonld, robots-ai-patch.txt and an AI-IDE fix prompt.",
+        onSuccess: () => {
+          void triggerFixPackDownload();
+        },
+      });
+      return;
+    }
+    void triggerFixPackDownload();
+  };
+
+  const saveMonitoredDomain = async (forUserId: string) => {
+    setActionError(null);
+    setMonitoring(true);
+    try {
+      const res = await fetch("/api/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          url: scan.targetUrl,
+          scanFrequency: "weekly",
+          alertEmailEnabled: true,
+          lastScanId: scan.id,
+        }),
+      });
+      if (res.status === 401) {
+        openAuthModal({
+          reason: "Sign in with a 6-digit code to monitor this domain weekly.",
+          onSuccess: (signedIn) => {
+            void saveMonitoredDomain(signedIn.id);
+          },
+        });
+        return;
+      }
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(data.error || "Failed to save the domain.");
+      }
+      setSavedMonitorFor(forUserId);
+      setShowMonitorSaved(true);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Could not monitor this domain.");
+    } finally {
+      setMonitoring(false);
+    }
+  };
+
+  const handleMonitorDomain = () => {
+    if (!user) {
+      openAuthModal({
+        reason: "Sign in with a 6-digit code to monitor this domain weekly and track score changes in your dashboard.",
+        onSuccess: (signedIn) => {
+          void saveMonitoredDomain(signedIn.id);
+        },
+      });
+      return;
+    }
+    void saveMonitoredDomain(user.id);
+  };
+
+  const handleRescan = async () => {
+    setActionError(null);
+    setRescanning(true);
+    try {
+      const res = await fetch("/api/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ url: scan.targetUrl, filterMode: scan.filterMode, forceRescan: true }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { scanId?: string; error?: string };
+      if (!res.ok || !data.scanId) throw new Error(data.error || "Unable to trigger a rescan.");
+      router.push(`/scan/${data.scanId}`);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Rescan failed.");
+      setRescanning(false);
+    }
+  };
+
+  const handleShare = async () => {
+    const url = resolveShareUrl(scan, window.location.origin);
+    const copied = await copyText(url);
+    setShareState(copied ? "copied" : "error");
+    setShareFallbackUrl(copied ? null : url);
+    if (shareTimer.current) clearTimeout(shareTimer.current);
+    shareTimer.current = setTimeout(() => setShareState("idle"), SHARE_RESET_MS);
+  };
+
+  /* ------------------------------------------------------------ states -- */
+
+  // The hook prefers its last SSE event over newer polled snapshots, so a
+  // stream that drops mid-scan (60s server cap, proxies) would pin the view in
+  // the live state. Take whichever source has progressed further, and keep the
+  // chamber up until the final snapshot (with completedAt) has loaded.
+  const liveStatus = STATUS_RANK[scan.status] > STATUS_RANK[currentStatus] ? scan.status : currentStatus;
+  const finalizing = scan.status === "completed" && !scan.completedAt;
+  const showChamber = (isLive && scan.status !== "completed" && scan.status !== "failed") || finalizing;
+
+  if (showChamber) {
+    return <LiveScanChamber key={scan.id} scan={scan} currentStatus={liveStatus} streamEvent={streamEvent} />;
+  }
+
+  if (scan.status === "failed") {
+    return (
+      <div className="mx-auto w-full max-w-2xl px-4 pb-20 pt-10 sm:px-6 sm:pt-16">
+        <section aria-labelledby="scan-failed-title" className={cn(PANEL_CLASS, "overflow-hidden")}>
+          <div className="p-6 sm:p-8">
+            <p className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[#FB7185]">
+              <ShieldAlert aria-hidden="true" className="h-3.5 w-3.5" />
+              Scan failed
+            </p>
+            <h1 id="scan-failed-title" className="mt-2 font-display text-xl font-semibold tracking-[-0.02em] text-[#F3F4F8] sm:text-2xl">
+              We couldn&apos;t complete the scan for <span className="[overflow-wrap:anywhere]">{scan.normalizedDomain}</span>
+            </h1>
+            <p className="mt-1 truncate font-mono text-xs text-[#7D8597]">{scan.targetUrl}</p>
+          </div>
+          <p
+            role="alert"
+            className="break-words border-y border-white/[0.06] bg-[#0B0B12] px-6 py-4 font-mono text-xs leading-relaxed text-[#FB7185] sm:px-8"
+          >
+            {scan.errorMessage || "Unable to complete the scan."}
+          </p>
+          <div className="flex flex-col gap-3 p-6 sm:flex-row sm:px-8">
+            <button
+              type="button"
+              disabled={rescanning}
+              onClick={() => void handleRescan()}
+              className={cn(PRIMARY_BUTTON, "h-11 px-5 text-sm")}
+            >
+              <RefreshCw aria-hidden="true" className={cn("h-4 w-4", rescanning && "animate-spin motion-reduce:animate-none")} />
+              {rescanning ? "Restarting…" : "Try again"}
+            </button>
+            <Link href="/" className={cn(GHOST_BUTTON, "h-11 px-5 text-sm")}>
+              Scan another URL
+            </Link>
+          </div>
+          {actionError && (
+            <p role="alert" className="px-6 pb-6 text-xs text-[#FB7185] sm:px-8">
+              {actionError}
+            </p>
+          )}
+        </section>
+      </div>
+    );
+  }
+
+  const checks = scan.checks ?? [];
+  const passedChecks = checks.filter((check) => check.status === "pass").length;
+  const verifiedSignals = countVerifiedSignals(scan.metadataChecks);
+  const blockers = topBlockers(checks);
+  const output = scan.machineOutputJson;
+  const telemetry = output?.telemetry;
+  const policies = output?.aiCrawlerPolicy ?? [];
+
+  const machineOutput = (
+    <MachineOutputTabs machineOutputJson={output} generatedLlmsTxt={scan.generatedLlmsTxt} />
+  );
+  const crawlerPolicy = policies.length > 0 ? <CrawlerPolicyMatrix policies={policies} /> : null;
+  const badge = <BadgeEmbedCard domain={scan.normalizedDomain} origin={publicOrigin} />;
+
+  return (
+    <div data-phase2-slot="scan-results-view" className="mx-auto w-full max-w-7xl px-4 pb-20 pt-6 sm:px-6 sm:pt-8">
+      <div className="flex flex-col gap-4">
+        <ReportHeader
+          scan={scan}
+          downloadingFixPack={downloadingFixPack}
+          monitoring={monitoring}
+          monitored={monitored}
+          rescanning={rescanning}
+          shareState={shareState}
+          onDownloadFixPack={handleDownloadFixPack}
+          onMonitor={handleMonitorDomain}
+          onShare={() => void handleShare()}
+          onRescan={() => void handleRescan()}
+          footer={telemetry ? <TelemetryRibbon telemetry={telemetry} /> : undefined}
+        />
+
+        {actionError && (
+          <Notice tone="error" onDismiss={() => setActionError(null)}>
+            <span className="flex items-start gap-2">
+              <AlertTriangle aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span className="min-w-0 break-words">{actionError}</span>
+            </span>
+          </Notice>
+        )}
+
+        {shareFallbackUrl && (
+          <Notice tone="neutral" onDismiss={() => setShareFallbackUrl(null)}>
+            <label htmlFor="share-fallback-url" className="block text-[#C9CEDB]">
+              Clipboard access is blocked here. Copy the report link manually:
+            </label>
+            <input
+              id="share-fallback-url"
+              readOnly
+              value={shareFallbackUrl}
+              onFocus={(event) => event.currentTarget.select()}
+              className="mt-2 h-9 w-full min-w-0 rounded-lg border border-white/[0.09] bg-[#09090F] px-3 font-mono text-xs text-[#E6E9F5] outline-none focus:border-[#6A5CFF]/70"
+            />
+          </Notice>
+        )}
+
+        {showMonitorSaved && monitored && (
+          <Notice tone="neutral" onDismiss={() => setShowMonitorSaved(false)}>
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="inline-flex items-center gap-2">
+                <Check aria-hidden="true" className="h-3.5 w-3.5 text-[#34D399]" strokeWidth={2.5} />
+                {scan.normalizedDomain} is now rescanned weekly.
+              </span>
+              <Link
+                href="/dashboard?tab=projects"
+                className="inline-flex items-center gap-1 font-medium text-[#F3F4F8] underline decoration-white/25 underline-offset-2 outline-none hover:decoration-white/60 focus-visible:rounded focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
+              >
+                Manage in dashboard
+                <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+              </Link>
+            </span>
+          </Notice>
+        )}
+
+        {/* Executive row */}
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <TelemetryScoreCard
+            title="Agent Readability Score"
+            titleId="readability-score-title"
+            score={scan.agentReadabilityScore}
+            scale={SCORE_TIERS}
+            animate={revealedLive}
+            caption={`${passedChecks}/${checks.length} deterministic checks passed`}
+          >
+            <CheckStatusStrip checks={checks} />
+          </TelemetryScoreCard>
+          <TelemetryScoreCard
+            title="Metadata Integrity"
+            titleId="metadata-score-title"
+            score={scan.metadataIntegrityScore}
+            scale={METADATA_TIERS}
+            animate={revealedLive}
+            delay={0.08}
+            caption={`${verifiedSignals}/4 core metadata signals verified`}
+          >
+            <CoreSignalsList checks={scan.metadataChecks} />
+          </TelemetryScoreCard>
+          <SsrRealityPanel telemetry={telemetry} className="md:col-span-2 xl:col-span-1" />
+        </div>
+
+        <ReportLensBar lens={lens} onChange={setLens} scanFocus={scanFocus} />
+
+        {/* Re-keyed per lens so the refocused workbench settles in. */}
+        <div key={lens} className="parsory-lens-in flex flex-col gap-4">
+          {lens === "full" && (
+            <>
+              <PerceptionBlockers
+                blockers={blockers}
+                isAuthenticated={Boolean(user)}
+                downloading={downloadingFixPack}
+                onGetFixPack={handleDownloadFixPack}
+              />
+              <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
+                <DomTreeExplorer key={scan.id} tree={scan.domTree} className="lg:col-span-5" />
+                <div className="flex min-w-0 flex-col gap-4 lg:col-span-7">
+                  <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+                    <EntityExtractionPanel entities={scan.entities} />
+                    <ContentSignalsPanel signals={scan.contentSignals} />
+                  </div>
+                  {machineOutput}
+                </div>
+              </div>
+              {crawlerPolicy}
+              <AuditBreakdown checks={scan.checks} />
+              {badge}
+            </>
+          )}
+
+          {lens === "dom" && (
+            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
+              <DomTreeExplorer key={scan.id} tree={scan.domTree} className="lg:col-span-7" />
+              <AuditBreakdown
+                checks={scan.checks}
+                categories={LENS_CHECK_CATEGORIES.dom}
+                title="Semantics & rendering checks"
+                className="lg:col-span-5"
+              />
+            </div>
+          )}
+
+          {lens === "signals" && (
+            <>
+              <div className="grid gap-4 md:grid-cols-2">
+                <ContentSignalsPanel signals={scan.contentSignals} />
+                <EntityExtractionPanel entities={scan.entities} />
+              </div>
+              <section aria-labelledby="agent-digest-title" className={cn(PANEL_CLASS, "p-5 sm:p-6")}>
+                <PanelHeader
+                  titleId="agent-digest-title"
+                  title="Agent digest"
+                  description="Summary excerpt, heading outline, key links and schema types: exactly what an LLM reads."
+                />
+                <AgentDigest output={output} className="mt-5" />
+              </section>
+            </>
+          )}
+
+          {lens === "agent" && (
+            <>
+              {machineOutput}
+              {crawlerPolicy}
+              {badge}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

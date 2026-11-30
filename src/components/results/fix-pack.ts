@@ -1,0 +1,38 @@
+/** Files generated into every Fix-Pack ZIP (mirrors src/lib/scanner/fix-pack.ts). */
+export const FIX_PACK_FILES = [
+  "llms.txt",
+  "schema-org.jsonld",
+  "robots-ai-patch.txt",
+  "AI_IDE_FIX_PROMPT.md",
+] as const;
+
+export type FixPackDownloadResult =
+  | { ok: true }
+  | { ok: false; status: number; error: string };
+
+/**
+ * Fetches /api/scan/[id]/fix-pack and saves it as a file. Returns the HTTP
+ * status on failure so callers can open the OTP modal on 401.
+ */
+export async function downloadFixPackZip(scanId: string, domain: string): Promise<FixPackDownloadResult> {
+  try {
+    const res = await fetch(`/api/scan/${scanId}/fix-pack`, { credentials: "same-origin" });
+    if (!res.ok) {
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      return { ok: false, status: res.status, error: data.error || "Unable to download Fix-Pack ZIP." };
+    }
+    const blob = await res.blob();
+    const href = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = href;
+    anchor.download = `parsory-fix-pack-${domain}.zip`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    // Give the browser a beat to start the download before releasing the blob.
+    setTimeout(() => URL.revokeObjectURL(href), 1000);
+    return { ok: true };
+  } catch {
+    return { ok: false, status: 0, error: "Network error while downloading the Fix-Pack ZIP." };
+  }
+}

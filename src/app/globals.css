@@ -1,0 +1,428 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   Parsory Design Tokens — canonical palette (Phase 1 contract, do not rename)
+   ========================================================================== */
+:root {
+  --bg-obsidian: #0B0B12;
+  --bg-slate: #131320;
+  --bg-elevated: #1A1A2E;
+  --brand-indigo: #6A5CFF;
+  --brand-aurora: #A855F7;
+  --brand-ember: #FF8A3D;
+  --signal-mint: #34D399;
+  --signal-danger: #F43F5E;
+  --text-mist: #E6E9F5;
+  --text-graphite: #9BA3B3;
+  --border-subtle: rgba(155, 163, 179, 0.14);
+
+  /*
+   * Phase 2.5 — Precision surface ladder. Three matte tiers, no frosted glass:
+   *   canvas  #09090F  the page itself
+   *   surface #101018  cards and panels (1px hairline rim)
+   *   well    #0B0B12  recessed code, terminals, tracks (= --bg-obsidian)
+   */
+  --bg-canvas: #09090F;
+  --bg-surface: #101018;
+  --bg-surface-raised: #15151F;
+  --bg-well: var(--bg-obsidian);
+  --line-hairline: rgba(255, 255, 255, 0.07);
+  --line-hairline-strong: rgba(255, 255, 255, 0.13);
+  --line-hairline-soft: rgba(255, 255, 255, 0.05);
+  --ink-mist: #F3F4F8;
+  --ink-obsidian: #09090F;
+  --nav-height: 3.5rem;
+}
+
+@theme inline {
+  --color-obsidian: var(--bg-obsidian);
+  --color-slate-panel: var(--bg-slate);
+  --color-elevated: var(--bg-elevated);
+  --color-brand-indigo: var(--brand-indigo);
+  --color-brand-aurora: var(--brand-aurora);
+  --color-brand-ember: var(--brand-ember);
+  --color-signal-mint: var(--signal-mint);
+  --color-signal-danger: var(--signal-danger);
+  --color-mist: var(--text-mist);
+  --color-mist-strong: var(--ink-mist);
+  --color-graphite: var(--text-graphite);
+  --color-graphite-dim: #7D8597;
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-surface-raised: var(--bg-surface-raised);
+  --color-well: var(--bg-well);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+    scrollbar-width: thin;
+  }
+
+  /*
+   * No `scroll-behavior: smooth` here: native smooth scrolling fights GSAP
+   * ScrollTrigger pinning (jitter, rubber-banding). Scripted scrolls opt in
+   * per call with `behavior: "smooth"`.
+   */
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--text-mist);
+    color-scheme: dark;
+    scroll-padding-top: var(--nav-height);
+    /* Inherited by every scroll container: quiet thumb, invisible track. */
+    scrollbar-color: rgba(155, 163, 179, 0.22) transparent;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--bg-canvas);
+    color: var(--text-mist);
+    font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+  }
+
+  /* WebKit / older Chromium fallback for the thin dark scrollbars above. */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-color: rgba(155, 163, 179, 0.22);
+    background-clip: padding-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(155, 163, 179, 0.38);
+  }
+}
+
+@layer components {
+  /* ==========================================================================
+     Surfaces — the matte 3-tier ladder
+     ========================================================================== */
+  .parsory-surface {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--line-hairline);
+  }
+
+  .parsory-well {
+    background-color: var(--bg-well);
+    border: 1px solid var(--line-hairline-soft);
+  }
+
+  /*
+   * Static optical plane: the hero's no-WebGL / reduced-motion backdrop. A fine
+   * perspective floor grid that recedes into a single horizon hairline.
+   */
+  .parsory-optical-plane {
+    pointer-events: none;
+    position: absolute;
+    inset: auto -25% 0 -25%;
+    height: 58%;
+    perspective: 520px;
+    perspective-origin: 50% 0%;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 62%, transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 62%, transparent 100%);
+  }
+
+  .parsory-optical-plane::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 0%;
+    transform: rotateX(64deg);
+    background-image:
+      linear-gradient(rgba(230, 233, 245, 0.07) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(230, 233, 245, 0.07) 1px, transparent 1px);
+    background-size: 56px 56px;
+    background-position: center top;
+  }
+
+  .parsory-optical-plane::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent 8%,
+      rgba(106, 92, 255, 0.45) 34%,
+      rgba(230, 233, 245, 0.55) 50%,
+      rgba(255, 138, 61, 0.4) 66%,
+      transparent 92%
+    );
+  }
+
+  /* ==========================================================================
+     Typography helpers
+     ========================================================================== */
+
+  /* Tabular numerals for scores, counters and telemetry */
+  .parsory-tabular {
+    font-variant-numeric: tabular-nums slashed-zero;
+    font-feature-settings: "tnum" 1, "zero" 1;
+  }
+
+  /* ==========================================================================
+     Segmented slider (ui/SegmentedSlider.tsx)
+     One absolutely positioned thumb glides behind the checked option. JS sets
+     its size/offset; until then the checked option paints its own fill, so the
+     server-rendered control never looks unselected.
+     ========================================================================== */
+  .parsory-segmented-thumb {
+    position: absolute;
+    top: 0;
+    left: 0;
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform, width;
+  }
+
+  [data-segmented-ready] > .parsory-segmented-thumb {
+    opacity: 1;
+  }
+
+  [data-segmented-animate] > .parsory-segmented-thumb {
+    transition:
+      transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      height 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  [data-segmented]:not([data-segmented-ready]) > [data-checked="true"] {
+    background-color: #1C1D2B;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  }
+
+  /* ==========================================================================
+     Hairline tabs (ui/HairlineTabs.tsx) — same contract as the slider: one
+     Mist indicator glides under the selected tab once JS has measured it.
+     ========================================================================== */
+  .parsory-tab-indicator {
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform, width;
+  }
+
+  [data-tabs-ready] > .parsory-tab-indicator {
+    opacity: 1;
+  }
+
+  [data-tabs-animate] > .parsory-tab-indicator {
+    transition:
+      transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  [data-tabs]:not([data-tabs-ready]) > [aria-selected="true"] {
+    box-shadow: inset 0 -2px 0 #F3F4F8;
+  }
+
+  /* ==========================================================================
+     Story chapters — every chapter shares one grid cell so switching never
+     shifts layout; the active one settles in with a 6px rise.
+     ========================================================================== */
+  .parsory-chapter {
+    grid-area: 1 / 1;
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+    visibility: hidden;
+    transition:
+      opacity 200ms ease-in,
+      transform 260ms ease-in,
+      visibility 0s linear 260ms;
+  }
+
+  .parsory-chapter[data-active="true"] {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    visibility: visible;
+    transition:
+      opacity 460ms cubic-bezier(0.22, 1, 0.36, 1) 90ms,
+      transform 560ms cubic-bezier(0.22, 1, 0.36, 1) 90ms,
+      visibility 0s linear 0s;
+  }
+
+  /* Telemetry meters refill every time their chapter becomes active. */
+  .parsory-chapter .parsory-meter-fill {
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 160ms ease-in;
+  }
+
+  .parsory-chapter[data-active="true"] .parsory-meter-fill {
+    transform: scaleX(1);
+    transition: transform 820ms cubic-bezier(0.22, 1, 0.36, 1) 220ms;
+  }
+}
+
+/* ==========================================================================
+   Motion primitives
+   ========================================================================== */
+
+/* Indeterminate progress sweep for live status strips */
+@keyframes parsory-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+.parsory-indeterminate {
+  animation: parsory-indeterminate 1.6s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+
+/* Small inline spinner (border ring), inherits currentColor */
+@keyframes parsory-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.parsory-spinner {
+  display: inline-block;
+  border-radius: 999px;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  animation: parsory-spin 0.7s linear infinite;
+}
+
+/* Fade-in for progressively enhanced layers (WebGL canvas) */
+@keyframes parsory-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Content rises into place (live scan log rows) */
+@keyframes parsory-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.parsory-rise-in {
+  animation: parsory-rise-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Report lens switch: the refocused workbench settles in with a 4px rise */
+@keyframes parsory-lens-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.parsory-lens-in {
+  animation: parsory-lens-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Terminal caret for live event tickers */
+@keyframes parsory-caret {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.parsory-caret {
+  animation: parsory-caret 1.05s steps(1, end) infinite;
+}
+
+/* Error nudge for the OTP code boxes */
+@keyframes parsory-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(5px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+}
+
+.parsory-shake {
+  animation: parsory-shake 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+::selection {
+  background-color: rgba(106, 92, 255, 0.35);
+  color: #F3F4F8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .parsory-indeterminate,
+  .parsory-rise-in,
+  .parsory-lens-in,
+  .parsory-caret,
+  .parsory-shake,
+  .parsory-spinner {
+    animation: none !important;
+  }
+
+  .parsory-chapter,
+  .parsory-chapter[data-active="true"],
+  .parsory-chapter .parsory-meter-fill,
+  .parsory-chapter[data-active="true"] .parsory-meter-fill,
+  [data-segmented-animate] > .parsory-segmented-thumb,
+  [data-tabs-animate] > .parsory-tab-indicator {
+    transition: none !important;
+  }
+
+  .parsory-chapter {
+    transform: none;
+  }
+
+  /* A frozen sweep would read as false progress on a live status strip */
+  .parsory-indeterminate {
+    display: none;
+  }
+}

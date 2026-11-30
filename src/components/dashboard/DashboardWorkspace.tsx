@@ -1,0 +1,329 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { AlertTriangle, Plus, X } from "lucide-react";
+import { downloadFixPackZip } from "@/components/results/fix-pack";
+import { SECONDARY_BUTTON } from "@/components/ui/buttons";
+import { HairlineTabs, hairlineTabIds } from "@/components/ui/HairlineTabs";
+import { EYEBROW_CLASS } from "@/components/ui/panel";
+import { RelativeTime } from "@/components/ui/RelativeTime";
+import { useAuthModal } from "@/hooks/useAuthModal";
+import { cn } from "@/lib/utils/cn";
+import type { ApiKeySummary, ProjectSummary, ScanResult, UserProfile } from "@/types/scan";
+import { ApiKeysTab } from "./ApiKeysTab";
+import { DashboardKpis } from "./DashboardKpis";
+import { HistoryTab } from "./HistoryTab";
+import { ProjectsTab } from "./ProjectsTab";
+
+type DashboardTab = "projects" | "history" | "api-keys";
+
+const TABS = [
+  { id: "projects", label: "Projects", shortLabel: "Projects" },
+  { id: "history", label: "Scan history", shortLabel: "History" },
+  { id: "api-keys", label: "API keys", shortLabel: "API keys" },
+] as const satisfies ReadonlyArray<{ id: DashboardTab; label: string; shortLabel: string }>;
+
+const TAB_ID_BASE = "dashboard";
+
+interface WorkspaceData {
+  projects: ProjectSummary[];
+  scans: ScanResult[];
+  apiKeys: ApiKeySummary[];
+  partial: boolean;
+}
+
+async function readList<T>(res: Response, key: string): Promise<T[]> {
+  if (!res.ok) return [];
+  const data = (await res.json().catch(() => ({}))) as Record<string, T[] | undefined>;
+  return data[key] ?? [];
+}
+
+async function fetchWorkspace(): Promise<WorkspaceData> {
+  const [projectsRes, scansRes, keysRes] = await Promise.all([
+    fetch("/api/projects", { credentials: "same-origin" }),
+    fetch("/api/scan?limit=50", { credentials: "same-origin" }),
+    fetch("/api/api-keys", { credentials: "same-origin" }),
+  ]);
+  const [projects, scans, apiKeys] = await Promise.all([
+    readList<ProjectSummary>(projectsRes, "projects"),
+    readList<ScanResult>(scansRes, "scans"),
+    readList<ApiKeySummary>(keysRes, "apiKeys"),
+  ]);
+  return { projects, scans, apiKeys, partial: !projectsRes.ok || !scansRes.ok || !keysRes.ok };
+}
+
+/** Signed-in workspace: KPI row, URL-synced tabs and all dashboard API wiring. */
+export function DashboardWorkspace({ user, publicOrigin }: { user: UserProfile; publicOrigin: string }) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { openAuthModal } = useAuthModal();
+
+  const tabParam = searchParams.get("tab");
+  const activeTab: DashboardTab = tabParam === "history" ? "history" : tabParam === "api-keys" ? "api-keys" : "projects";
+
+  const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  const [scans, setScans] = useState<ScanResult[]>([]);
+  const [apiKeys, setApiKeys] = useState<ApiKeySummary[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [revealedKey, setRevealedKey] = useState<string | null>(null);
+
+  const applyData = useCallback((data: WorkspaceData) => {
+    setProjects(data.projects);
+    setScans(data.scans);
+    setApiKeys(data.apiKeys);
+    setLoaded(true);
+    if (data.partial) setError("Some workspace data could not be loaded. Refresh to try again.");
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetchWorkspace()
+      .then((data) => {
+        if (active) applyData(data);
+      })
+      .catch(() => {
+        if (!active) return;
+        setError("Failed to load dashboard data.");
+        setLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [applyData]);
+
+  // Native history update: useSearchParams follows it, and switching tabs
+  // costs no server round trip (the page itself renders per request).
+  const setActiveTab = (tab: DashboardTab) => {
+    window.history.replaceState(null, "", `/dashboard?tab=${tab}`);
+  };
+
+  /* ------------------------------------------------------------ actions -- */
+
+  const addProject = async (url: string): Promise<boolean> => {
+    setError(null);
+    try {
+      const res = await fetch("/api/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ url, scanFrequency: "weekly", alertEmailEnabled: true }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { project?: ProjectSummary; error?: string };
+      if (!res.ok || !data.project) throw new Error(data.error || "Unable to add domain.");
+      const saved = data.project;
+      setProjects((previous) => [saved, ...previous.filter((project) => project.id !== saved.id)]);
+      return true;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save project.");
+      return false;
+    }
+  };
+
+  const toggleMonitoring = async (project: ProjectSummary) => {
+    const nextFrequency = project.scanFrequency === "weekly" ? "manual" : "weekly";
+    const apply = (frequency: ProjectSummary["scanFrequency"]) =>
+      setProjects((previous) =>
+        previous.map((item) => (item.id === project.id ? { ...item, scanFrequency: frequency } : item)),
+      );
+    apply(nextFrequency);
+    try {
+      const res = await fetch(`/api/projects/${project.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ scanFrequency: nextFrequency }),
+      });
+      if (!res.ok) throw new Error();
+    } catch {
+      apply(project.scanFrequency);
+      setError(`Could not update monitoring for ${project.domain}.`);
+    }
+  };
+
+  const deleteProject = async (project: ProjectSummary) => {
+    setError(null);
+    try {
+      const res = await fetch(`/api/projects/${project.id}`, { method: "DELETE", credentials: "same-origin" });
+      if (!res.ok) throw new Error();
+      setProjects((previous) => previous.filter((item) => item.id !== project.id));
+    } catch {
+      setError(`Could not remove ${project.domain}.`);
+    }
+  };
+
+  const triggerScan = async (url: string) => {
+    setError(null);
+    try {
+      const res = await fetch("/api/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ url, forceRescan: true }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { scanId?: string; error?: string };
+      if (!res.ok || !data.scanId) throw new Error(data.error || "Unable to trigger scan.");
+      router.push(`/scan/${data.scanId}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to trigger scan.");
+    }
+  };
+
+  const downloadFixPack = async (scanId: string, domain: string) => {
+    setError(null);
+    const result = await downloadFixPackZip(scanId, domain);
+    if (result.ok) return;
+    if (result.status === 401) {
+      openAuthModal({
+        reason: "Your session expired. Verify with a 6-digit code to download this Fix-Pack ZIP.",
+        onSuccess: () => {
+          void downloadFixPack(scanId, domain);
+        },
+      });
+      return;
+    }
+    setError(result.error);
+  };
+
+  const createApiKey = async (name: string): Promise<boolean> => {
+    setError(null);
+    setRevealedKey(null);
+    try {
+      const res = await fetch("/api/api-keys", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ name }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        apiKey?: ApiKeySummary;
+        plaintextKey?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.apiKey) throw new Error(data.error || "Failed to generate API key.");
+      const created = data.apiKey;
+      setApiKeys((previous) => [created, ...previous]);
+      setRevealedKey(data.plaintextKey ?? null);
+      return true;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to create key.");
+      return false;
+    }
+  };
+
+  const revokeApiKey = async (key: ApiKeySummary) => {
+    setError(null);
+    try {
+      const res = await fetch(`/api/api-keys/${key.id}`, { method: "DELETE", credentials: "same-origin" });
+      if (!res.ok) throw new Error();
+      const revokedAt = new Date().toISOString();
+      setApiKeys((previous) => previous.map((item) => (item.id === key.id ? { ...item, revokedAt } : item)));
+    } catch {
+      setError(`Could not revoke "${key.name}".`);
+    }
+  };
+
+  const counts: Record<DashboardTab, number> = {
+    projects: projects.length,
+    history: scans.length,
+    "api-keys": apiKeys.filter((key) => !key.revokedAt).length,
+  };
+  const tabs = TABS.map((tab) => ({
+    id: tab.id,
+    label: (
+      <>
+        <span className="sm:hidden">{tab.shortLabel}</span>
+        <span className="hidden sm:inline">{tab.label}</span>
+        <span className="parsory-tabular font-mono text-[10px] text-[#7D8597]">{counts[tab.id]}</span>
+      </>
+    ),
+  }));
+  const panelIds = hairlineTabIds(TAB_ID_BASE, activeTab);
+
+  return (
+    <div className="mx-auto w-full max-w-7xl px-4 pb-20 pt-8 sm:px-6 sm:pt-10">
+      <header className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+        <div className="min-w-0">
+          <p className={EYEBROW_CLASS}>Workspace</p>
+          <h1 className="mt-2 font-display text-2xl font-semibold tracking-[-0.02em] text-[#F3F4F8] [overflow-wrap:anywhere] sm:text-[1.75rem]">
+            {user.email}
+          </h1>
+          <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-[#9BA3B3]">
+            <span className="rounded-md border border-white/[0.1] px-1.5 py-0.5 text-[10px] uppercase tracking-[0.12em] text-[#C9CEDB]">
+              {user.plan} plan
+            </span>
+            <span aria-hidden="true" className="text-[#5F6678]">&middot;</span>
+            <span>
+              Member since <RelativeTime iso={user.createdAt} />
+            </span>
+          </p>
+        </div>
+        {/* Secondary: each tab owns at most one Mist primary (Monitor domain, Generate key). */}
+        <Link href="/" className={cn(SECONDARY_BUTTON, "h-11 shrink-0 self-start px-5 text-sm sm:self-auto")}>
+          <Plus aria-hidden="true" className="h-4 w-4" />
+          New scan
+        </Link>
+      </header>
+
+      <DashboardKpis projects={projects} scans={scans} apiKeys={apiKeys} loaded={loaded} />
+
+      <HairlineTabs
+        tabs={tabs}
+        value={activeTab}
+        onChange={setActiveTab}
+        idBase={TAB_ID_BASE}
+        ariaLabel="Dashboard sections"
+        className="mt-8"
+      />
+
+      {error && (
+        <div
+          role="alert"
+          className="mt-4 flex items-start justify-between gap-3 rounded-xl border border-[#F43F5E]/30 bg-[#F43F5E]/[0.06] px-4 py-3 text-xs text-[#FB7185]"
+        >
+          <span className="flex min-w-0 items-start gap-2">
+            <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+            <span className="min-w-0 break-words">{error}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setError(null)}
+            aria-label="Dismiss error"
+            className="-my-2 -mr-2 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#FB7185] outline-none hover:bg-[#F43F5E]/10 focus-visible:ring-2 focus-visible:ring-[#F43F5E]/60"
+          >
+            <X aria-hidden="true" className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      <div role="tabpanel" id={panelIds.panel} aria-labelledby={panelIds.tab} className="mt-5 outline-none">
+        {activeTab === "projects" && (
+          <ProjectsTab
+            projects={projects}
+            loaded={loaded}
+            publicOrigin={publicOrigin}
+            onAdd={addProject}
+            onToggleMonitoring={toggleMonitoring}
+            onDelete={deleteProject}
+            onRescan={triggerScan}
+            onDownloadFixPack={downloadFixPack}
+          />
+        )}
+        {activeTab === "history" && <HistoryTab scans={scans} loaded={loaded} onDownloadFixPack={downloadFixPack} />}
+        {activeTab === "api-keys" && (
+          <ApiKeysTab
+            apiKeys={apiKeys}
+            loaded={loaded}
+            apiOrigin={publicOrigin}
+            revealedKey={revealedKey}
+            onDismissRevealed={() => setRevealedKey(null)}
+            onCreate={createApiKey}
+            onRevoke={revokeApiKey}
+          />
+        )}
+      </div>
+    </div>
+  );
+}

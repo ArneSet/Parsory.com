@@ -1,0 +1,12 @@
+node_modules
+.next
+.git
+.deploy
+.tmp
+.env
+.env.local
+.env.staging
+.env.prod
+coverage
+*.log
+src/Art

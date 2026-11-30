@@ -33,3 +33,6 @@ test-results/
 .DS_Store
 Thumbs.db
 *.swp
+
+# Raw brand design source zips & reference boards (curated web assets live in public/brand/)
+src/Art/

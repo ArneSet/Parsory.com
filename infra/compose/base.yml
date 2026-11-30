@@ -1,0 +1,97 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 20s
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-parsory}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-parsory_change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-parsory}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-parsory} -d ${POSTGRES_DB:-parsory}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  redis:
+    image: redis:7-alpine
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 15s
+    security_opt:
+      - no-new-privileges:true
+    command: ["sh", "-c", "redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-parsory_redis_change_me}
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  web:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 20s
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+      RUN_MIGRATIONS: "true"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-parsory_redis_change_me}
+      REDIS_URL: redis://:${REDIS_PASSWORD:-parsory_redis_change_me}@redis:6379
+      DATABASE_URL: postgresql://${POSTGRES_USER:-parsory}:${POSTGRES_PASSWORD:-parsory_change_me}@postgres:5432/${POSTGRES_DB:-parsory}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 6
+      start_period: 25s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  worker:
+    build:
+      context: ../..
+      dockerfile: Dockerfile.worker
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 30s
+    shm_size: 512m
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-parsory_redis_change_me}
+      REDIS_URL: redis://:${REDIS_PASSWORD:-parsory_redis_change_me}@redis:6379
+      DATABASE_URL: postgresql://${POSTGRES_USER:-parsory}:${POSTGRES_PASSWORD:-parsory_change_me}@postgres:5432/${POSTGRES_DB:-parsory}
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"

@@ -1,0 +1,61 @@
+{
+  "name": "parsory",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Parsory — The Sensory Layer for the Agentic Web. Machine perception, made visible.",
+  "scripts": {
+    "dev": "next dev --port 3010",
+    "dev:worker": "tsx --env-file-if-exists=.env watch src/worker/index.ts",
+    "build": "next build",
+    "start": "next start --port 3000",
+    "worker": "tsx --env-file-if-exists=.env src/worker/index.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts",
+    "db:push": "drizzle-kit push",
+    "db:studio": "drizzle-kit studio"
+  },
+  "dependencies": {
+    "@mozilla/readability": "^0.6.0",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "bullmq": "^6.7.10",
+    "cheerio": "^1.2.0",
+    "drizzle-orm": "^0.45.4",
+    "gsap": "^3.15.1",
+    "ioredis": "^5.6.1",
+    "jsdom": "^26.1.0",
+    "jszip": "^3.10.2",
+    "lucide-react": "^1.84.0",
+    "next": "16.4.6",
+    "pg": "^8.16.0",
+    "playwright": "1.65.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "resend": "^6.41.0",
+    "three": "^0.187.0",
+    "tsx": "^4.19.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/jsdom": "^21.1.7",
+    "@types/node": "^22.15.0",
+    "@types/pg": "^8.15.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@types/three": "^0.187.0",
+    "drizzle-kit": "^0.31.11",
+    "eslint": "^9.25.0",
+    "eslint-config-next": "16.4.6",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.8.3",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
