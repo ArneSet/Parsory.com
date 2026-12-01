@@ -55,7 +55,9 @@ function StatLine({ stat }: { stat: StoryStat }) {
  * users keep native scrolling.
  *
  * Desktop: full-bleed scene, overlay bottom-left, hairline rail on the right.
- * Mobile: scene in the upper half, overlay in the lower half, no overlap.
+ * Mobile: full-bleed scene framed above the copy; the copy sits at the bottom
+ * over a soft dark gradient. Only one act is ever visible: the outgoing act
+ * is gone before the next one fades in (globals.css, .parsory-chapter).
  */
 export function SensoryScrollStory() {
   const runwayRef = useRef<HTMLDivElement>(null);
@@ -157,14 +159,18 @@ export function SensoryScrollStory() {
 
       {/* Runway: its scroll distance is the story's timeline. */}
       <div ref={runwayRef} className="relative h-[460vh] bg-[#06060A] md:h-[550vh]">
-        {/* Mobile: two rows under the navbar (scene, copy); the copy row never drops below half. */}
-        <div className="sticky top-0 grid h-svh w-full grid-rows-[minmax(0,1fr)_minmax(50%,max-content)] overflow-hidden pt-[var(--nav-height)] md:block md:h-screen md:pt-0">
-          <div className="relative min-h-0 md:absolute md:inset-0">
-            <PerceptionWebGLScene progressRef={progressRef} isVisible={isVisible} isMobile={isMobile} />
-          </div>
+        {/* Full-bleed stage; svh on mobile so the copy never sits under the browser bar. */}
+        <div className="sticky top-0 h-svh w-full overflow-hidden md:h-screen">
+          <PerceptionWebGLScene progressRef={progressRef} isVisible={isVisible} isMobile={isMobile} />
+
+          {/* Mobile legibility: a soft dark gradient under the copy (desktop uses the vignette below). */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[25rem] bg-[linear-gradient(to_top,#06060A_0%,#06060A_58%,rgba(6,6,10,0.78)_78%,rgba(6,6,10,0)_100%)] md:hidden"
+          />
 
           {/* Editorial overlay: frameless and transparent to the pointer (the rail opts back in). */}
-          <div className="pointer-events-none relative min-h-0 md:absolute md:inset-0 md:flex md:items-end">
+          <div className="pointer-events-none absolute inset-0 flex items-end">
             <div className="mx-auto w-full max-w-7xl px-5 pb-14 sm:px-6 md:pb-[max(5.5rem,14vh)] md:[@media(max-height:560px)]:pb-14 lg:px-8">
               <nav
                 aria-label="Story layers"

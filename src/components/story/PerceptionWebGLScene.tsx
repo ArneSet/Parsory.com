@@ -2,12 +2,12 @@
 
 import { Component, useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
-import type { SensoryCanvasStatus } from "@/components/three/SensoryStackCanvas";
+import type { SensoryCanvasFraming, SensoryCanvasStatus } from "@/components/three/SensoryStackCanvas";
 import { cn } from "@/lib/utils/cn";
 import { actFromProgress } from "./acts";
 import { IsometricStackArt } from "./IsometricStackArt";
 import type { PerceptionWebGLSceneProps, StoryAct } from "./types";
-import { useHydrated } from "./useMediaQuery";
+import { NARROW_QUERY, REDUCED_MOTION_QUERY, useHydrated, useMediaQuery } from "./useMediaQuery";
 
 /*
  * ============================================================================
@@ -18,20 +18,41 @@ import { useHydrated } from "./useMediaQuery";
  * receives nothing but `PerceptionWebGLSceneProps` (./types.ts).
  *
  * Interim content until the dedicated WebGL pass lands: the existing R3F
- * glass stack on desktop (no new shaders written for Part 1) and the vector
- * stack on mobile or when WebGL is unavailable. Part 2 replaces the body of
- * this component; the props contract and the layout around it stay as-is.
+ * glass stack on every viewport (no new shaders written for Part 1). The
+ * vector stack is an emergency fallback only: reduced motion, or no usable
+ * WebGL context. Part 2 replaces the body of this component; the props
+ * contract and the layout around it stay as-is.
  *
- * Composition: the shell sizes the box this component fills. Desktop: the
- * full-bleed stage, with the scene drawn into its right ~62% (the overlay
- * reads bottom-left, the act rail sits at the right edge). Mobile: the upper
- * half below the navbar only; the copy has the lower half to itself.
+ * Composition: this component fills the whole stage (absolute inset-0).
+ * Desktop: the scene draws into the right ~62% (the overlay reads
+ * bottom-left, the act rail sits at the right edge). Mobile: the canvas is
+ * full-bleed and the camera frames the stack into the band between the
+ * navbar and the copy (MOBILE_FRAMING), so the copy never covers it.
  */
 
 const SensoryStackCanvas = dynamic(
   () => import("@/components/three/SensoryStackCanvas").then((mod) => mod.SensoryStackCanvas),
   { ssr: false },
 );
+
+/** Mobile band for the stack: below the navbar, above the copy block (~22rem with its rail). */
+const MOBILE_FRAMING: SensoryCanvasFraming = { insetTop: 64, insetBottom: 368 };
+
+let webglSupport: boolean | undefined;
+
+/** Whether this browser can create a WebGL context at all (probed once, then released). */
+function supportsWebGL(): boolean {
+  if (webglSupport !== undefined) return webglSupport;
+  try {
+    const probe = document.createElement("canvas");
+    const gl = probe.getContext("webgl2") ?? probe.getContext("webgl");
+    webglSupport = gl !== null;
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  } catch {
+    webglSupport = false;
+  }
+  return webglSupport;
+}
 
 /** Any render-time failure inside the WebGL tree falls back to the vector stack. */
 class SceneErrorBoundary extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
@@ -75,38 +96,40 @@ type CanvasStatus = "loading" | SensoryCanvasStatus;
 
 export function PerceptionWebGLScene({ progressRef, isVisible, isMobile }: PerceptionWebGLSceneProps) {
   const [status, setStatus] = useState<CanvasStatus>("loading");
-  // Only after hydration: phones must never start downloading the WebGL bundle.
+  // Decided after hydration only: the server cannot know about motion
+  // preferences or WebGL, and nothing pale should flash before the canvas.
   const hydrated = useHydrated();
-  const canvasEnabled = hydrated && !isMobile && status !== "lost";
-  const act = useActFromProgress(progressRef, isVisible && !(canvasEnabled && status === "ready"));
-  const showVector = !canvasEnabled || status !== "ready";
+  const reducedMotion = useMediaQuery(REDUCED_MOTION_QUERY);
+  const narrow = useMediaQuery(NARROW_QUERY);
+  const canvasEnabled = hydrated && !reducedMotion && status !== "lost" && supportsWebGL();
+  const showVector = hydrated && !canvasEnabled;
+  const act = useActFromProgress(progressRef, isVisible && showVector);
 
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-      <div className="absolute inset-0 md:left-auto md:w-[62%]">
-        <div
-          className={cn(
-            "absolute inset-0 flex items-center justify-center px-8 py-4 transition-opacity duration-500 md:px-16 md:py-0",
-            showVector ? "opacity-100" : "opacity-0",
-          )}
-        >
-          <IsometricStackArt activeIndex={act} gap={0.5} className="h-auto max-h-full w-full max-w-md" />
-        </div>
-
-        {canvasEnabled && (
+      {canvasEnabled && (
+        <div className="absolute inset-0 md:left-auto md:w-[62%]">
           <SceneErrorBoundary onError={() => setStatus("lost")}>
             <SensoryStackCanvas
               progressRef={progressRef}
               active={isVisible}
               onStatusChange={setStatus}
+              framing={narrow ? MOBILE_FRAMING : undefined}
+              maxDpr={isMobile ? 1.5 : 1.75}
               className={cn(
-                "absolute inset-0 transition-opacity duration-500",
+                "absolute inset-0 transition-opacity duration-700",
                 status === "ready" ? "opacity-100" : "opacity-0",
               )}
             />
           </SceneErrorBoundary>
-        )}
-      </div>
+        </div>
+      )}
+
+      {showVector && (
+        <div className="absolute inset-x-0 bottom-[23rem] top-16 flex items-center justify-center px-8 py-2 md:inset-y-0 md:left-auto md:right-0 md:w-[62%] md:px-16 md:py-0">
+          <IsometricStackArt activeIndex={act} gap={0.5} className="h-auto max-h-full w-full max-w-md" />
+        </div>
+      )}
     </div>
   );
 }

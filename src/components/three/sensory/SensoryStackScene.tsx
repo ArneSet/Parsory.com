@@ -145,7 +145,9 @@ export function SensoryStackScene({ progressRef }: SensoryStackSceneProps) {
 
     // Fit the stack to the canvas: the compact slab first, the full exploded
     // tower (plus the laser overshoot) later. Narrow canvases back off further.
-    const aspect = state.size.width / Math.max(state.size.height, 1);
+    // camera.aspect, not the canvas size: a view offset (BandFraming) narrows
+    // the frame the stack is fitted into.
+    const aspect = Number.isFinite(camera.aspect) && camera.aspect > 0 ? camera.aspect : 1;
     const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(fov) / 2);
     const extentW = lerp(4.1, 4.5, frame.explode);
     const extentH = lerp(2.9, 6.0, frame.explode);
