@@ -61,6 +61,7 @@ function StatLine({ stat }: { stat: StoryStat }) {
  */
 export function SensoryScrollStory() {
   const runwayRef = useRef<HTMLDivElement>(null);
+  const sceneRef = useRef<HTMLDivElement>(null);
   const railFillRef = useRef<HTMLSpanElement>(null);
   const progressRef = useRef(0);
   const actRef = useRef<StoryAct>(0);
@@ -120,6 +121,41 @@ export function SensoryScrollStory() {
     };
   }, [reducedMotion]);
 
+  // Entry: the scene stays hidden while the intro headline holds the screen
+  // (no cropped plate edge peeking in under it) and fades and glides into
+  // place over the last third of the approach, fully there once the stage pins.
+  useEffect(() => {
+    const runway = runwayRef.current;
+    const scene = sceneRef.current;
+    if (!runway || !scene) return;
+    gsap.registerPlugin(ScrollTrigger);
+
+    const applyEntry = (value: number) => {
+      const eased = value * value * (3 - 2 * value);
+      scene.style.opacity = eased.toFixed(3);
+      scene.style.transform =
+        reducedMotion || eased >= 1 ? "" : `translate3d(0, ${((1 - eased) * 6).toFixed(2)}vh, 0)`;
+    };
+
+    const entry = { value: 0 };
+    const ctx = gsap.context(() => {
+      gsap.to(entry, {
+        value: 1,
+        ease: "none",
+        onUpdate: () => applyEntry(entry.value),
+        scrollTrigger: {
+          trigger: runway,
+          start: "top 35%",
+          end: "top top",
+          scrub: true,
+          onRefresh: () => applyEntry(entry.value),
+        },
+      });
+    }, runway);
+
+    return () => ctx.revert();
+  }, [reducedMotion]);
+
   // Visibility for the scene's render loop (starts half a viewport early).
   useEffect(() => {
     const runway = runwayRef.current;
@@ -161,7 +197,9 @@ export function SensoryScrollStory() {
       <div ref={runwayRef} className="relative h-[460vh] bg-[#06060A] md:h-[550vh]">
         {/* Full-bleed stage; svh on mobile so the copy never sits under the browser bar. */}
         <div className="sticky top-0 h-svh w-full overflow-hidden md:h-screen">
-          <PerceptionWebGLScene progressRef={progressRef} isVisible={isVisible} isMobile={isMobile} />
+          <div ref={sceneRef} className="absolute inset-0" style={{ opacity: 0 }}>
+            <PerceptionWebGLScene progressRef={progressRef} isVisible={isVisible} isMobile={isMobile} />
+          </div>
 
           {/* Mobile legibility: a soft dark gradient under the copy (desktop uses the vignette below). */}
           <div

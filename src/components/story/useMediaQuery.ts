@@ -39,6 +39,4 @@ export function useHydrated(): boolean {
 
 /** Narrow or touch-first devices: native scroll, lighter scene. */
 export const MOBILE_QUERY = "(max-width: 767px), (pointer: coarse)";
-/** Layout breakpoint below Tailwind `md`: the stage stacks scene above copy. */
-export const NARROW_QUERY = "(max-width: 767px)";
 export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
