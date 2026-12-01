@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { AlertTriangle } from "lucide-react";
 import { HERO_SCAN_INPUT_ID } from "@/components/scanner/hero-scan-target";
@@ -18,15 +18,8 @@ const HeroAmbientCanvas = dynamic(
 
 const DEMO_TARGETS = ["stripe.com", "linear.app", "vercel.com", "example.com"] as const;
 
-const CRAWLER_SIGNALS = [
-  "GPTBot",
-  "OAI-SearchBot",
-  "ClaudeBot",
-  "PerplexityBot",
-  "Google-Extended",
-  "/llms.txt",
-  "Schema.org JSON-LD",
-] as const;
+/** What the audit covers; `/llms.txt` is a path, so it alone renders in mono. */
+const AUDITED_FOR = ["GPTBot", "OAI-SearchBot", "ClaudeBot", "PerplexityBot", "Google-Extended", "/llms.txt", "Schema.org JSON-LD"] as const;
 
 const FOCUS_LABEL_ID = "hero-scan-focus-label";
 
@@ -42,7 +35,9 @@ export function HeroScanner() {
     error,
     launchScan,
   } = useScanLauncher("full");
-  const consoleRef = useRef<HTMLDivElement>(null);
+  // The optical plane's horizon sits on the "Audited for" line: a floor
+  // under the content instead of a rule through the command row.
+  const horizonRef = useRef<HTMLParagraphElement>(null);
   const [ambientReady, setAmbientReady] = useState(false);
 
   const handleDemoScan = (domain: string) => {
@@ -63,40 +58,30 @@ export function HeroScanner() {
     >
       {/* Optical plane backdrop: static CSS horizon, upgraded to WebGL on capable desktops */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-        <div
-          className={cn(
-            "parsory-optical-plane transition-opacity duration-700",
-            ambientReady && "opacity-0",
-          )}
-        />
+        <div className={cn("parsory-optical-plane transition-opacity duration-700", ambientReady && "opacity-0")} />
         <HeroAmbientCanvas
           isScanning={isScanning}
-          anchorRef={consoleRef}
+          anchorRef={horizonRef}
           onReady={() => setAmbientReady(true)}
           className="[mask-image:linear-gradient(to_bottom,#000_0%,#000_78%,transparent_100%)]"
         />
       </div>
 
-      <div className="mx-auto w-full max-w-4xl px-4 pb-14 pt-12 text-center sm:px-6 sm:pb-16 sm:pt-14">
-        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-[#8A93A5]">
-          The sensory layer for the agentic web
-        </p>
-
+      <div className="mx-auto w-full max-w-4xl px-4 pb-14 pt-14 text-center sm:px-6 sm:pb-16">
         <h1
           id="hero-heading"
-          className="mt-5 font-display text-[2.6rem] font-semibold leading-[1.02] tracking-[-0.045em] text-[#F3F4F8] sm:text-6xl lg:text-[4.25rem]"
+          className="font-display text-[2.75rem] font-semibold leading-[1.05] tracking-[-0.035em] text-[#F5F6FA] sm:text-6xl lg:text-[4.5rem]"
         >
           <span className="block">Machine perception,</span>
-          <span className="block text-[#9BA3B3]">made visible.</span>
+          <span className="block">made visible.</span>
         </h1>
 
-        <p className="mx-auto mt-5 max-w-[45rem] text-balance text-[15px] leading-relaxed text-[#9BA3B3] sm:text-[17px]">
-          Audit what AI crawlers and answer engines actually extract from any URL &mdash; raw HTML vs.
-          hydrated Chromium DOM, crawler rules, JSON-LD, and{" "}
-          <span className="whitespace-nowrap">ready-to-ship fixes.</span>
+        <p className="mx-auto mt-6 max-w-[40rem] text-pretty text-[16px] leading-relaxed text-[#9BA3B3] sm:text-[18px]">
+          See what AI crawlers and answer engines actually extract from any URL: raw HTML against the hydrated
+          DOM, crawler rules, JSON-LD and fixes you can ship today.
         </p>
 
-        <div ref={consoleRef} className="mx-auto mt-9 max-w-[42rem]">
+        <div className="mx-auto mt-10 max-w-[40rem]">
           <ScanUrlForm
             inputId={HERO_SCAN_INPUT_ID}
             url={url}
@@ -104,11 +89,8 @@ export function HeroScanner() {
             onSubmit={() => void launchScan()}
             isScanning={isScanning}
             footer={
-              <div className="mt-1.5 flex flex-col gap-2 border-t border-white/[0.06] px-1 pb-0.5 pt-2 sm:flex-row sm:items-center sm:justify-between sm:pl-2.5">
-                <span
-                  id={FOCUS_LABEL_ID}
-                  className="text-left font-mono text-[11px] text-[#7D8597]"
-                >
+              <div className="mt-4 flex flex-col items-center gap-2.5 sm:flex-row sm:justify-center sm:gap-3.5">
+                <span id={FOCUS_LABEL_ID} className="text-[13px] font-medium text-[#8A93A5]">
                   Scan focus
                 </span>
                 <ScanFocusSlider
@@ -122,7 +104,7 @@ export function HeroScanner() {
           />
         </div>
 
-        <div className="mx-auto mt-4 flex min-h-11 max-w-[42rem] items-center justify-center">
+        <div className="mx-auto mt-4 flex min-h-11 max-w-[40rem] items-center justify-center">
           {showStatus ? (
             <ScanLiveStatus
               status={currentStatus ?? "queued"}
@@ -131,43 +113,50 @@ export function HeroScanner() {
               className="w-full"
             />
           ) : (
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <span className="mr-1 font-mono text-[11px] text-[#7D8597]">Try</span>
-              {DEMO_TARGETS.map((domain) => (
-                <button
-                  key={domain}
-                  type="button"
-                  onClick={() => handleDemoScan(domain)}
-                  aria-label={`Scan ${domain} now`}
-                  className="inline-flex min-h-11 items-center rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 font-mono text-[12px] text-[#C9CEDB] outline-none transition-colors duration-150 hover:border-white/[0.16] hover:bg-white/[0.05] hover:text-[#F3F4F8] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80 sm:min-h-9"
-                >
-                  {domain}
-                </button>
+            <p className="flex flex-wrap items-center justify-center text-[13px] text-[#7D8597]">
+              <span className="mr-1.5">Try</span>
+              {DEMO_TARGETS.map((domain, index) => (
+                <Fragment key={domain}>
+                  {index > 0 && (
+                    <span aria-hidden="true" className="text-[#4F5566]">
+                      ·
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleDemoScan(domain)}
+                    aria-label={`Scan ${domain} now`}
+                    className="inline-flex min-h-11 items-center rounded-md px-1.5 font-mono text-[13px] text-[#C9CEDB] underline decoration-transparent underline-offset-4 outline-none transition-[color,text-decoration-color] duration-150 hover:text-[#F5F6FA] hover:decoration-white/40 focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80 sm:min-h-9"
+                  >
+                    {domain}
+                  </button>
+                </Fragment>
               ))}
-            </div>
+            </p>
           )}
         </div>
 
         {error && !isScanning && (
           <div
             role="alert"
-            className="mx-auto mt-3 flex max-w-[42rem] items-start gap-2.5 rounded-xl border border-[#F43F5E]/30 bg-[#F43F5E]/[0.06] px-4 py-3 text-left text-[13px] text-[#FB7185]"
+            className="mx-auto mt-3 flex max-w-[40rem] items-start gap-2.5 rounded-xl border border-[#F43F5E]/30 bg-[#F43F5E]/[0.06] px-4 py-3 text-left text-[13px] text-[#FB7185]"
           >
             <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
-        <div className="mx-auto mt-10 max-w-3xl">
-          <p className="flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1.5 font-mono text-[11px] text-[#7D8597]">
-            <span className="uppercase tracking-[0.14em]">Audited for</span>
-            {CRAWLER_SIGNALS.map((signal) => (
-              <span key={signal} className="whitespace-nowrap text-[#C9CEDB]">
-                {signal}
-              </span>
-            ))}
-          </p>
-        </div>
+        <p
+          ref={horizonRef}
+          className="mx-auto mt-12 flex max-w-3xl flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[13px] text-[#7D8597]"
+        >
+          <span>Audited for</span>
+          {AUDITED_FOR.map((signal) => (
+            <span key={signal} className={cn("whitespace-nowrap text-[#C9CEDB]", signal.startsWith("/") && "font-mono text-[12px]")}>
+              {signal}
+            </span>
+          ))}
+        </p>
       </div>
     </section>
   );

@@ -21,12 +21,15 @@ export interface SensoryStackCanvasProps {
   progressRef: RefObject<number>;
   /** "ready" once the GL context exists; "lost" if the GPU drops it. */
   onStatusChange?: (status: SensoryCanvasStatus) => void;
+  /** External visibility (story shell); falls back to an own IntersectionObserver. */
+  active?: boolean;
   className?: string;
 }
 
 export const SensoryStackCanvas = memo(function SensoryStackCanvas({
   progressRef,
   onStatusChange,
+  active,
   className,
 }: SensoryStackCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -51,7 +54,7 @@ export const SensoryStackCanvas = memo(function SensoryStackCanvas({
       <Canvas
         flat
         dpr={[1, 1.75]}
-        frameloop={inView ? "always" : "never"}
+        frameloop={(active ?? inView) ? "always" : "never"}
         camera={{ position: [6, 5, 8], fov: 30, near: 0.1, far: 80 }}
         gl={{
           alpha: true,

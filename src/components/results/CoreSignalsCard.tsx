@@ -34,19 +34,19 @@ export function CoreSignalsList({ checks }: { checks: MetadataChecks | null }) {
             <div className="min-w-0">
               <p className="text-xs font-medium text-[#E6E9F5]">{signal.label}</p>
               <p
-                className={ok ? "truncate font-mono text-[11px] text-[#9BA3B3]" : "truncate font-mono text-[11px] text-[#7D8597]"}
+                className={ok ? "truncate text-xs text-[#9BA3B3]" : "truncate text-xs text-[#7D8597]"}
                 title={preview ?? undefined}
               >
                 {preview ?? "Not detected"}
               </p>
             </div>
             {ok ? (
-              <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#34D399]">
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-[#34D399]">
                 <Check aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.75} />
                 Verified
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#FB7185]">
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-[#FB7185]">
                 <X aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.75} />
                 Missing
               </span>

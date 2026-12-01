@@ -21,16 +21,16 @@ export default function RouteError({ error, retry }: { error: unknown; retry: ()
 
   return (
     <div className="mx-auto flex min-h-[calc(100svh-var(--nav-height)-12rem)] w-full max-w-xl flex-col justify-center px-4 py-20 sm:px-6">
-      <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#FB7185]">Unexpected error</p>
-      <h1 className="mt-3 text-balance font-display text-3xl font-semibold tracking-[-0.03em] text-[#F3F4F8] sm:text-[2.5rem] sm:leading-[1.1]">
+      <p className="text-[13px] font-medium text-[#FB7185]">Unexpected error</p>
+      <h1 className="mt-3 text-balance font-display text-3xl font-semibold leading-[1.08] tracking-[-0.035em] text-[#F5F6FA] sm:text-[2.75rem]">
         This view failed to render.
       </h1>
       <p className="mt-4 text-pretty text-[15px] leading-relaxed text-[#9BA3B3]">
         Something went wrong on our side. Retrying usually helps; if it keeps happening, start a fresh scan.
       </p>
       {digest && (
-        <p className="mt-5 w-fit rounded-md border border-white/[0.08] bg-[#0B0B12] px-2.5 py-1.5 font-mono text-[11px] text-[#9BA3B3]">
-          Reference <span className="text-[#E6E9F5]">{digest}</span>
+        <p className="mt-5 w-fit rounded-md border border-white/[0.08] bg-[#0B0B12] px-2.5 py-1.5 text-xs text-[#9BA3B3]">
+          Reference <span className="font-mono text-[#E6E9F5]">{digest}</span>
         </p>
       )}
       <div className="mt-8 flex flex-col gap-3 sm:flex-row">

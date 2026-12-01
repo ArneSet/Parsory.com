@@ -62,14 +62,14 @@ export function ReportHeader({
               href={scan.targetUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="min-w-0 truncate font-display text-xl font-semibold tracking-[-0.02em] text-[#F3F4F8] outline-none transition-colors hover:text-white focus-visible:rounded focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80 sm:text-[1.375rem]"
+              className="min-w-0 truncate font-mono text-lg font-semibold tracking-[-0.01em] text-[#F5F6FA] outline-none transition-colors hover:text-white focus-visible:rounded focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80 sm:text-xl"
             >
               {displayUrl(scan.targetUrl)}
               <span className="sr-only"> (opens in a new tab)</span>
             </a>
             <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#7D8597]" />
           </h1>
-          <p className="parsory-tabular mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-[#9BA3B3]">
+          <p className="parsory-tabular mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#9BA3B3]">
             <span>
               Scanned <RelativeTime iso={scan.completedAt ?? scan.createdAt} />
             </span>
@@ -82,7 +82,7 @@ export function ReportHeader({
                 <span aria-hidden="true" className="text-[#5F6678]">&middot;</span>
                 <Link
                   href={domainHref}
-                  className="min-w-0 truncate text-[#C9CEDB] underline decoration-white/20 underline-offset-2 outline-none hover:text-[#F3F4F8] hover:decoration-white/50 focus-visible:rounded focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
+                  className="min-w-0 truncate font-mono text-[11px] text-[#C9CEDB] underline decoration-white/20 underline-offset-2 outline-none hover:text-[#F5F6FA] hover:decoration-white/50 focus-visible:rounded focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
                 >
                   /domain/{scan.normalizedDomain}
                 </Link>
@@ -105,7 +105,7 @@ export function ReportHeader({
               <Download aria-hidden="true" className="h-4 w-4" />
             )}
             <span className="whitespace-nowrap">{downloadingFixPack ? "Building ZIP…" : "Download Fix-Pack ZIP"}</span>
-            <span className="rounded-md border border-[#09090F]/15 bg-[#09090F]/[0.06] px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.1em] text-[#09090F]/70">
+            <span className="rounded-md border border-[#08080D]/15 bg-[#08080D]/[0.06] px-1.5 py-0.5 text-[11px] font-medium text-[#08080D]/70">
               {FIX_PACK_FILES.length} files
             </span>
           </button>

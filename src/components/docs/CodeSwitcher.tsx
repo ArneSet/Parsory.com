@@ -39,7 +39,7 @@ export function CodeSwitcher({ variants, caption, className }: { variants: reado
           bordered={false}
         />
         <div className="flex items-center gap-3 pb-1.5">
-          <span className="hidden truncate font-mono text-[10px] uppercase tracking-[0.12em] text-[#7D8597] sm:inline">{caption}</span>
+          <span className="hidden truncate text-xs text-[#7D8597] sm:inline">{caption}</span>
           <CopyButton text={variant.code} ariaLabel={`Copy ${caption} (${variant.label})`} />
         </div>
       </div>

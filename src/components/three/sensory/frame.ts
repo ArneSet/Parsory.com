@@ -1,7 +1,7 @@
 import {
   clamp01,
   STORY_LAYER_COUNT,
-} from "@/components/scanner/sensory-story/choreography";
+} from "@/components/story/choreography";
 import { PLATE } from "@/components/three/sensory/stackLayout";
 
 /**

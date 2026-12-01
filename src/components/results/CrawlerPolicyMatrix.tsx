@@ -28,7 +28,7 @@ export function CrawlerPolicyMatrix({ policies, className }: { policies: AiBotPo
           actions={
             <span
               className={cn(
-                "parsory-tabular rounded-full border px-2.5 py-1 font-mono text-[10px] font-semibold",
+                "parsory-tabular rounded-full border px-2.5 py-1 text-xs font-medium",
                 allClear ? "border-[#34D399]/35 text-[#34D399]" : "border-[#FF8A3D]/35 text-[#FF8A3D]",
               )}
             >
@@ -45,7 +45,7 @@ export function CrawlerPolicyMatrix({ policies, className }: { policies: AiBotPo
               <span className="truncate font-mono text-[13px] font-semibold text-[#E6E9F5]">{policy.bot}</span>
               <span
                 className={cn(
-                  "inline-flex shrink-0 items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.1em]",
+                  "inline-flex shrink-0 items-center gap-1.5 text-xs font-medium",
                   policy.allowed ? "text-[#34D399]" : "text-[#FB7185]",
                 )}
               >

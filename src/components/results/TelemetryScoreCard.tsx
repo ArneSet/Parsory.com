@@ -57,16 +57,17 @@ export function TelemetryScoreCard({
       <p className="mt-4 flex items-baseline gap-2 font-mono">
         <span
           ref={valueRef}
-          className="parsory-tabular text-[3.25rem] font-semibold leading-none tracking-[-0.05em] text-[#F3F4F8] sm:text-[3.75rem]"
+          className="parsory-tabular text-[3.25rem] font-semibold leading-none tracking-[-0.05em] text-[#F5F6FA] sm:text-[3.75rem]"
         >
           {value}
         </span>
         <span className="text-sm text-[#7D8597]">/ 100</span>
       </p>
-      <p className="mt-2.5 font-mono text-[11px] text-[#9BA3B3]">
+      <p className="mt-2.5 text-xs text-[#9BA3B3]">
         {nextTier ? (
           <>
-            +{nextTier.min - value} pts to <span style={{ color: nextTier.ink }}>{nextTier.label}</span>
+            <span className="font-mono tabular-nums">+{nextTier.min - value}</span> pts to{" "}
+            <span style={{ color: nextTier.ink }}>{nextTier.label}</span>
           </>
         ) : (
           "Top tier reached"

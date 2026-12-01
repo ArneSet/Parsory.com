@@ -103,7 +103,7 @@ export function HairlineTabs<T extends string>({
       <span
         ref={indicatorRef}
         aria-hidden="true"
-        className="parsory-tab-indicator absolute -bottom-px left-0 h-[2px] rounded-full bg-[#F3F4F8]"
+        className="parsory-tab-indicator absolute -bottom-px left-0 h-[2px] rounded-full bg-[#F5F6FA]"
       />
       {tabs.map((tab, index) => {
         const selected = index === selectedIndex;
@@ -123,7 +123,7 @@ export function HairlineTabs<T extends string>({
             onClick={() => onChange(tab.id)}
             className={cn(
               "relative -mb-px inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-t-md px-2.5 text-[13px] font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#6A5CFF]/80 sm:min-h-9 sm:px-3 sm:text-xs",
-              selected ? "text-[#F3F4F8]" : "text-[#8A93A5] hover:text-[#D5DAE8]",
+              selected ? "text-[#F5F6FA]" : "text-[#8A93A5] hover:text-[#D5DAE8]",
             )}
           >
             {tab.label}

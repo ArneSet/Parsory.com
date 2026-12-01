@@ -10,7 +10,12 @@ interface RibbonCell {
   /** Present / pass flags get a filled dot; absent flags a hollow ring. */
   mark?: "dot" | "ring";
   title?: string;
+  /** Live number (mono, tabular); words stay Inter. */
+  numeric?: boolean;
 }
+
+/** File-path labels (/llms.txt, sitemap.xml) render in mono; names in Inter. */
+const isPathLabel = (label: string) => label.startsWith("/") || /\.\w+$/.test(label);
 
 function presence(label: string, present: boolean, yes: string, no: string, title: string): RibbonCell {
   return { label, value: present ? yes : no, tone: present ? "pass" : "neutral", mark: present ? "dot" : "ring", title };
@@ -24,13 +29,15 @@ function buildCells(telemetry: MachineOutputJson["telemetry"]): RibbonCell[] {
       tone: httpStatusTone(telemetry.httpStatus),
       mark: "dot",
       title: "Status of the raw HTTP response",
+      numeric: true,
     },
-    { label: "TTFB", value: formatMs(telemetry.ttfbMs), tone: "neutral", title: "Time to first byte" },
+    { label: "TTFB", value: formatMs(telemetry.ttfbMs), tone: "neutral", title: "Time to first byte", numeric: true },
     {
       label: "Tokens",
       value: `~${formatCount(telemetry.tokenEstimate)}`,
       tone: "neutral",
       title: "Estimated clean content tokens an LLM ingests",
+      numeric: true,
     },
     telemetry.wafOrChallengeDetected
       ? { label: "Bot wall", value: "Challenge", tone: "fail", mark: "dot", title: "A WAF or bot challenge answered the crawler" }
@@ -61,9 +68,14 @@ export function TelemetryRibbon({ telemetry, className }: { telemetry: MachineOu
         const colors = TONE_COLORS[cell.tone];
         return (
           <div key={cell.label} title={cell.title} className="min-w-0 bg-[#101018] px-4 py-3">
-            <dt className="truncate font-mono text-[10px] uppercase tracking-[0.12em] text-[#7D8597]">{cell.label}</dt>
+            <dt className={cn("truncate text-xs font-medium text-[#8A93A5]", isPathLabel(cell.label) && "font-mono text-[11px]")}>
+              {cell.label}
+            </dt>
             <dd
-              className="parsory-tabular mt-1 flex min-w-0 items-center gap-1.5 font-mono text-[13px] font-medium"
+              className={cn(
+                "mt-1 flex min-w-0 items-center gap-1.5 text-[13px] font-medium",
+                cell.numeric && "font-mono tabular-nums",
+              )}
               style={{ color: cell.tone === "neutral" ? "#E6E9F5" : colors.ink }}
             >
               {cell.mark === "dot" && (

@@ -12,8 +12,8 @@ const FOOTER_LINKS = [
 
 export function Footer() {
   return (
-    <footer className="mt-auto border-t border-white/[0.06] bg-[#09090F]">
-      <div className="mx-auto w-full max-w-7xl px-4 pb-8 pt-10 sm:px-6">
+    <footer className="mt-auto border-t border-white/[0.07] bg-[#06060A]">
+      <div className="mx-auto w-full max-w-7xl px-4 pb-8 pt-10 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-col gap-2.5">
             <Link
@@ -32,7 +32,7 @@ export function Footer() {
                 <li key={link.href}>
                   <Link
                     href={link.href}
-                    className="flex min-h-11 items-center rounded-md px-2 text-[13px] text-[#9BA3B3] outline-none transition-colors duration-150 hover:text-[#F3F4F8] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80 sm:min-h-9"
+                    className="flex min-h-11 items-center rounded-md px-2 text-[13px] text-[#9BA3B3] outline-none transition-colors duration-150 hover:text-[#F5F6FA] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80 sm:min-h-9"
                   >
                     {link.label}
                   </Link>
@@ -42,9 +42,9 @@ export function Footer() {
           </nav>
         </div>
 
-        <div className="mt-8 flex flex-col gap-1.5 border-t border-white/[0.05] pt-5 text-[12px] text-[#7D8597] sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-8 flex flex-col gap-1.5 border-t border-white/[0.06] pt-5 text-[12px] text-[#7D8597] sm:flex-row sm:items-center sm:justify-between">
           <span>Parsory.com &mdash; An Orchspire Product</span>
-          <span className="font-mono text-[11px] text-[#5F6678]">Perceive · Parse · Structure · Extract · Understand</span>
+          <span className="text-[#5F6678]">Perceive · Parse · Structure · Extract · Understand</span>
         </div>
       </div>
     </footer>

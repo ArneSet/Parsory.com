@@ -16,10 +16,10 @@ interface KpiCellProps {
 function KpiCell({ label, value, detail, loaded, footer }: KpiCellProps) {
   return (
     <div className="flex min-w-0 flex-col bg-[#101018] px-4 py-4 sm:px-5">
-      <dt className="truncate font-mono text-[10px] uppercase tracking-[0.12em] text-[#7D8597]">{label}</dt>
+      <dt className="truncate text-[13px] font-medium text-[#8A93A5]">{label}</dt>
       <dd className="mt-2 flex min-w-0 flex-1 flex-col">
         {loaded ? (
-          <span className="parsory-tabular font-mono text-2xl font-semibold leading-none tracking-[-0.03em] text-[#F3F4F8] sm:text-[1.75rem]">
+          <span className="parsory-tabular font-mono text-2xl font-semibold leading-none tracking-[-0.03em] text-[#F5F6FA] sm:text-[1.75rem]">
             {value}
           </span>
         ) : (

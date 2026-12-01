@@ -29,7 +29,7 @@ function StatusBadge({ status }: { status: ScanResult["status"] }) {
         ? { label: "Failed", color: "#FB7185" }
         : { label: status === "queued" ? "Queued" : `Scanning · ${status}`, color: "#A9A1FF" };
   return (
-    <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.1em]" style={{ color: meta.color }}>
+    <span className="inline-flex items-center gap-1.5 text-xs font-medium" style={{ color: meta.color }}>
       <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: meta.color }} />
       {meta.label}
     </span>
@@ -39,8 +39,8 @@ function StatusBadge({ status }: { status: ScanResult["status"] }) {
 function TrendStat({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="min-w-0 bg-[#101018] px-4 py-3">
-      <dt className="truncate font-mono text-[10px] uppercase tracking-[0.12em] text-[#7D8597]">{label}</dt>
-      <dd className="parsory-tabular mt-1 truncate font-mono text-base font-semibold text-[#F3F4F8]">{value}</dd>
+      <dt className="truncate text-[13px] font-medium text-[#8A93A5]">{label}</dt>
+      <dd className="parsory-tabular mt-1 truncate font-mono text-base font-semibold text-[#F5F6FA]">{value}</dd>
     </div>
   );
 }
@@ -87,7 +87,7 @@ export function HistoryTab({ scans, loaded, onDownloadFixPack }: HistoryTabProps
     return (
       <div className="rounded-2xl border border-dashed border-white/[0.1] px-6 py-12 text-center">
         <History aria-hidden="true" className="mx-auto h-5 w-5 text-[#7D8597]" />
-        <p className="mt-3 font-display text-base font-semibold text-[#E6E9F5]">No scans recorded yet</p>
+        <p className="mt-3 text-base font-semibold text-[#E6E9F5]">No scans recorded yet</p>
         <p className="mx-auto mt-1.5 max-w-sm text-sm text-[#9BA3B3]">
           Run your first scan from the{" "}
           <Link href="/" className="text-[#E6E9F5] underline decoration-white/25 underline-offset-2 hover:decoration-white/60">
@@ -104,7 +104,7 @@ export function HistoryTab({ scans, loaded, onDownloadFixPack }: HistoryTabProps
       <section aria-labelledby="trend-title" className={cn(PANEL_CLASS, "overflow-hidden")}>
         <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
-            <h2 id="trend-title" className="font-display text-[15px] font-semibold text-[#E6E9F5]">
+            <h2 id="trend-title" className="text-[15px] font-semibold text-[#E6E9F5]">
               Agent readability trend
             </h2>
             <p className="mt-1 text-xs text-[#9BA3B3]">
@@ -116,7 +116,7 @@ export function HistoryTab({ scans, loaded, onDownloadFixPack }: HistoryTabProps
             </p>
           </div>
           <div className="flex min-w-0 flex-col gap-1">
-            <label htmlFor={FILTER_ID} className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#7D8597]">
+            <label htmlFor={FILTER_ID} className="text-[13px] font-medium text-[#8A93A5]">
               Domain
             </label>
             <div className="relative">
@@ -124,7 +124,7 @@ export function HistoryTab({ scans, loaded, onDownloadFixPack }: HistoryTabProps
                 id={FILTER_ID}
                 value={domain}
                 onChange={(event) => setChosenDomain(event.target.value)}
-                className="h-11 w-full min-w-[14rem] appearance-none rounded-lg border border-white/[0.1] bg-[#09090F] pl-3 pr-9 font-mono text-xs text-[#E6E9F5] outline-none transition-colors hover:border-white/[0.18] focus-visible:border-[#6A5CFF]/70 focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/30 sm:h-9"
+                className="h-11 w-full min-w-[14rem] appearance-none rounded-lg border border-white/[0.1] bg-white/[0.035] pl-3 pr-9 text-[13px] text-[#E6E9F5] outline-none transition-colors hover:border-white/[0.18] focus-visible:border-[#6A5CFF]/70 focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/30 sm:h-9"
               >
                 <option value={ALL_DOMAINS}>All domains ({scans.length} scans)</option>
                 {options.map((option) => (
@@ -189,7 +189,7 @@ export function HistoryTab({ scans, loaded, onDownloadFixPack }: HistoryTabProps
         </h2>
         <div
           aria-hidden="true"
-          className="hidden grid-cols-[minmax(0,1fr)_6rem_5.5rem_4.5rem_5.5rem_10.5rem] gap-4 border-b border-white/[0.06] px-5 py-2.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#7D8597] md:grid"
+          className="hidden grid-cols-[minmax(0,1fr)_6rem_5.5rem_4.5rem_5.5rem_10.5rem] gap-4 border-b border-white/[0.06] px-5 py-2.5 text-xs font-medium text-[#8A93A5] md:grid"
         >
           <span>Domain / URL</span>
           <span>Agent score</span>
@@ -217,7 +217,7 @@ export function HistoryTab({ scans, loaded, onDownloadFixPack }: HistoryTabProps
                   </span>
                 </div>
                 <p className="mt-0.5 truncate font-mono text-[11px] text-[#7D8597]">{scan.targetUrl}</p>
-                <p className="parsory-tabular mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] text-[#9BA3B3] md:hidden">
+                <p className="parsory-tabular mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#9BA3B3] md:hidden">
                   <StatusBadge status={scan.status} />
                   <span aria-hidden="true">&middot;</span>
                   <span>{formatDuration(scan.durationMs)}</span>
@@ -241,7 +241,7 @@ export function HistoryTab({ scans, loaded, onDownloadFixPack }: HistoryTabProps
               <span className="parsory-tabular hidden font-mono text-xs text-[#9BA3B3] md:block">
                 {formatDuration(scan.durationMs)}
               </span>
-              <span className="hidden font-mono text-xs text-[#9BA3B3] md:block">
+              <span className="hidden text-[13px] text-[#9BA3B3] md:block">
                 <RelativeTime iso={scan.createdAt} />
               </span>
 

@@ -31,14 +31,16 @@ export function PerceptionBlockers({ blockers, isAuthenticated, downloading, onG
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3.5">
         <h2 id="top-fixes-title" className="flex flex-wrap items-baseline gap-x-2 text-[13px] font-medium text-[#E6E9F5]">
           Top impact fixes
-          <span className="parsory-tabular font-mono text-xs text-[#FF8A3D]">&minus;{atStake} pts at stake</span>
+          <span className="text-xs text-[#FF8A3D]">
+            <span className="font-mono tabular-nums">&minus;{atStake}</span> pts at stake
+          </span>
         </h2>
         <button
           type="button"
           onClick={onGetFixPack}
           disabled={downloading}
           aria-describedby="top-fixes-pack-hint"
-          className="group inline-flex min-h-11 items-center gap-1.5 rounded-md text-xs font-medium text-[#C9CEDB] outline-none transition-colors hover:text-[#F3F4F8] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80 disabled:opacity-60 sm:min-h-8"
+          className="group inline-flex min-h-11 items-center gap-1.5 rounded-md text-xs font-medium text-[#C9CEDB] outline-none transition-colors hover:text-[#F5F6FA] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80 disabled:opacity-60 sm:min-h-8"
         >
           {downloading ? "Building ZIP…" : isAuthenticated ? "Download the Fix-Pack" : "Get the Fix-Pack"}
           <ArrowRight aria-hidden="true" className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
@@ -53,12 +55,13 @@ export function PerceptionBlockers({ blockers, isAuthenticated, downloading, onG
           const tone = TONE_COLORS[check.status === "fail" ? "fail" : "warn"];
           return (
             <li key={check.id} className="flex min-w-0 flex-col bg-[#101018] px-5 py-4">
-              <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.12em]">
-                <span className="parsory-tabular truncate text-[#7D8597]">
-                  {String(index + 1).padStart(2, "0")} &middot; {check.category}
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="truncate capitalize text-[#7D8597]">
+                  <span className="font-mono tabular-nums">{String(index + 1).padStart(2, "0")}</span> &middot; {check.category}
                 </span>
-                <span className="parsory-tabular shrink-0 font-semibold" style={{ color: tone.ink }}>
-                  {check.status === "fail" ? "Fail" : "Warn"} &middot; &minus;{pointsLost(check)}
+                <span className="shrink-0 font-medium" style={{ color: tone.ink }}>
+                  {check.status === "fail" ? "Fail" : "Warn"} &middot;{" "}
+                  <span className="font-mono tabular-nums">&minus;{pointsLost(check)}</span>
                 </span>
               </div>
               <h3 className="mt-2 text-[13px] font-medium leading-snug text-[#E6E9F5]">{check.label}</h3>

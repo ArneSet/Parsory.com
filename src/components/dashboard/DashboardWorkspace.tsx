@@ -247,11 +247,11 @@ export function DashboardWorkspace({ user, publicOrigin }: { user: UserProfile; 
       <header className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
         <div className="min-w-0">
           <p className={EYEBROW_CLASS}>Workspace</p>
-          <h1 className="mt-2 font-display text-2xl font-semibold tracking-[-0.02em] text-[#F3F4F8] [overflow-wrap:anywhere] sm:text-[1.75rem]">
+          <h1 className="mt-2 text-2xl font-semibold tracking-[-0.02em] text-[#F5F6FA] [overflow-wrap:anywhere] sm:text-[1.75rem]">
             {user.email}
           </h1>
-          <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-[#9BA3B3]">
-            <span className="rounded-md border border-white/[0.1] px-1.5 py-0.5 text-[10px] uppercase tracking-[0.12em] text-[#C9CEDB]">
+          <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-[#9BA3B3]">
+            <span className="rounded-md border border-white/[0.1] px-1.5 py-0.5 text-xs font-medium capitalize text-[#C9CEDB]">
               {user.plan} plan
             </span>
             <span aria-hidden="true" className="text-[#5F6678]">&middot;</span>

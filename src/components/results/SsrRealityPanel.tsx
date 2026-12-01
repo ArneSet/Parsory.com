@@ -12,10 +12,10 @@ function TextBar({ label, sublabel, chars, max, fill }: { label: string; sublabe
     <div>
       <div className="flex items-baseline justify-between gap-3">
         <p className="min-w-0 text-xs text-[#C9CEDB]">
-          {label} <span className="font-mono text-[10px] text-[#7D8597]">{sublabel}</span>
+          {label} <span className="text-[11px] text-[#7D8597]">{sublabel}</span>
         </p>
-        <p className="parsory-tabular shrink-0 font-mono text-xs text-[#E6E9F5]">
-          {formatCount(chars)} <span className="text-[10px] text-[#7D8597]">chars</span>
+        <p className="shrink-0 text-xs text-[#7D8597]">
+          <span className="font-mono tabular-nums text-[#E6E9F5]">{formatCount(chars)}</span> chars
         </p>
       </div>
       <div aria-hidden="true" className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
@@ -41,7 +41,7 @@ export function SsrRealityPanel({ telemetry, className }: { telemetry: MachineOu
         </h2>
         {reality && (
           <span
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.12em]"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium"
             style={{
               color: TONE_COLORS[reality.verdict].ink,
               borderColor: `${TONE_COLORS[reality.verdict].accent}4D`,
@@ -59,11 +59,10 @@ export function SsrRealityPanel({ telemetry, className }: { telemetry: MachineOu
       ) : (
         <>
           <p className="mt-4 flex items-baseline gap-2">
-            {/* Proportional figures: a monospace "." would read as "17 . 1%". */}
-            <span className="parsory-tabular font-display text-[2.25rem] font-semibold leading-none tracking-[-0.03em] text-[#F3F4F8]">
+            <span className="font-mono text-[2.25rem] font-semibold leading-none tabular-nums tracking-[-0.04em] text-[#F5F6FA]">
               {formatPercent(reality.retention)}
             </span>
-            <span className="font-mono text-xs text-[#7D8597]">SSR retention</span>
+            <span className="text-xs text-[#7D8597]">SSR retention</span>
           </p>
 
           <div className="mt-5 flex flex-col gap-3.5">

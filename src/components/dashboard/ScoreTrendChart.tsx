@@ -187,7 +187,7 @@ export function ScoreTrendChart({ points, label, mode }: ScoreTrendChartProps) {
                   aria-hidden="true"
                   className={cn(
                     "pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-[#101018] transition-[width,height] duration-150",
-                    isActive || isLast ? "h-2.5 w-2.5 bg-[#F3F4F8]" : "h-1.5 w-1.5",
+                    isActive || isLast ? "h-2.5 w-2.5 bg-[#F5F6FA]" : "h-1.5 w-1.5",
                   )}
                   style={{ left: `${c.x}%`, top: `${c.y}%`, backgroundColor: isActive || isLast ? undefined : LINE }}
                 />
@@ -213,7 +213,7 @@ export function ScoreTrendChart({ points, label, mode }: ScoreTrendChartProps) {
             )}
             style={{ left: `${activeCoord.x}%`, top: `${tooltipTop}%` }}
           >
-            <p className="parsory-tabular font-mono text-sm font-semibold text-[#F3F4F8]">
+            <p className="parsory-tabular font-mono text-sm font-semibold text-[#F5F6FA]">
               {activePoint.score}
               <span className="text-[10px] font-normal text-[#7D8597]">/100</span>
               <span className="ml-2 inline-flex items-center gap-1 align-middle text-[10px] font-medium text-[#C9CEDB]">
@@ -222,7 +222,7 @@ export function ScoreTrendChart({ points, label, mode }: ScoreTrendChartProps) {
               </span>
             </p>
             <p className="mt-0.5 truncate font-mono text-[11px] text-[#C9CEDB]">{activePoint.domain}</p>
-            <p className="font-mono text-[10px] text-[#7D8597]">{now === null ? "" : formatAgo(activePoint.at, now)}</p>
+            <p className="text-[11px] text-[#7D8597]">{now === null ? "" : formatAgo(activePoint.at, now)}</p>
           </div>
         )}
       </div>

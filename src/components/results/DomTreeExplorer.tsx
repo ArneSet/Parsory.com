@@ -73,7 +73,7 @@ function SelectorLabel({ selector, selected }: { selector: string; selected: boo
   const qualifier = match?.[2] ?? "";
   return (
     <span className="min-w-0 flex-1 truncate font-mono text-xs">
-      <span className={selected ? "font-semibold text-[#F3F4F8]" : "text-[#E6E9F5]"}>{tag}</span>
+      <span className={selected ? "font-semibold text-[#F5F6FA]" : "text-[#E6E9F5]"}>{tag}</span>
       {qualifier && <span className={selected ? "text-[#C9CEDB]" : "text-[#A9A1FF]/90"}>{qualifier}</span>}
     </span>
   );
@@ -82,7 +82,7 @@ function SelectorLabel({ selector, selected }: { selector: string; selected: boo
 function StatCell({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
     <div className="min-w-0 bg-[#0B0B12] px-3 py-2">
-      <dt className="font-mono text-[9px] uppercase tracking-[0.16em] text-[#7D8597]">{label}</dt>
+      <dt className="text-[11px] font-medium text-[#8A93A5]">{label}</dt>
       <dd className="parsory-tabular mt-1 truncate font-mono text-[13px] font-semibold" style={{ color: tone ?? "#E6E9F5" }}>
         {value}
       </dd>
@@ -212,8 +212,8 @@ export function DomTreeExplorer({ tree, className }: { tree: DomTreeNode | null;
         title="DOM / structure map"
         description="The semantic skeleton agents navigate"
         actions={
-          <span className="parsory-tabular rounded-full border border-white/[0.08] px-2.5 py-1 font-mono text-[10px] font-semibold text-[#C9CEDB]">
-            {tree.nodeCount.toLocaleString("en-US")} nodes
+          <span className="rounded-full border border-white/[0.08] px-2.5 py-1 text-xs font-medium text-[#C9CEDB]">
+            <span className="font-mono tabular-nums">{tree.nodeCount.toLocaleString("en-US")}</span> nodes
           </span>
         }
       />
@@ -273,12 +273,12 @@ export function DomTreeExplorer({ tree, className }: { tree: DomTreeNode | null;
                       event.stopPropagation();
                       toggle(row.path, !isOpen);
                     }}
-                    className={cn("flex h-4 w-4 shrink-0 items-center justify-center rounded", isSelected ? "text-[#F3F4F8]" : "text-[#7D8597]")}
+                    className={cn("flex h-4 w-4 shrink-0 items-center justify-center rounded", isSelected ? "text-[#F5F6FA]" : "text-[#7D8597]")}
                   >
                     {hasChildren ? (
                       <ChevronRight className={cn("h-3.5 w-3.5 transition-transform duration-200", isOpen && "rotate-90")} />
                     ) : (
-                      <span className={cn("h-1 w-1 rounded-full", isSelected ? "bg-[#F3F4F8]/80" : "bg-[#7D8597]/60")} />
+                      <span className={cn("h-1 w-1 rounded-full", isSelected ? "bg-[#F5F6FA]/80" : "bg-[#7D8597]/60")} />
                     )}
                   </span>
                   <SelectorLabel selector={row.node.selector} selected={isSelected} />
@@ -288,7 +288,7 @@ export function DomTreeExplorer({ tree, className }: { tree: DomTreeNode | null;
                     className="relative h-1 w-10 shrink-0 overflow-hidden rounded-full bg-white/[0.07] sm:w-12"
                   >
                     <span
-                      className={cn("absolute inset-y-0 left-0 rounded-full", isSelected ? "bg-[#F3F4F8]" : "bg-[#6A5CFF]/80")}
+                      className={cn("absolute inset-y-0 left-0 rounded-full", isSelected ? "bg-[#F5F6FA]" : "bg-[#6A5CFF]/80")}
                       style={{ width: `${Math.min(100, share * 100)}%` }}
                     />
                   </span>
@@ -306,7 +306,7 @@ export function DomTreeExplorer({ tree, className }: { tree: DomTreeNode | null;
 
         {isSparse && (
           <div className="mx-1.5 mb-1.5 mt-3 border-t border-white/[0.06] px-1.5 pt-2.5 text-[11px] leading-relaxed text-[#9BA3B3]">
-            <p className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[#C9CEDB]">
+            <p className="flex items-center gap-1.5 text-xs font-medium text-[#C9CEDB]">
               <Info aria-hidden="true" className="h-3.5 w-3.5 text-[#7D8597]" />
               Shallow structure map
             </p>
@@ -333,10 +333,11 @@ export function DomTreeExplorer({ tree, className }: { tree: DomTreeNode | null;
           <StatCell label="Page budget" value={formatPercent(selectedShare)} tone="#A9A1FF" />
         </dl>
         <div className="mt-3">
-          <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-[#9BA3B3]">
+          <div className="flex items-center justify-between gap-2 text-xs text-[#9BA3B3]">
             <span>Token share</span>
-            <span className="parsory-tabular">
-              {formatPercent(selectedShare)} of {rootTokens.toLocaleString("en-US")} tokens
+            <span>
+              <span className="font-mono tabular-nums">{formatPercent(selectedShare)}</span> of{" "}
+              <span className="font-mono tabular-nums">{rootTokens.toLocaleString("en-US")}</span> tokens
             </span>
           </div>
           <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/[0.07]">
@@ -345,7 +346,7 @@ export function DomTreeExplorer({ tree, className }: { tree: DomTreeNode | null;
         </div>
         {composition.length > 0 && (
           <div className="mt-3.5">
-            <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-[#7D8597]">Child composition</p>
+            <p className="text-xs font-medium text-[#8A93A5]">Child composition</p>
             <ul className="mt-2 space-y-1.5">
               {composition.slice(0, 5).map((child, childIndex) => {
                 const childShare = shareOf(child);
@@ -364,7 +365,7 @@ export function DomTreeExplorer({ tree, className }: { tree: DomTreeNode | null;
               })}
             </ul>
             {composition.length > 5 && (
-              <p className="mt-1.5 font-mono text-[10px] text-[#7D8597]">+{composition.length - 5} more children</p>
+              <p className="mt-1.5 text-xs text-[#7D8597]">+{composition.length - 5} more children</p>
             )}
           </div>
         )}

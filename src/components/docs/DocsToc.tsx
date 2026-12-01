@@ -47,7 +47,7 @@ export function DocsToc({ items, variant }: { items: readonly TocItem[]; variant
               <a
                 href={`#${item.id}`}
                 className={cn(
-                  "inline-flex min-h-11 items-center whitespace-nowrap rounded-lg border border-white/[0.08] px-3 text-xs text-[#C9CEDB] outline-none transition-colors hover:border-white/[0.16] hover:text-[#F3F4F8] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80",
+                  "inline-flex min-h-11 items-center whitespace-nowrap rounded-lg border border-white/[0.08] px-3 text-xs text-[#C9CEDB] outline-none transition-colors hover:border-white/[0.16] hover:text-[#F5F6FA] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80",
                   item.code && "font-mono text-[11px]",
                 )}
               >
@@ -62,7 +62,7 @@ export function DocsToc({ items, variant }: { items: readonly TocItem[]; variant
 
   return (
     <nav aria-label="On this page">
-      <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#7D8597]">On this page</p>
+      <p className="text-[13px] font-medium text-[#8A93A5]">On this page</p>
       <ul className="mt-3 border-l border-white/[0.07]">
         {items.map((item) => {
           const active = item.id === activeId;
@@ -76,7 +76,7 @@ export function DocsToc({ items, variant }: { items: readonly TocItem[]; variant
                   "-ml-px flex min-h-8 items-center border-l py-1 pl-3.5 outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#6A5CFF]/80",
                   item.code ? "whitespace-nowrap font-mono text-[11px]" : "text-[13px]",
                   active
-                    ? "border-[#F3F4F8] text-[#F3F4F8]"
+                    ? "border-[#F5F6FA] text-[#F5F6FA]"
                     : "border-transparent text-[#8A93A5] hover:border-white/[0.2] hover:text-[#D5DAE8]",
                 )}
               >

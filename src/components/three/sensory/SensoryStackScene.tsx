@@ -8,8 +8,8 @@ import {
   LAYER_STARTS,
   layerIndexFromProgress,
   STORY_LAYER_COUNT,
-} from "@/components/scanner/sensory-story/choreography";
-import { SENSORY_STORY_LAYERS } from "@/components/scanner/sensory-story/layers";
+} from "@/components/story/choreography";
+import { SENSORY_STORY_LAYERS } from "@/components/story/layers";
 import { ESTABLISHING_SHOT, sampleShot, type CameraShot } from "@/components/three/sensory/cameraShots";
 import { BaseplateUnderglow, FocalBeam } from "@/components/three/sensory/FocalBeam";
 import {
