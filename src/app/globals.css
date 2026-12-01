@@ -218,18 +218,23 @@
   }
 
   /* ==========================================================================
-     Story chapters — every chapter shares one grid cell so switching never
-     shifts layout; the active one settles in with a 6px rise.
+     Story acts — every act shares one grid cell so switching never shifts
+     layout. Crossfade with a short vertical glide in the scroll direction:
+     acts already read wait above, acts still to come wait below.
      ========================================================================== */
   .parsory-chapter {
     grid-area: 1 / 1;
     opacity: 0;
-    transform: translate3d(0, 6px, 0);
+    transform: translate3d(0, 14px, 0);
     visibility: hidden;
     transition:
-      opacity 200ms ease-in,
-      transform 260ms ease-in,
-      visibility 0s linear 260ms;
+      opacity 260ms cubic-bezier(0.4, 0, 1, 1),
+      transform 340ms cubic-bezier(0.4, 0, 1, 1),
+      visibility 0s linear 340ms;
+  }
+
+  .parsory-chapter[data-side="before"] {
+    transform: translate3d(0, -14px, 0);
   }
 
   .parsory-chapter[data-active="true"] {
@@ -237,9 +242,21 @@
     transform: translate3d(0, 0, 0);
     visibility: visible;
     transition:
-      opacity 460ms cubic-bezier(0.22, 1, 0.36, 1) 90ms,
-      transform 560ms cubic-bezier(0.22, 1, 0.36, 1) 90ms,
+      opacity 560ms cubic-bezier(0.22, 1, 0.36, 1) 120ms,
+      transform 720ms cubic-bezier(0.22, 1, 0.36, 1) 120ms,
       visibility 0s linear 0s;
+  }
+
+  /* The 2px stat line draws in once its act is on screen. */
+  .parsory-stat-segment {
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 200ms ease-in;
+  }
+
+  .parsory-chapter[data-active="true"] .parsory-stat-segment {
+    transform: scaleX(1);
+    transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1) var(--stat-delay, 260ms);
   }
 
 }
@@ -376,11 +393,14 @@
 
   .parsory-chapter,
   .parsory-chapter[data-active="true"],
+  .parsory-stat-segment,
   [data-tabs-animate] > .parsory-tab-indicator {
     transition: none !important;
   }
 
-  .parsory-chapter {
+  .parsory-chapter,
+  .parsory-chapter[data-side="before"],
+  .parsory-stat-segment {
     transform: none;
   }
 

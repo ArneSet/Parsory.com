@@ -22,8 +22,10 @@ import { useHydrated } from "./useMediaQuery";
  * stack on mobile or when WebGL is unavailable. Part 2 replaces the body of
  * this component; the props contract and the layout around it stay as-is.
  *
- * Composition: on desktop the scene occupies the right ~62% of the stage
- * (the overlay reads on the left); on mobile it fills the upper half.
+ * Composition: the shell sizes the box this component fills. Desktop: the
+ * full-bleed stage, with the scene drawn into its right ~62% (the overlay
+ * reads bottom-left, the act rail sits at the right edge). Mobile: the upper
+ * half below the navbar only; the copy has the lower half to itself.
  */
 
 const SensoryStackCanvas = dynamic(
@@ -81,10 +83,10 @@ export function PerceptionWebGLScene({ progressRef, isVisible, isMobile }: Perce
 
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-      <div className="absolute inset-x-0 top-[calc(var(--nav-height)+0.5rem)] h-[46%] md:inset-y-0 md:left-auto md:right-0 md:top-0 md:h-full md:w-[62%]">
+      <div className="absolute inset-0 md:left-auto md:w-[62%]">
         <div
           className={cn(
-            "absolute inset-0 flex items-center justify-center px-8 transition-opacity duration-500 md:px-16",
+            "absolute inset-0 flex items-center justify-center px-8 py-4 transition-opacity duration-500 md:px-16 md:py-0",
             showVector ? "opacity-100" : "opacity-0",
           )}
         >

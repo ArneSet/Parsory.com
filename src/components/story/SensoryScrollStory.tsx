@@ -1,31 +1,61 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { ArrowUp } from "lucide-react";
-import { ScanFocusButton } from "@/components/scanner/ScanFocusButton";
 import { InlineCopy } from "@/components/ui/InlineCopy";
 import { cn } from "@/lib/utils/cn";
-import { actFocusProgress, actFromProgress, STORY_ACTS } from "./acts";
-import { accentInk } from "./layers";
+import { actCounter, actFocusProgress, actFromProgress, headlineLines, STORY_ACTS, type StoryStat } from "./acts";
+import { focusPositionFromProgress } from "./choreography";
 import { PerceptionWebGLScene } from "./PerceptionWebGLScene";
 import { scrollPageTo, useSmoothScroll } from "./smooth-scroll";
 import type { StoryAct } from "./types";
 import { MOBILE_QUERY, REDUCED_MOTION_QUERY, useMediaQuery } from "./useMediaQuery";
 
-/** Seconds the scrubbed progress trails the scroll position (cinematic inertia). */
-const SCRUB_SECONDS = 1.2;
+/** Seconds the scrubbed progress trails the scroll position (light inertia). */
+const SCRUB_SECONDS = 0.85;
 const LAST_ACT = STORY_ACTS.length - 1;
 
+const percent = (fraction: number) => `${(fraction * 100).toFixed(2)}%`;
+
+/** The single 2px stat line under an act: bright "from" segment, dim extension to "to". */
+function StatLine({ stat }: { stat: StoryStat }) {
+  const [from, to] = stat.line;
+  return (
+    <div className="mt-5 max-w-[42ch] md:mt-7">
+      <div aria-hidden="true" className="relative h-[2px] overflow-hidden rounded-full bg-white/[0.07]">
+        <span
+          className="parsory-stat-segment absolute inset-y-0 left-0 rounded-full bg-[#F5F6FA]"
+          style={{ width: percent(from), "--stat-delay": "260ms" } as CSSProperties}
+        />
+        <span
+          className="parsory-stat-segment absolute inset-y-0 rounded-full bg-white/[0.3]"
+          style={{ left: percent(from), width: percent(to - from), "--stat-delay": "560ms" } as CSSProperties}
+        />
+      </div>
+      <p className="mt-3 text-[13px] leading-snug text-[#8E95A8]">
+        <span className="font-mono tabular-nums text-[#E6E9F5]">{stat.from.value}</span> {stat.from.label}
+        <span aria-hidden="true" className="px-2 text-[#5F6678]">
+          →
+        </span>
+        <span className="sr-only"> to </span>
+        <span className="font-mono tabular-nums text-[#E6E9F5]">{stat.to.value}</span> {stat.to.label}
+      </p>
+    </div>
+  );
+}
+
 /**
- * The perception story: an intro, then a 550vh runway whose sticky,
- * full-bleed stage holds the WebGL scene (PerceptionWebGLScene, Part 2) and a
- * frameless editorial overlay. One scrubbed ScrollTrigger drives everything:
- * `progressRef` (0..1, mutated per frame for the scene), the rail fill
- * (written straight to the DOM) and `activeAct`, which re-renders React only
- * when a threshold is crossed. Lenis smooths desktop wheel scrolling; touch
- * and reduced-motion users keep native scrolling.
+ * The perception story: an intro, then a 550vh runway whose sticky stage
+ * holds the scene (PerceptionWebGLScene, Part 2) and a frameless editorial
+ * overlay. One scrubbed ScrollTrigger drives everything: `progressRef` (0..1,
+ * mutated per frame for the scene), the rail fill (written straight to the
+ * DOM) and `activeAct`, which re-renders React only when a threshold is
+ * crossed. Lenis smooths desktop wheel scrolling; touch and reduced-motion
+ * users keep native scrolling.
+ *
+ * Desktop: full-bleed scene, overlay bottom-left, hairline rail on the right.
+ * Mobile: scene in the upper half, overlay in the lower half, no overlap.
  */
 export function SensoryScrollStory() {
   const runwayRef = useRef<HTMLDivElement>(null);
@@ -48,7 +78,8 @@ export function SensoryScrollStory() {
     const apply = (value: number) => {
       progressRef.current = value;
       const fill = railFillRef.current;
-      if (fill) fill.style.transform = `scaleX(${value})`;
+      // The fill meets each tick exactly where that act's framing settles.
+      if (fill) fill.style.transform = `scaleY(${focusPositionFromProgress(value) / LAST_ACT})`;
       const next = actFromProgress(value);
       if (next !== actRef.current) {
         actRef.current = next;
@@ -98,6 +129,7 @@ export function SensoryScrollStory() {
     return () => observer.disconnect();
   }, []);
 
+  // Through lenis.scrollTo while Lenis runs (desktop), natively otherwise.
   const jumpToAct = (act: StoryAct) => {
     const runway = runwayRef.current;
     if (!runway) return;
@@ -118,106 +150,117 @@ export function SensoryScrollStory() {
           How Parsory reads a webpage, layer by layer.
         </h2>
         <p className="mt-5 max-w-xl text-pretty text-[16px] leading-relaxed text-[#9BA3B3] sm:text-[17px]">
-          Five measurable layers, from the raw HTTP response to the files an agent can act on. Scroll to take a
-          page apart.
+          Five measurable layers, from the raw HTTP response to the files an agent can act on. Scroll through an
+          example scan.
         </p>
       </header>
 
       {/* Runway: its scroll distance is the story's timeline. */}
       <div ref={runwayRef} className="relative h-[460vh] bg-[#06060A] md:h-[550vh]">
-        <div className="sticky top-0 h-svh w-full overflow-hidden md:h-screen">
-          <PerceptionWebGLScene progressRef={progressRef} isVisible={isVisible} isMobile={isMobile} />
+        {/* Mobile: two rows under the navbar (scene, copy); the copy row never drops below half. */}
+        <div className="sticky top-0 grid h-svh w-full grid-rows-[minmax(0,1fr)_minmax(50%,max-content)] overflow-hidden pt-[var(--nav-height)] md:block md:h-screen md:pt-0">
+          <div className="relative min-h-0 md:absolute md:inset-0">
+            <PerceptionWebGLScene progressRef={progressRef} isVisible={isVisible} isMobile={isMobile} />
+          </div>
 
-          {/* Legibility scrims: left on desktop, bottom on mobile. Not frames. */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,#06060A_0%,#06060A_40%,rgba(6,6,10,0)_66%)] md:bg-[linear-gradient(90deg,#06060A_0%,rgba(6,6,10,0.9)_30%,rgba(6,6,10,0)_56%)]"
-          />
+          {/* Editorial overlay: frameless and transparent to the pointer (the rail opts back in). */}
+          <div className="pointer-events-none relative min-h-0 md:absolute md:inset-0 md:flex md:items-end">
+            <div className="mx-auto w-full max-w-7xl px-5 pb-14 sm:px-6 md:pb-[max(5.5rem,14vh)] md:[@media(max-height:560px)]:pb-14 lg:px-8">
+              <nav
+                aria-label="Story layers"
+                className="pointer-events-auto relative mb-1 md:absolute md:right-6 md:top-1/2 md:mb-0 md:-translate-y-1/2"
+              >
+                {/* Desktop: vertical hairline through the ticks, filled by the scrubbed progress. */}
+                <span
+                  aria-hidden="true"
+                  className="absolute bottom-[1.375rem] right-0 top-[1.375rem] hidden w-px bg-white/[0.08] md:block"
+                >
+                  <span
+                    ref={railFillRef}
+                    className="absolute inset-0 origin-top bg-[#F5F6FA]/45"
+                    style={{ transform: "scaleY(0)" }}
+                  />
+                </span>
+                <ol className="grid grid-cols-5 gap-2 md:flex md:flex-col md:gap-0">
+                  {STORY_ACTS.map((act, index) => {
+                    const active = index === activeAct;
+                    const past = index < activeAct;
+                    return (
+                      <li key={act.layer.id}>
+                        <button
+                          type="button"
+                          onClick={() => jumpToAct(index as StoryAct)}
+                          aria-current={active ? "step" : undefined}
+                          aria-label={`Go to layer ${act.layer.index}: ${act.layer.name}`}
+                          className="group flex h-11 w-full items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#6A5CFF]/80 md:w-auto md:justify-end md:gap-3 md:pl-2"
+                        >
+                          <span
+                            className={cn(
+                              "hidden font-mono text-[11px] tabular-nums transition-colors duration-300 md:inline",
+                              active ? "text-[#F5F6FA]" : "text-[#747C8F] group-hover:text-[#C9CEDB]",
+                            )}
+                          >
+                            {act.layer.index}
+                          </span>
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              "block h-px w-full transition-[scale,background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] md:w-6 md:origin-right",
+                              active
+                                ? "bg-[#F5F6FA] md:scale-x-100"
+                                : past
+                                  ? "bg-white/[0.62] md:scale-x-[0.4] md:bg-white/[0.38] md:group-hover:scale-x-[0.6]"
+                                  : "bg-white/[0.38] md:scale-x-[0.4] md:group-hover:scale-x-[0.6]",
+                            )}
+                          />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </nav>
 
-          <div className="relative mx-auto flex h-full w-full max-w-7xl flex-col px-5 pb-4 pt-[calc(var(--nav-height)+1.5rem)] sm:px-6 md:pb-6 lg:px-8">
-            <div className="flex min-h-0 flex-1 items-end pb-2 md:items-center md:pb-0">
-              <div className="grid w-full max-w-[34rem]">
+              <div className="relative isolate grid md:max-w-[min(36rem,42vw)]">
+                {/* The only legibility aid: a soft radial vignette, no box. */}
+                <div
+                  aria-hidden="true"
+                  className="absolute -inset-x-[22%] -inset-y-[30%] -z-10 hidden bg-[radial-gradient(closest-side,rgba(6,6,10,0.8),rgba(6,6,10,0.45)_55%,rgba(6,6,10,0))] md:block"
+                />
                 {STORY_ACTS.map((act, index) => {
                   const active = index === activeAct;
                   return (
                     <article
                       key={act.layer.id}
                       data-active={active}
+                      data-side={index < activeAct ? "before" : "after"}
                       aria-hidden={!active}
                       inert={!active}
-                      className="parsory-chapter"
+                      className="parsory-chapter self-start md:self-end"
                     >
-                      <p className="flex items-center gap-2.5 text-[13px] font-medium">
-                        <span className="font-mono tabular-nums text-[#7D8597]">
-                          {act.layer.index}
-                          <span className="text-[#4F5566]"> / 05</span>
-                        </span>
-                        <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: act.layer.accent }} />
-                        <span style={{ color: accentInk(act.layer.accent, 0.45) }}>{act.layer.name}</span>
-                      </p>
-                      <h3 className="mt-3 text-balance font-display text-[1.85rem] font-semibold leading-[1.06] tracking-[-0.035em] text-[#F5F6FA] sm:text-[2.5rem] lg:text-[3rem]">
-                        {act.headline}
+                      <p className="text-[13px] font-medium tabular-nums text-[#8E95A8]">{actCounter(act)}</p>
+                      <h3 className="mt-3 text-balance font-display md:mt-4 text-[length:clamp(2rem,4.2vw,3.75rem)] font-semibold leading-[1.04] tracking-[-0.035em] text-[#F5F6FA]">
+                        {headlineLines(act.headline).map((line) => (
+                          <span key={line} className="block">
+                            {line}
+                          </span>
+                        ))}
                       </h3>
-                      <p className="mt-3 max-w-[30rem] text-pretty text-[15px] leading-relaxed text-[#9BA3B3] md:mt-4 md:text-[17px]">
-                        <InlineCopy text={act.layer.summary} />
-                      </p>
-                      <p className="mt-4 flex items-baseline gap-3 border-t border-white/[0.07] pt-4 md:mt-6 md:pt-5">
-                        <span className="shrink-0 font-mono text-[1.5rem] font-medium tabular-nums tracking-[-0.02em] text-[#F5F6FA] md:text-[1.75rem]">
-                          {act.metric.value}
-                        </span>
-                        <span className="text-[13px] leading-snug text-[#9BA3B3]">
-                          <InlineCopy text={act.metric.label} />
-                        </span>
-                      </p>
-                      {index === LAST_ACT && (
-                        <ScanFocusButton className="group mt-5 inline-flex min-h-11 items-center gap-1.5 rounded-md text-[14px] font-medium text-[#D5DAE8] outline-none transition-colors duration-150 hover:text-[#F5F6FA] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80">
-                          Run this scan on your site
-                          <ArrowUp aria-hidden="true" className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-y-0.5" />
-                        </ScanFocusButton>
-                      )}
+                      <div className="mt-3 md:mt-5">
+                        <p className="max-w-[42ch] text-pretty text-[17px] leading-[1.55] text-[#B2B8C9]">
+                          <InlineCopy text={act.sentence} codeClassName="text-[#D5DAE8]" />
+                        </p>
+                        <StatLine stat={act.stat} />
+                      </div>
                     </article>
                   );
                 })}
               </div>
             </div>
-
-            <p className="sr-only" aria-live="polite">
-              {`Layer ${current.layer.index} of 05, ${current.layer.name}: ${current.headline}`}
-            </p>
-
-            <nav aria-label="Story layers" className="mt-4 shrink-0 md:mt-6">
-              <div className="relative h-px bg-white/[0.08]">
-                <span
-                  ref={railFillRef}
-                  className="absolute inset-0 origin-left bg-[#F5F6FA]/70"
-                  style={{ transform: "scaleX(0)" }}
-                />
-              </div>
-              <ol className="grid grid-cols-5 gap-1 sm:gap-2">
-                {STORY_ACTS.map((act, index) => {
-                  const active = index === activeAct;
-                  return (
-                    <li key={act.layer.id}>
-                      <button
-                        type="button"
-                        onClick={() => jumpToAct(index as StoryAct)}
-                        aria-current={active ? "step" : undefined}
-                        aria-label={`Go to layer ${act.layer.index}: ${act.layer.name}`}
-                        className={cn(
-                          "flex min-h-11 w-full items-center gap-2 rounded-md text-left text-[12px] font-medium outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#6A5CFF]/80",
-                          active ? "text-[#F5F6FA]" : "text-[#6B7385] hover:text-[#C9CEDB]",
-                        )}
-                      >
-                        <span className="font-mono text-[11px] tabular-nums">{act.layer.index}</span>
-                        <span className="hidden truncate sm:inline">{act.layer.name}</span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ol>
-              <p className="text-[11px] text-[#5F6678]">Figures from an illustrative site.</p>
-            </nav>
           </div>
+
+          <p className="sr-only" aria-live="polite">
+            {`Layer ${current.layer.index} of 05, ${current.layer.name}: ${current.headline}`}
+          </p>
         </div>
       </div>
     </>
