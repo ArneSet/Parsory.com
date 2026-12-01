@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { STORY_LAYER_COUNT } from "@/components/scanner/sensory-story/choreography";
 import type { StackFrame } from "@/components/three/sensory/frame";
 import type { StackGeometries } from "@/components/three/sensory/geometry";
-import { RENDER_ORDER } from "@/components/three/sensory/stackLayout";
+import { RENDER_ORDER, STRATUM_SLOT } from "@/components/three/sensory/stackLayout";
 import {
   BAND_FRAGMENT,
   BAND_VERTEX,
@@ -24,7 +24,12 @@ interface GlassStratumProps {
   children?: ReactNode;
 }
 
-/** One translucent glass layer; children (artifacts, labels) ride along with it. */
+/**
+ * One translucent glass layer; children (artifacts, labels) ride along with
+ * it. The rounded side band is drawn in two passes around the cap: its back
+ * faces (the far walls, seen through the glass) first, its front faces (the
+ * near walls) after — so the far walls never paint over the top face.
+ */
 export function GlassStratum({
   index,
   accent,
@@ -37,15 +42,17 @@ export function GlassStratum({
   const bandRef = useRef<THREE.ShaderMaterial>(null);
 
   const capUniforms = useMemo(() => createCapUniforms(accent, index), [accent, index]);
+  // Shared by both band passes, so one update drives the whole rim.
   const bandUniforms = useMemo(() => createBandUniforms(accent), [accent]);
 
   const isBaseplate = index === STORY_LAYER_COUNT - 1;
   const order = RENDER_ORDER.stratum(index);
+  const bandScale: [number, number, number] = [1, isBaseplate ? 1.8 : 1, 1];
 
   useFrame(() => {
     const frame = frameRef.current;
     const focus = frame.focus[index] ?? 0;
-    // While compact, the lower strata recede so the stack reads as one card.
+    // While compact, the lower strata recede so the stack reads as one slab.
     const presence = index === 0 ? 1 : 0.35 + 0.65 * frame.explode;
 
     const group = groupRef.current;
@@ -76,7 +83,24 @@ export function GlassStratum({
 
   return (
     <group ref={groupRef}>
-      <mesh geometry={geometries.cap} renderOrder={order} frustumCulled={false}>
+      <mesh
+        geometry={geometries.band}
+        renderOrder={order + STRATUM_SLOT.bandBack}
+        scale={bandScale}
+        frustumCulled={false}
+      >
+        <shaderMaterial
+          uniforms={bandUniforms}
+          vertexShader={BAND_VERTEX}
+          fragmentShader={BAND_FRAGMENT}
+          side={THREE.BackSide}
+          transparent
+          premultipliedAlpha
+          depthTest={false}
+          depthWrite={false}
+        />
+      </mesh>
+      <mesh geometry={geometries.cap} renderOrder={order + STRATUM_SLOT.cap} frustumCulled={false}>
         <shaderMaterial
           ref={capRef}
           uniforms={capUniforms}
@@ -90,8 +114,8 @@ export function GlassStratum({
       </mesh>
       <mesh
         geometry={geometries.band}
-        renderOrder={order + 1}
-        scale={[1, isBaseplate ? 1.8 : 1, 1]}
+        renderOrder={order + STRATUM_SLOT.bandFront}
+        scale={bandScale}
         frustumCulled={false}
       >
         <shaderMaterial
@@ -99,7 +123,7 @@ export function GlassStratum({
           uniforms={bandUniforms}
           vertexShader={BAND_VERTEX}
           fragmentShader={BAND_FRAGMENT}
-          side={THREE.DoubleSide}
+          side={THREE.FrontSide}
           transparent
           premultipliedAlpha
           depthTest={false}

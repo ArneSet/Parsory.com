@@ -3,27 +3,43 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ArrowRight, LayoutDashboard, LogIn, LogOut } from "lucide-react";
+import { ChevronDown, LogOut } from "lucide-react";
 import { ParsoryRibbonLogo } from "@/components/brand/ParsoryRibbonLogo";
 import { useAuthModal } from "@/hooks/useAuthModal";
 import { cn } from "@/lib/utils/cn";
 
-type NavKey = "scanner" | "history" | "projects" | "api";
+type NavKey = "scanner" | "index" | "api-docs" | "dashboard";
+type WorkspaceTab = "projects" | "history" | "api-keys";
 
-const NAV_ITEMS: ReadonlyArray<{ key: NavKey; label: string; href: string }> = [
+interface NavItem {
+  key: NavKey;
+  label: string;
+  href: string;
+  signedInOnly?: boolean;
+}
+
+const NAV_ITEMS: readonly NavItem[] = [
   { key: "scanner", label: "Scanner", href: "/" },
-  { key: "history", label: "History", href: "/dashboard?tab=history" },
-  { key: "projects", label: "Projects", href: "/dashboard?tab=projects" },
-  { key: "api", label: "API", href: "/api-docs" },
+  { key: "index", label: "Public Index", href: "/#public-index" },
+  { key: "api-docs", label: "API Docs", href: "/api-docs" },
+  { key: "dashboard", label: "Dashboard", href: "/dashboard", signedInOnly: true },
+];
+
+const WORKSPACE_LINKS: ReadonlyArray<{ tab: WorkspaceTab; label: string; href: string }> = [
+  { tab: "projects", label: "Projects", href: "/dashboard?tab=projects" },
+  { tab: "history", label: "Scan History", href: "/dashboard?tab=history" },
+  { tab: "api-keys", label: "API Keys", href: "/dashboard?tab=api-keys" },
 ];
 
 const MOBILE_DRAWER_ID = "parsory-mobile-nav";
+const ACCOUNT_MENU_ID = "parsory-account-menu";
 
 /**
- * Maps the current route (+ dashboard `?tab=`) to the highlighted nav item.
- * `/dashboard` without a tab is the Projects view (DashboardClient default).
+ * Route -> highlighted top-level item. Every /dashboard tab (including
+ * ?tab=api-keys) lights "Dashboard"; "API Docs" is reserved for /api-docs.
+ * "Public Index" is an in-page anchor and never claims the active state.
  */
-function resolveActiveNav(pathname: string, tab: string | null): NavKey | null {
+function resolveActiveNav(pathname: string): NavKey | null {
   if (
     pathname === "/" ||
     pathname.startsWith("/scan/") ||
@@ -32,90 +48,19 @@ function resolveActiveNav(pathname: string, tab: string | null): NavKey | null {
   ) {
     return "scanner";
   }
-  if (pathname === "/dashboard" || pathname.startsWith("/dashboard/")) {
-    if (tab === "history") return "history";
-    if (tab === "api-keys") return "api";
-    return "projects";
-  }
-  if (pathname.startsWith("/api-docs")) return "api";
+  if (pathname === "/dashboard" || pathname.startsWith("/dashboard/")) return "dashboard";
+  if (pathname === "/api-docs" || pathname.startsWith("/api-docs/")) return "api-docs";
   return null;
 }
 
-interface NavLinksProps {
-  pathname: string;
-  tab: string | null;
-  variant: "pill" | "drawer";
-  onNavigate?: () => void;
+/** `/dashboard` without a tab renders the Projects view (DashboardWorkspace default). */
+function resolveWorkspaceTab(pathname: string, tab: string | null): WorkspaceTab | null {
+  if (pathname !== "/dashboard") return null;
+  if (tab === "history" || tab === "api-keys") return tab;
+  return "projects";
 }
 
-function NavLinks({ pathname, tab, variant, onNavigate }: NavLinksProps) {
-  const active = resolveActiveNav(pathname, tab);
-
-  return NAV_ITEMS.map((item) => {
-    const isActive = item.key === active;
-
-    if (variant === "drawer") {
-      return (
-        <Link
-          key={item.key}
-          href={item.href}
-          onClick={onNavigate}
-          aria-current={isActive ? "page" : undefined}
-          className={cn(
-            "group flex items-center justify-between rounded-xl border px-4 py-3 text-[15px] font-medium transition-colors duration-200",
-            isActive
-              ? "border-[#6A5CFF]/45 bg-[linear-gradient(135deg,rgba(106,92,255,0.24),rgba(168,85,247,0.14))] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-              : "border-transparent text-[#9BA3B3] hover:bg-white/[0.04] hover:text-[#E6E9F5]",
-          )}
-        >
-          <span>{item.label}</span>
-          {isActive ? (
-            <span className="h-2 w-2 rounded-full bg-[#A855F7] shadow-[0_0_10px_2px_rgba(168,85,247,0.7)]" />
-          ) : (
-            <ArrowRight className="h-4 w-4 -translate-x-1 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-60" />
-          )}
-        </Link>
-      );
-    }
-
-    return (
-      <Link
-        key={item.key}
-        href={item.href}
-        onClick={onNavigate}
-        aria-current={isActive ? "page" : undefined}
-        className={cn(
-          "relative rounded-full px-4 py-1.5 text-sm font-medium outline-none transition-all duration-300 focus-visible:ring-2 focus-visible:ring-[#A855F7]/70",
-          isActive
-            ? "bg-[linear-gradient(135deg,#6A5CFF_0%,#8B5CF6_55%,#A855F7_100%)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_0_0_1px_rgba(168,85,247,0.35),0_6px_22px_-6px_rgba(106,92,255,0.85),0_0_32px_-10px_rgba(168,85,247,0.8)]"
-            : "text-[#9BA3B3] hover:bg-white/[0.05] hover:text-[#E6E9F5]",
-        )}
-      >
-        {item.label}
-      </Link>
-    );
-  });
-}
-
-function SearchAwareNavLinks(props: Omit<NavLinksProps, "tab">) {
-  const searchParams = useSearchParams();
-  return <NavLinks {...props} tab={searchParams.get("tab")} />;
-}
-
-/**
- * `useSearchParams()` must sit under a Suspense boundary so the rest of the
- * navbar can prerender. The fallback resolves the active item from the
- * pathname alone, so there is no flash of an un-highlighted pill.
- */
-function ResolvedNavLinks(props: Omit<NavLinksProps, "tab">) {
-  return (
-    <Suspense fallback={<NavLinks {...props} tab={null} />}>
-      <SearchAwareNavLinks {...props} />
-    </Suspense>
-  );
-}
-
-function AvatarTile({ size = 32 }: { size?: number }) {
+function AvatarTile({ size = 28 }: { size?: number }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
@@ -124,15 +69,180 @@ function AvatarTile({ size = 32 }: { size?: number }) {
       aria-hidden="true"
       width={size}
       height={size}
-      className="block shrink-0 rounded-[28%] shadow-[0_4px_14px_-4px_rgba(168,85,247,0.6)]"
+      className="block shrink-0 rounded-[28%]"
       style={{ width: size, height: size }}
     />
   );
 }
 
+/* -------------------------------------------------------------------------- */
+/* Workspace links (need ?tab=, so they live under a Suspense boundary)       */
+/* -------------------------------------------------------------------------- */
+
+interface WorkspaceLinksProps {
+  pathname: string;
+  variant: "menu" | "drawer";
+  onNavigate?: () => void;
+}
+
+function WorkspaceLinkList({ pathname, tab, variant, onNavigate }: WorkspaceLinksProps & { tab: string | null }) {
+  const active = resolveWorkspaceTab(pathname, tab);
+  return WORKSPACE_LINKS.map((link) => {
+    const isActive = link.tab === active;
+    return (
+      <Link
+        key={link.tab}
+        href={link.href}
+        onClick={onNavigate}
+        aria-current={isActive ? "page" : undefined}
+        className={cn(
+          "flex items-center justify-between rounded-lg px-3 text-[13px] font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80",
+          variant === "menu" ? "h-9" : "min-h-11",
+          isActive
+            ? "bg-white/[0.07] text-[#F3F4F8]"
+            : "text-[#9BA3B3] hover:bg-white/[0.04] hover:text-[#E6E9F5]",
+        )}
+      >
+        {link.label}
+        {isActive && <span aria-hidden="true" className="h-1 w-1 rounded-full bg-[#F3F4F8]" />}
+      </Link>
+    );
+  });
+}
+
+function SearchAwareWorkspaceLinks(props: WorkspaceLinksProps) {
+  const searchParams = useSearchParams();
+  return <WorkspaceLinkList {...props} tab={searchParams.get("tab")} />;
+}
+
+/**
+ * `useSearchParams()` must sit under Suspense so the rest of the navbar can
+ * prerender; the fallback resolves the tab from the pathname alone.
+ */
+function WorkspaceLinks(props: WorkspaceLinksProps) {
+  return (
+    <Suspense fallback={<WorkspaceLinkList {...props} tab={null} />}>
+      <SearchAwareWorkspaceLinks {...props} />
+    </Suspense>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Desktop account menu (disclosure pattern)                                  */
+/* -------------------------------------------------------------------------- */
+
+function AccountMenu({
+  email,
+  pathname,
+  onSignOut,
+}: {
+  email: string;
+  pathname: string;
+  onSignOut: () => void;
+}) {
+  // Like the drawer, the menu remembers the route it opened on, so any
+  // navigation closes it without a setState-in-effect.
+  const [openedOnPath, setOpenedOnPath] = useState<string | null>(null);
+  const isOpen = openedOnPath !== null && openedOnPath === pathname;
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpenedOnPath(null);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpenedOnPath(null);
+        buttonRef.current?.focus();
+      }
+    };
+    const onFocusIn = (event: FocusEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpenedOnPath(null);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("focusin", onFocusIn);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("focusin", onFocusIn);
+    };
+  }, [isOpen]);
+
+  const close = () => setOpenedOnPath(null);
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={() => setOpenedOnPath(isOpen ? null : pathname)}
+        aria-expanded={isOpen}
+        aria-controls={ACCOUNT_MENU_ID}
+        className={cn(
+          "flex h-9 items-center gap-2 rounded-lg border pl-1 pr-2 text-[13px] font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80",
+          isOpen
+            ? "border-white/[0.14] bg-white/[0.06] text-[#F3F4F8]"
+            : "border-white/[0.08] text-[#C9CEDB] hover:border-white/[0.14] hover:text-[#F3F4F8]",
+        )}
+      >
+        <AvatarTile size={26} />
+        <span className="hidden max-w-[11rem] truncate lg:inline">{email}</span>
+        <span className="sr-only lg:hidden">Account menu</span>
+        <ChevronDown
+          aria-hidden="true"
+          className={cn("h-3.5 w-3.5 text-[#9BA3B3] transition-transform duration-200", isOpen && "rotate-180")}
+        />
+      </button>
+
+      <div
+        id={ACCOUNT_MENU_ID}
+        inert={!isOpen}
+        className={cn(
+          "absolute right-0 top-[calc(100%+0.5rem)] w-64 origin-top-right rounded-xl border border-white/[0.08] bg-[#101018] p-1.5 shadow-[0_18px_44px_-16px_rgba(0,0,0,0.85)] transition-[opacity,transform] duration-150 ease-out",
+          isOpen ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-1 opacity-0",
+        )}
+      >
+        <p className="truncate px-3 pb-2 pt-1.5 font-mono text-[11px] text-[#7D8597]" title={email}>
+          {email}
+        </p>
+        <nav aria-label="Workspace" className="flex flex-col gap-0.5 border-t border-white/[0.06] pt-1.5">
+          <WorkspaceLinks pathname={pathname} variant="menu" onNavigate={close} />
+        </nav>
+        <div className="mt-1.5 border-t border-white/[0.06] pt-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              close();
+              onSignOut();
+            }}
+            className="flex h-9 w-full items-center gap-2 rounded-lg px-3 text-left text-[13px] font-medium text-[#9BA3B3] outline-none transition-colors duration-150 hover:bg-white/[0.04] hover:text-[#FB7185] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
+          >
+            <LogOut aria-hidden="true" className="h-3.5 w-3.5" />
+            Sign out
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Navbar                                                                     */
+/* -------------------------------------------------------------------------- */
+
+/** Fades the account controls in when a session resolves after first paint. */
+const SESSION_SWAP_IN = "animate-[parsory-fade-in_220ms_ease-out] motion-reduce:animate-none";
+
 export function TopNavbar() {
   const pathname = usePathname();
-  const { user, isLoading, openAuthModal, logout } = useAuthModal();
+  // First paint always shows a crisp "Sign in" (no skeleton pill); a session
+  // that resolves afterwards swaps in the account controls.
+  const { user, openAuthModal, logout } = useAuthModal();
+  const active = resolveActiveNav(pathname);
+  const items = NAV_ITEMS.filter((item) => !item.signedInOnly || Boolean(user));
 
   // The drawer remembers which route it was opened on, so any navigation
   // closes it implicitly (no setState-in-effect needed).
@@ -166,78 +276,64 @@ export function TopNavbar() {
   }, [isDrawerOpen]);
 
   return (
-    <header className="sticky top-0 z-50 flex h-[4.5rem] items-center px-3 sm:px-5">
-      {/* Floating obsidian glass bar */}
-      <div className="parsory-glass parsory-specular relative mx-auto flex h-14 w-full max-w-7xl items-center justify-between rounded-2xl pl-3.5 pr-2 sm:pl-5 sm:pr-2.5">
+    <header className="sticky top-0 z-50 h-14">
+      {/*
+        Blur lives on its own layer: backdrop-filter on the header itself would
+        make it the containing block for the drawer's fixed backdrop.
+      */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 -z-10 border-b border-white/[0.06] bg-[#09090F]/[0.82] backdrop-blur-md"
+      />
+      <div className="mx-auto flex h-full w-full max-w-7xl items-center gap-6 px-4 sm:px-6">
         <Link
           href="/"
           aria-label="Parsory — Home"
-          className="relative z-10 -ml-1 flex items-center rounded-lg px-1 py-1 outline-none focus-visible:ring-2 focus-visible:ring-[#A855F7]/70"
+          className="-ml-1 flex min-h-11 shrink-0 items-center rounded-md px-1 outline-none focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
         >
-          <ParsoryRibbonLogo size={30} showWordmark />
+          <ParsoryRibbonLogo size={26} showWordmark />
         </Link>
 
-        {/* Centered floating navigation pill (md+) */}
-        <nav
-          aria-label="Primary"
-          className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-0.5 rounded-full border border-white/[0.07] bg-[rgba(11,11,18,0.55)] p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),inset_0_-1px_0_rgba(0,0,0,0.4)] md:flex"
-        >
-          <ResolvedNavLinks pathname={pathname} variant="pill" />
+        <nav aria-label="Primary" className="hidden items-center gap-0.5 md:flex">
+          {items.map((item) => {
+            const isActive = item.key === active;
+            return (
+              <Link
+                key={item.key}
+                href={item.href}
+                aria-current={isActive ? "page" : undefined}
+                className={cn(
+                  "inline-flex h-8 items-center rounded-md px-3 text-[13px] font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80",
+                  isActive
+                    ? "bg-white/[0.07] text-[#F3F4F8]"
+                    : "text-[#9BA3B3] hover:bg-white/[0.04] hover:text-[#E6E9F5]",
+                )}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
         </nav>
 
-        <div className="relative z-10 flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2">
           {/* Desktop auth controls */}
-          <div className="hidden items-center gap-2 md:flex">
-            {isLoading ? (
-              <div
-                aria-hidden="true"
-                className="h-10 w-28 animate-pulse rounded-xl border border-white/[0.06] bg-white/[0.04]"
-              />
-            ) : user ? (
-              <>
-                <Link
-                  href="/dashboard"
-                  title={user.email}
-                  className="group flex h-10 items-center gap-2.5 rounded-xl border border-white/[0.08] bg-white/[0.03] pl-1 pr-1 text-sm font-medium text-[#E6E9F5] outline-none transition-colors hover:border-[#6A5CFF]/50 hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:ring-[#A855F7]/70 lg:pr-3.5"
-                >
-                  <AvatarTile size={32} />
-                  <span className="hidden max-w-[160px] truncate lg:inline">
-                    {user.email}
-                  </span>
-                  <span className="sr-only lg:hidden">Open dashboard</span>
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => void logout()}
-                  title="Sign out"
-                  aria-label="Sign out"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-[#9BA3B3] outline-none transition-colors hover:border-[#F43F5E]/50 hover:text-[#E6E9F5] focus-visible:ring-2 focus-visible:ring-[#A855F7]/70"
-                >
-                  <LogOut className="h-4 w-4" />
-                </button>
-              </>
+          <div className="hidden items-center md:flex">
+            {user ? (
+              <div className={SESSION_SWAP_IN}>
+                <AccountMenu email={user.email} pathname={pathname} onSignOut={() => void logout()} />
+              </div>
             ) : (
               <button
                 type="button"
                 onClick={() => openAuthModal()}
-                className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.04] px-4 text-sm font-medium text-[#E6E9F5] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] outline-none transition-all hover:border-[#6A5CFF]/60 hover:bg-[#6A5CFF]/10 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_0_24px_-6px_rgba(106,92,255,0.6)] focus-visible:ring-2 focus-visible:ring-[#A855F7]/70"
+                className="inline-flex h-9 items-center rounded-lg border border-white/[0.1] px-3.5 text-[13px] font-medium text-[#E6E9F5] outline-none transition-colors duration-150 hover:border-white/[0.2] hover:bg-white/[0.05] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
               >
-                <LogIn className="h-4 w-4 text-[#A855F7]" />
-                <span>Sign In</span>
+                Sign in
               </button>
             )}
           </div>
 
-          {/* Mobile: avatar hint + animated hamburger */}
-          {user && !isLoading && (
-            <Link
-              href="/dashboard"
-              aria-label="Open dashboard"
-              className="rounded-[10px] md:hidden"
-            >
-              <AvatarTile size={34} />
-            </Link>
-          )}
+          {/* Mobile hamburger */}
           <button
             ref={toggleRef}
             type="button"
@@ -246,29 +342,21 @@ export function TopNavbar() {
             aria-controls={MOBILE_DRAWER_ID}
             aria-label={isDrawerOpen ? "Close navigation menu" : "Open navigation menu"}
             className={cn(
-              "relative inline-flex h-10 w-10 items-center justify-center rounded-xl border outline-none transition-colors duration-300 focus-visible:ring-2 focus-visible:ring-[#A855F7]/70 md:hidden",
-              isDrawerOpen
-                ? "border-[#6A5CFF]/50 bg-[#6A5CFF]/15 text-white"
-                : "border-white/[0.1] bg-white/[0.04] text-[#E6E9F5]",
+              "-mr-1.5 inline-flex h-11 w-11 items-center justify-center rounded-lg outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80 md:hidden",
+              isDrawerOpen ? "bg-white/[0.07] text-[#F3F4F8]" : "text-[#C9CEDB] hover:text-[#F3F4F8]",
             )}
           >
-            <span aria-hidden="true" className="relative block h-3.5 w-[18px]">
+            <span aria-hidden="true" className="relative block h-3 w-[18px]">
               <span
                 className={cn(
                   "absolute left-0 top-0 h-[1.5px] w-full rounded-full bg-current transition-transform duration-300 ease-[cubic-bezier(0.65,0,0.35,1)]",
-                  isDrawerOpen && "translate-y-[6.25px] rotate-45",
-                )}
-              />
-              <span
-                className={cn(
-                  "absolute left-0 top-1/2 h-[1.5px] w-full -translate-y-1/2 rounded-full bg-current transition-all duration-200",
-                  isDrawerOpen && "scale-x-0 opacity-0",
+                  isDrawerOpen && "translate-y-[5.25px] rotate-45",
                 )}
               />
               <span
                 className={cn(
                   "absolute bottom-0 left-0 h-[1.5px] w-full rounded-full bg-current transition-transform duration-300 ease-[cubic-bezier(0.65,0,0.35,1)]",
-                  isDrawerOpen && "-translate-y-[6.25px] -rotate-45",
+                  isDrawerOpen && "-translate-y-[5.25px] -rotate-45",
                 )}
               />
             </span>
@@ -281,79 +369,78 @@ export function TopNavbar() {
         aria-hidden="true"
         onClick={closeDrawer}
         className={cn(
-          "fixed inset-x-0 bottom-0 top-[4.5rem] -z-10 bg-[rgba(11,11,18,0.6)] backdrop-blur-[3px] transition-opacity duration-300 md:hidden",
+          "fixed inset-x-0 bottom-0 top-14 bg-[#09090F]/70 transition-opacity duration-200 md:hidden",
           isDrawerOpen ? "opacity-100" : "pointer-events-none opacity-0",
         )}
       />
 
-      {/* Mobile obsidian glass drawer */}
+      {/* Mobile drawer: flush sheet under the bar */}
       <div
         id={MOBILE_DRAWER_ID}
         inert={!isDrawerOpen}
         className={cn(
-          "absolute inset-x-3 top-[calc(100%-0.25rem)] origin-top transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:inset-x-5 md:hidden",
-          isDrawerOpen
-            ? "translate-y-0 scale-100 opacity-100"
-            : "pointer-events-none -translate-y-2 scale-[0.98] opacity-0",
+          "absolute inset-x-0 top-full border-b border-white/[0.06] bg-[#09090F] transition-[opacity,transform] duration-200 ease-out md:hidden",
+          isDrawerOpen ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-1 opacity-0",
         )}
       >
-        <div className="parsory-glass-strong parsory-specular rounded-2xl p-2">
-          <nav aria-label="Mobile" className="flex flex-col gap-1">
-            <ResolvedNavLinks
-              pathname={pathname}
-              variant="drawer"
-              onNavigate={closeDrawer}
-            />
+        <div className="mx-auto max-w-7xl px-4 pb-4 pt-2 sm:px-6">
+          <nav aria-label="Mobile" className="flex flex-col gap-0.5">
+            {items.map((item) => {
+              const isActive = item.key === active;
+              return (
+                <Link
+                  key={item.key}
+                  href={item.href}
+                  onClick={closeDrawer}
+                  aria-current={isActive ? "page" : undefined}
+                  className={cn(
+                    "flex min-h-11 items-center rounded-lg px-3 text-[15px] font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80",
+                    isActive
+                      ? "bg-white/[0.07] text-[#F3F4F8]"
+                      : "text-[#9BA3B3] hover:bg-white/[0.04] hover:text-[#E6E9F5]",
+                  )}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
           </nav>
 
-          <div className="parsory-hairline mx-2 my-2 opacity-50" />
-
-          {isLoading ? (
-            <div
-              aria-hidden="true"
-              className="h-12 animate-pulse rounded-xl bg-white/[0.04]"
-            />
-          ) : user ? (
-            <div className="flex items-center gap-2">
-              <Link
-                href="/dashboard"
-                onClick={closeDrawer}
-                className="flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] p-1.5 pr-3 text-sm font-medium text-[#E6E9F5] transition-colors hover:border-[#6A5CFF]/50"
-              >
-                <AvatarTile size={36} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate">{user.email}</span>
-                  <span className="flex items-center gap-1 text-xs text-[#9BA3B3]">
-                    <LayoutDashboard className="h-3 w-3" />
-                    Dashboard
-                  </span>
-                </span>
-              </Link>
+          <div className="mt-2 border-t border-white/[0.06] pt-2">
+            {user ? (
+              <div className={SESSION_SWAP_IN}>
+                <p className="flex min-h-11 items-center gap-2.5 truncate px-3 font-mono text-[12px] text-[#7D8597]">
+                  <AvatarTile size={24} />
+                  <span className="truncate">{user.email}</span>
+                </p>
+                <nav aria-label="Workspace (mobile)" className="flex flex-col gap-0.5">
+                  <WorkspaceLinks pathname={pathname} variant="drawer" onNavigate={closeDrawer} />
+                </nav>
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeDrawer();
+                    void logout();
+                  }}
+                  className="mt-0.5 flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-[15px] font-medium text-[#9BA3B3] outline-none transition-colors duration-150 hover:bg-white/[0.04] hover:text-[#FB7185] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
+                >
+                  <LogOut aria-hidden="true" className="h-4 w-4" />
+                  Sign out
+                </button>
+              </div>
+            ) : (
               <button
                 type="button"
                 onClick={() => {
                   closeDrawer();
-                  void logout();
+                  openAuthModal();
                 }}
-                aria-label="Sign out"
-                className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-[#9BA3B3] transition-colors hover:border-[#F43F5E]/50 hover:text-[#E6E9F5]"
+                className="flex min-h-11 w-full items-center justify-center rounded-lg border border-white/[0.1] text-[15px] font-medium text-[#E6E9F5] outline-none transition-colors duration-150 hover:border-white/[0.2] hover:bg-white/[0.05] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
               >
-                <LogOut className="h-4 w-4" />
+                Sign in
               </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                closeDrawer();
-                openAuthModal();
-              }}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[linear-gradient(135deg,#6A5CFF,#A855F7)] text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_10px_30px_-10px_rgba(106,92,255,0.8)] transition-transform active:scale-[0.99]"
-            >
-              <LogIn className="h-4 w-4" />
-              Sign In
-            </button>
-          )}
+            )}
+          </div>
         </div>
       </div>
     </header>

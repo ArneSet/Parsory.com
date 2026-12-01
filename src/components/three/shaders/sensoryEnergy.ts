@@ -23,11 +23,19 @@ export const BEAM_VERTEX = /* glsl */ `
   }
 `;
 
+/*
+ * The laser is drawn as one segment per gap between strata (so each plate
+ * can be composited *over* the light below it). uSegStart/uSegEnd map a
+ * segment's local 0..1 height onto the full beam, keeping fades and flow
+ * continuous across segments.
+ */
 export const BEAM_FRAGMENT = /* glsl */ `
   uniform float uTime;
   uniform float uIntensity;
   uniform float uFalloff;
   uniform float uCore;
+  uniform float uSegStart;
+  uniform float uSegEnd;
 
   varying vec3 vWorldPos;
   varying vec3 vNormalW;
@@ -43,12 +51,13 @@ export const BEAM_FRAGMENT = /* glsl */ `
     float facing = abs(dot(normalize(vNormalW), viewH));
     float profile = pow(facing, uFalloff);
 
-    float base = smoothstep(0.0, 0.04, vY);
-    float top = 1.0 - smoothstep(0.62, 1.0, vY);
-    float flow = 0.72 + 0.28 * sin(vY * 46.0 - uTime * 7.5) * sin(vY * 17.0 - uTime * 3.3 + 1.7);
+    float y = mix(uSegStart, uSegEnd, vY);
+    float base = smoothstep(0.0, 0.04, y);
+    float top = 1.0 - smoothstep(0.62, 1.0, y);
+    float flow = 0.72 + 0.28 * sin(y * 46.0 - uTime * 7.5) * sin(y * 17.0 - uTime * 3.3 + 1.7);
 
     vec3 color = mix(EMBER, GOLD, profile) + vec3(1.0, 0.96, 0.88) * pow(facing, 14.0) * uCore;
-    vec3 light = color * profile * base * top * flow * uIntensity;
+    vec3 light = min(color * profile * base * top * flow * uIntensity, vec3(1.0));
     gl_FragColor = vec4(light, max(light.r, max(light.g, light.b)) * 0.35);
   }
 `;
@@ -163,6 +172,8 @@ export function createBeamUniforms(falloff: number, core: number) {
     uIntensity: { value: 0 },
     uFalloff: { value: falloff },
     uCore: { value: core },
+    uSegStart: { value: 0 },
+    uSegEnd: { value: 1 },
   };
 }
 

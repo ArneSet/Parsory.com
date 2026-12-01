@@ -1,42 +1,33 @@
 import type { ReactNode } from "react";
-import { Gauge, Globe, KeyRound, ScanLine } from "lucide-react";
 import { getScoreTier } from "@/components/score/score-tier";
-import { PANEL_CLASS } from "@/components/ui/panel";
-import { cn } from "@/lib/utils/cn";
 import type { ApiKeySummary, ProjectSummary, ScanResult } from "@/types/scan";
 
 /** API page size used by the dashboard history fetch. */
 const HISTORY_LIMIT = 50;
 
-interface KpiTileProps {
+interface KpiCellProps {
   label: string;
-  icon: ReactNode;
   value: ReactNode;
   detail: ReactNode;
   loaded: boolean;
   footer?: ReactNode;
 }
 
-function KpiTile({ label, icon, value, detail, loaded, footer }: KpiTileProps) {
+function KpiCell({ label, value, detail, loaded, footer }: KpiCellProps) {
   return (
-    <div className={cn(PANEL_CLASS, "flex flex-col p-4 sm:p-5")}>
-      <p className="flex min-w-0 items-center gap-2 text-xs font-medium text-[#C9CEDB]">
-        <span aria-hidden="true" className="shrink-0">
-          {icon}
-        </span>
-        <span className="truncate">{label}</span>
-      </p>
-      {loaded ? (
-        <p className="parsory-tabular mt-3 font-mono text-[1.75rem] font-semibold leading-none tracking-[-0.03em] text-[#E6E9F5] sm:text-[2rem]">
-          {value}
-        </p>
-      ) : (
-        <span aria-hidden="true" className="mt-3 block h-8 w-16 animate-pulse rounded-lg bg-white/[0.06] motion-reduce:animate-none" />
-      )}
-      <div className="mt-auto pt-3">
+    <div className="flex min-w-0 flex-col bg-[#101018] px-4 py-4 sm:px-5">
+      <dt className="truncate font-mono text-[10px] uppercase tracking-[0.12em] text-[#7D8597]">{label}</dt>
+      <dd className="mt-2 flex min-w-0 flex-1 flex-col">
+        {loaded ? (
+          <span className="parsory-tabular font-mono text-2xl font-semibold leading-none tracking-[-0.03em] text-[#F3F4F8] sm:text-[1.75rem]">
+            {value}
+          </span>
+        ) : (
+          <span aria-hidden="true" className="block h-7 w-14 rounded-md bg-white/[0.05]" />
+        )}
         {footer}
-        <p className="mt-2 truncate text-[11px] text-[#9BA3B3]">{loaded ? detail : "Loading…"}</p>
-      </div>
+        <span className="mt-2 truncate text-[11px] text-[#9BA3B3]">{loaded ? detail : "Loading…"}</span>
+      </dd>
     </div>
   );
 }
@@ -48,7 +39,7 @@ interface DashboardKpisProps {
   loaded: boolean;
 }
 
-/** Top-line workspace telemetry: four stat tiles with tabular figures. */
+/** Top-line workspace telemetry as one flat, hairline-divided stat row. */
 export function DashboardKpis({ projects, scans, apiKeys, loaded }: DashboardKpisProps) {
   const weekly = projects.filter((project) => project.scanFrequency === "weekly").length;
 
@@ -73,34 +64,27 @@ export function DashboardKpis({ projects, scans, apiKeys, loaded }: DashboardKpi
   const revokedKeys = apiKeys.length - activeKeys;
 
   return (
-    <section aria-label="Workspace summary" className="mt-7 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-      <KpiTile
-        label="Monitored Domains"
-        icon={<Globe className="h-4 w-4 text-[#A9A1FF]" />}
-        value={projects.length}
-        detail={`${weekly} on weekly cadence`}
-        loaded={loaded}
-      />
-      <KpiTile
-        label="Avg Readability Score"
-        icon={<Gauge className="h-4 w-4 text-[#A9A1FF]" />}
+    <dl
+      aria-label="Workspace summary"
+      className="mt-7 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.06] lg:grid-cols-4"
+    >
+      <KpiCell label="Monitored domains" value={projects.length} detail={`${weekly} on weekly cadence`} loaded={loaded} />
+      <KpiCell
+        label="Avg readability"
         value={
           average === null ? (
-            <span className="text-[#9BA3B3]">&mdash;</span>
+            <span className="text-[#7D8597]">&mdash;</span>
           ) : (
             <>
               {average}
-              <span className="ml-1 text-sm font-normal text-[#9BA3B3]">/100</span>
+              <span className="ml-1 text-sm font-normal text-[#7D8597]">/100</span>
             </>
           )
         }
         footer={
           averageTier && average !== null ? (
-            <span aria-hidden="true" className="block h-1 overflow-hidden rounded-full" style={{ backgroundColor: `${averageTier.accent}26` }}>
-              <span
-                className="block h-full rounded-full"
-                style={{ width: `${average}%`, backgroundColor: averageTier.accent, boxShadow: `0 0 8px ${averageTier.accent}` }}
-              />
+            <span aria-hidden="true" className="mt-2.5 block h-1 overflow-hidden rounded-full bg-white/[0.07]">
+              <span className="block h-full rounded-full" style={{ width: `${average}%`, backgroundColor: averageTier.accent }} />
             </span>
           ) : undefined
         }
@@ -111,25 +95,23 @@ export function DashboardKpis({ projects, scans, apiKeys, loaded }: DashboardKpi
         }
         loaded={loaded}
       />
-      <KpiTile
-        label="Total Scans"
-        icon={<ScanLine className="h-4 w-4 text-[#A9A1FF]" />}
+      <KpiCell
+        label="Total scans"
         value={
           <>
             {scans.length}
-            {scans.length >= HISTORY_LIMIT && <span className="text-[#9BA3B3]">+</span>}
+            {scans.length >= HISTORY_LIMIT && <span className="text-[#7D8597]">+</span>}
           </>
         }
         detail={`${completed} completed · ${failed} failed`}
         loaded={loaded}
       />
-      <KpiTile
-        label="Active API Keys"
-        icon={<KeyRound className="h-4 w-4 text-[#A9A1FF]" />}
+      <KpiCell
+        label="Active API keys"
         value={activeKeys}
         detail={revokedKeys > 0 ? `${revokedKeys} revoked` : "Bearer prs_live_… tokens"}
         loaded={loaded}
       />
-    </section>
+    </dl>
   );
 }

@@ -1,154 +1,200 @@
-import type { CSSProperties } from "react";
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { Check, X } from "lucide-react";
+import { BrandIcon } from "@/components/brand/BrandIcon";
 import { clampScore, getScoreTier, SCORE_TIERS } from "@/components/score/score-tier";
 import { RelativeTime } from "@/components/ui/RelativeTime";
+import { rankPublicIndex, type PublicIndexEntry } from "./public-index";
 
-/** Shape of the public-scan rows selected on the home page. */
-export interface PublicIndexEntry {
-  id: string;
-  normalizedDomain: string;
-  agentReadabilityScore: number | null;
-  metadataIntegrityScore: number | null;
-  nodeCount: number | null;
-  completedAt: Date | null;
+export type { PublicIndexEntry } from "./public-index";
+
+function formatSsr(ratio: number | null): { text: string; failing: boolean } | null {
+  if (ratio === null) return null;
+  return { text: `${Math.round(ratio * 100)}%`, failing: ratio < 0.5 };
 }
 
-/** Latest report per domain, ranked by score (most recent wins ties). */
-function rankEntries(entries: PublicIndexEntry[]): PublicIndexEntry[] {
-  const seen = new Set<string>();
-  const latest = entries.filter((entry) => {
-    if (seen.has(entry.normalizedDomain)) return false;
-    seen.add(entry.normalizedDomain);
-    return true;
-  });
-  return latest
-    .map((entry, recency) => ({ entry, recency }))
-    .sort(
-      (a, b) =>
-        (b.entry.agentReadabilityScore ?? 0) - (a.entry.agentReadabilityScore ?? 0) ||
-        a.recency - b.recency,
-    )
-    .map(({ entry }) => entry);
+function Dash() {
+  return <span className="text-[#5F6678]">&mdash;</span>;
 }
 
-export function AgentReadinessIndex({ scans }: { scans: PublicIndexEntry[] }) {
-  const ranked = rankEntries(scans);
+/** Signal Mint only for a passing check; failures read as danger. */
+function LlmsCell({ present }: { present: boolean | null }) {
+  if (present === null) return <Dash />;
+  return present ? (
+    <span className="inline-flex items-center gap-1 text-[#34D399]">
+      <Check aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.5} />
+      <span className="sr-only">present</span>
+      200
+    </span>
+  ) : (
+    <span className="inline-flex items-center gap-1 text-[#FB7185]">
+      <X aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.5} />
+      <span className="sr-only">missing</span>
+      404
+    </span>
+  );
+}
+
+function CrawlerCell({ crawlers }: { crawlers: PublicIndexEntry["crawlers"] }) {
+  if (!crawlers) return <Dash />;
+  const blocked = crawlers.allowed < crawlers.total;
+  return (
+    <span className={blocked ? "text-[#FFB27A]" : "text-[#C9CEDB]"}>
+      {crawlers.allowed}/{crawlers.total}
+      <span className="ml-1.5 text-[#7D8597]">{blocked ? "blocked" : "allowed"}</span>
+    </span>
+  );
+}
+
+function TierLegend() {
+  return (
+    <ul
+      aria-label="Score tiers"
+      className="flex flex-wrap gap-x-4 gap-y-1.5 font-mono text-[11px] text-[#7D8597]"
+    >
+      {SCORE_TIERS.map((tier, index) => (
+        <li key={tier.key} className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          <span aria-hidden="true" className="h-2 w-2 rounded-[2px]" style={{ backgroundColor: tier.accent }} />
+          <span className="parsory-tabular">
+            {tier.min > 0 ? `≥${tier.min}` : `<${SCORE_TIERS[index - 1]?.min ?? 45}`}
+          </span>
+          <span className="text-[#9BA3B3]">{tier.label}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Live public index as an edge-to-edge hairline data table: one row per
+ * domain (latest public report), ranked by Agent Readability score.
+ */
+export function AgentReadinessIndex({ entries }: { entries: PublicIndexEntry[] }) {
+  const ranked = rankPublicIndex(entries);
 
   return (
     <section
+      id="public-index"
       aria-labelledby="public-index-heading"
-      className="relative overflow-x-clip border-t border-white/[0.05]"
+      className="relative border-t border-white/[0.05]"
     >
-      <div className="mx-auto w-full max-w-7xl px-4 py-24 sm:px-6">
+      <div className="mx-auto w-full max-w-7xl px-4 py-20 sm:px-6 lg:py-24">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-          <div>
-            <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.24em] text-[#34D399]">
-              <span aria-hidden="true" className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#34D399] opacity-60 motion-reduce:animate-none" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-[#34D399]" />
-              </span>
-              Agent-Readiness Live Public Index
+          <div className="max-w-2xl">
+            <p className="flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#8A93A5]">
+              <BrandIcon name="grid" className="h-3.5 w-3.5 text-[#A9A1FF]" />
+              Public index
             </p>
             <h2
               id="public-index-heading"
-              className="mt-3 font-display text-3xl font-bold tracking-[-0.03em] text-[#E6E9F5] sm:text-[2.6rem] sm:leading-[1.08]"
+              className="mt-3 font-display text-[1.9rem] font-semibold leading-[1.1] tracking-[-0.035em] text-[#F3F4F8] sm:text-[2.4rem]"
             >
-              Recently Analyzed Domains
+              Recently analyzed domains
             </h2>
+            <p className="mt-3 text-[15px] leading-relaxed text-[#9BA3B3]">
+              The latest public report per domain, ranked by Agent Readability score.
+            </p>
           </div>
-          <ul aria-label="Score tiers" className="flex flex-wrap gap-2">
-            {SCORE_TIERS.map((tier) => (
-              <li
-                key={tier.label}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.07] bg-white/[0.02] px-2.5 py-1 font-mono text-[10px] text-[#9BA3B3]"
-              >
-                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: tier.accent }} />
-                {tier.min > 0 ? `≥${tier.min}` : `<${SCORE_TIERS[2].min}`} {tier.label}
-              </li>
-            ))}
-          </ul>
+          <TierLegend />
         </div>
 
-        <div className="parsory-glass mt-10 rounded-3xl p-2 sm:p-3">
-          <div
-            aria-hidden="true"
-            className="hidden grid-cols-[3.5rem_minmax(0,1fr)_auto_7.5rem] gap-4 px-4 pb-2 pt-1 font-mono text-[10px] uppercase tracking-[0.2em] text-[#9BA3B3]/70 md:grid"
-          >
-            <span>Rank</span>
-            <span>Domain</span>
-            <span>Telemetry</span>
-            <span className="text-right">Score</span>
-          </div>
-          <ol className="flex flex-col gap-1.5">
-            {ranked.map((item, index) => {
-              const score = clampScore(item.agentReadabilityScore);
-              const tier = getScoreTier(score);
-              const scannedAt = item.completedAt?.toISOString() ?? null;
-              return (
-                <li key={item.id}>
-                  <Link
-                    href={`/domain/${encodeURIComponent(item.normalizedDomain)}`}
-                    style={{ "--tier": tier.accent } as CSSProperties}
-                    className="group relative grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 overflow-hidden rounded-2xl border border-white/[0.05] bg-white/[0.015] px-4 py-3.5 outline-none transition-[border-color,background-color,box-shadow] duration-300 hover:border-(--tier)/45 hover:bg-white/[0.04] hover:shadow-[0_0_32px_-14px_var(--tier)] focus-visible:ring-2 focus-visible:ring-[#A855F7]/70 md:grid-cols-[3.5rem_minmax(0,1fr)_auto_7.5rem] md:gap-x-4"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-y-3 left-0 w-0.5 rounded-full bg-(--tier) opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-                    />
-                    <span className="parsory-tabular font-mono text-xs text-[#9BA3B3]/80">
-                      #{String(index + 1).padStart(2, "0")}
-                    </span>
-
-                    <span className="min-w-0">
-                      <span className="flex items-center gap-1.5">
-                        <span className="truncate font-mono text-sm font-semibold text-[#E6E9F5]">
-                          {item.normalizedDomain}
-                        </span>
-                        <ArrowUpRight
-                          aria-hidden="true"
-                          className="h-3.5 w-3.5 shrink-0 text-[#9BA3B3] transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#E6E9F5]"
-                        />
-                      </span>
-                      <span className="parsory-tabular mt-0.5 block font-mono text-[11px] text-[#9BA3B3] md:hidden">
-                        Metadata {item.metadataIntegrityScore ?? 0}/100 &middot;{" "}
-                        {(item.nodeCount ?? 0).toLocaleString("en-US")} nodes
-                      </span>
-                    </span>
-
-                    <span className="parsory-tabular hidden items-center gap-3 font-mono text-[11px] text-[#9BA3B3] md:flex">
-                      <span>Metadata {item.metadataIntegrityScore ?? 0}/100</span>
-                      <span aria-hidden="true" className="text-[#9BA3B3]/40">&middot;</span>
-                      <span>{(item.nodeCount ?? 0).toLocaleString("en-US")} nodes</span>
-                      <span aria-hidden="true" className="text-[#9BA3B3]/40">&middot;</span>
-                      <RelativeTime iso={scannedAt} />
-                    </span>
-
-                    <span className="flex flex-col items-end gap-1.5">
-                      <span
-                        className="parsory-tabular inline-flex items-baseline gap-0.5 rounded-lg border px-2.5 py-1 font-mono"
-                        style={{
-                          color: tier.ink,
-                          borderColor: `${tier.accent}59`,
-                          backgroundColor: `${tier.accent}14`,
-                        }}
+        <div className="mt-10 overflow-hidden rounded-xl border border-white/[0.07] bg-[#101018]">
+          <table className="w-full border-collapse text-left">
+            <caption className="sr-only">
+              Public Parsory reports, one row per domain, with SSR text retention, AI crawler access,
+              /llms.txt status, scan time and Agent Readability score.
+            </caption>
+            <thead>
+              <tr className="border-b border-white/[0.07] font-mono text-[10px] uppercase tracking-[0.14em] text-[#7D8597]">
+                <th scope="col" className="w-12 py-3 pl-5 font-medium">
+                  #
+                </th>
+                <th scope="col" className="py-3 pr-4 font-medium">
+                  Domain
+                </th>
+                <th scope="col" className="hidden py-3 pr-4 font-medium md:table-cell">
+                  SSR text
+                </th>
+                <th scope="col" className="hidden py-3 pr-4 font-medium md:table-cell">
+                  AI crawlers
+                </th>
+                <th scope="col" className="hidden py-3 pr-4 font-medium normal-case tracking-normal lg:table-cell">
+                  /llms.txt
+                </th>
+                <th scope="col" className="hidden py-3 pr-4 font-medium sm:table-cell">
+                  Scanned
+                </th>
+                <th scope="col" className="py-3 pr-5 text-right font-medium">
+                  Score
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/[0.06]">
+              {ranked.map((entry, index) => {
+                const score = clampScore(entry.agentReadabilityScore);
+                const tier = getScoreTier(score);
+                const ssr = formatSsr(entry.ssrRetention);
+                return (
+                  <tr key={entry.id} className="group relative transition-colors duration-150 hover:bg-white/[0.025]">
+                    <td className="parsory-tabular py-3.5 pl-5 align-middle font-mono text-xs text-[#5F6678]">
+                      {String(index + 1).padStart(2, "0")}
+                    </td>
+                    <td className="min-w-0 py-3.5 pr-4 align-middle">
+                      <Link
+                        href={`/domain/${encodeURIComponent(entry.normalizedDomain)}`}
+                        className="font-mono text-[13px] font-medium text-[#E6E9F5] outline-none transition-colors after:absolute after:inset-0 after:content-[''] group-hover:text-[#F3F4F8] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-[#6A5CFF]/80"
                       >
-                        <span className="text-sm font-bold">{score}</span>
-                        <span className="text-[10px] opacity-70">/100</span>
+                        {entry.normalizedDomain}
+                      </Link>
+                      <span className="parsory-tabular mt-1 block font-mono text-[11px] text-[#7D8597] md:hidden">
+                        SSR {ssr?.text ?? "—"} &middot; crawlers{" "}
+                        {entry.crawlers ? `${entry.crawlers.allowed}/${entry.crawlers.total}` : "—"}
                       </span>
-                      <span className="hidden font-mono text-[9px] uppercase tracking-[0.16em] sm:block" style={{ color: tier.ink }}>
+                    </td>
+                    <td className="parsory-tabular hidden py-3.5 pr-4 align-middle font-mono text-[13px] md:table-cell">
+                      {ssr ? (
+                        <span className={ssr.failing ? "text-[#FB7185]" : "text-[#C9CEDB]"}>{ssr.text}</span>
+                      ) : (
+                        <Dash />
+                      )}
+                    </td>
+                    <td className="parsory-tabular hidden py-3.5 pr-4 align-middle font-mono text-[13px] md:table-cell">
+                      <CrawlerCell crawlers={entry.crawlers} />
+                    </td>
+                    <td className="parsory-tabular hidden py-3.5 pr-4 align-middle font-mono text-[13px] lg:table-cell">
+                      <LlmsCell present={entry.hasLlmsTxt} />
+                    </td>
+                    <td className="hidden py-3.5 pr-4 align-middle font-mono text-[12px] text-[#9BA3B3] sm:table-cell">
+                      <RelativeTime iso={entry.completedAt?.toISOString() ?? null} />
+                    </td>
+                    <td className="py-3.5 pr-5 text-right align-middle">
+                      <span className="inline-flex items-center justify-end gap-3">
+                        <span aria-hidden="true" className="hidden h-1 w-16 overflow-hidden rounded-full bg-white/[0.06] sm:block">
+                          <span className="block h-full rounded-full" style={{ width: `${score}%`, backgroundColor: tier.accent }} />
+                        </span>
+                        <span className="parsory-tabular font-mono text-sm font-semibold" style={{ color: tier.ink }}>
+                          {score}
+                        </span>
+                      </span>
+                      <span className="mt-0.5 block font-mono text-[10px] uppercase tracking-[0.12em]" style={{ color: tier.ink }}>
                         {tier.label}
                       </span>
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ol>
+                    </td>
+                  </tr>
+                );
+              })}
+              {ranked.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="px-5 py-12 text-center text-sm text-[#9BA3B3]">
+                    No public reports yet. Scan a domain above to open the index.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
 
-        <p className="mt-4 text-center font-mono text-[11px] text-[#9BA3B3]/80">
-          Public reports only &middot; deterministic scores &middot; every row links to its full report
+        <p className="mt-4 font-mono text-[11px] text-[#7D8597]">
+          Public reports only &middot; one row per domain &middot; every row opens its full report
         </p>
       </div>
     </section>

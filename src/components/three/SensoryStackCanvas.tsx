@@ -32,14 +32,15 @@ export const SensoryStackCanvas = memo(function SensoryStackCanvas({
   const containerRef = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(true);
 
-  // Stop the render loop entirely while the stage is offscreen. The first
-  // frames still render, so shaders compile before the user arrives.
+  // Stop the render loop while the stage is far offscreen. The generous
+  // margin keeps it rendering for ~a viewport before the section arrives, so
+  // shaders are compiled and frames are warm — never a blank stage on entry.
   useEffect(() => {
     const element = containerRef.current;
     if (!element) return;
     const observer = new IntersectionObserver(
       ([entry]) => setInView(entry?.isIntersecting ?? true),
-      { rootMargin: "160px 0px" },
+      { rootMargin: "900px 0px" },
     );
     observer.observe(element);
     return () => observer.disconnect();

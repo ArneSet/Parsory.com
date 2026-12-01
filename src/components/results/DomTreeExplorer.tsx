@@ -5,6 +5,8 @@ import { ChevronRight, FolderTree, Info } from "lucide-react";
 import { EYEBROW_CLASS, PANEL_CLASS, PanelHeader } from "@/components/ui/panel";
 import { cn } from "@/lib/utils/cn";
 import type { DomTreeNode } from "@/types/scan";
+import { computeEffectiveTokens } from "./dom-tree-math";
+import { formatPercent } from "./report-model";
 
 const INDENT_PX = 16;
 const ROW_INSET_PX = 6;
@@ -65,29 +67,22 @@ function initialSelection(index: Map<string, TreeRow>): string {
   );
 }
 
-function formatShare(share: number): string {
-  if (share <= 0) return "0%";
-  const pct = share * 100;
-  if (pct < 0.1) return "<0.1%";
-  return pct < 10 ? `${pct.toFixed(1)}%` : `${Math.round(pct)}%`;
-}
-
 function SelectorLabel({ selector, selected }: { selector: string; selected: boolean }) {
   const match = /^([a-z0-9-]+)(.*)$/i.exec(selector);
   const tag = match?.[1] ?? selector;
   const qualifier = match?.[2] ?? "";
   return (
     <span className="min-w-0 flex-1 truncate font-mono text-xs">
-      <span className={selected ? "font-semibold text-white" : "text-[#E6E9F5]"}>{tag}</span>
-      {qualifier && <span className={selected ? "text-white/80" : "text-[#C4A1FF]/90"}>{qualifier}</span>}
+      <span className={selected ? "font-semibold text-[#F3F4F8]" : "text-[#E6E9F5]"}>{tag}</span>
+      {qualifier && <span className={selected ? "text-[#C9CEDB]" : "text-[#A9A1FF]/90"}>{qualifier}</span>}
     </span>
   );
 }
 
 function StatCell({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
-    <div className="min-w-0 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2">
-      <dt className="font-mono text-[9px] uppercase tracking-[0.18em] text-[#9BA3B3]">{label}</dt>
+    <div className="min-w-0 bg-[#0B0B12] px-3 py-2">
+      <dt className="font-mono text-[9px] uppercase tracking-[0.16em] text-[#7D8597]">{label}</dt>
       <dd className="parsory-tabular mt-1 truncate font-mono text-[13px] font-semibold" style={{ color: tone ?? "#E6E9F5" }}>
         {value}
       </dd>
@@ -98,9 +93,12 @@ function StatCell({ label, value, tone }: { label: string; value: string; tone?:
 /**
  * Semantic DOM map as a keyboard-navigable ARIA tree with indent guide rails,
  * token-share micro bars and a Node Telemetry Inspector for the selection.
+ * Shares are computed against nesting-consistent token totals (see
+ * dom-tree-math.ts), so siblings never add up to more than their parent.
  */
-export function DomTreeExplorer({ tree }: { tree: DomTreeNode | null }) {
+export function DomTreeExplorer({ tree, className }: { tree: DomTreeNode | null; className?: string }) {
   const index = useMemo(() => indexTree(tree), [tree]);
+  const totals = useMemo(() => computeEffectiveTokens(tree), [tree]);
   const [expanded, setExpanded] = useState(() => initialExpanded(index));
   const [selectedPath, setSelectedPath] = useState(() => initialSelection(index));
   const rowRefs = useRef(new Map<string, HTMLLIElement>());
@@ -118,11 +116,11 @@ export function DomTreeExplorer({ tree }: { tree: DomTreeNode | null }) {
 
   if (!tree) {
     return (
-      <section aria-labelledby="dom-map-title" className={cn(PANEL_CLASS, "h-full p-5 sm:p-6")}>
+      <section aria-labelledby="dom-map-title" className={cn(PANEL_CLASS, "p-5 sm:p-6", className)}>
         <PanelHeader
           titleId="dom-map-title"
-          icon={<FolderTree className="h-4 w-4 text-[#A9A1FF]" />}
-          title="DOM / Structure Map"
+          icon={<FolderTree className="h-4 w-4 text-[#9BA3B3]" />}
+          title="DOM / structure map"
           description="DOM tree data is unavailable for this scan."
         />
       </section>
@@ -131,8 +129,9 @@ export function DomTreeExplorer({ tree }: { tree: DomTreeNode | null }) {
 
   const selected = index.get(selectedPath) ?? index.get("0");
   const selectedNode = selected?.node ?? tree;
-  const rootTokens = tree.tokenEstimate;
-  const shareOf = (node: DomTreeNode) => (rootTokens > 0 ? node.tokenEstimate / rootTokens : 0);
+  const tokensOf = (node: DomTreeNode) => totals.get(node) ?? 0;
+  const rootTokens = tokensOf(tree);
+  const shareOf = (node: DomTreeNode) => (rootTokens > 0 ? tokensOf(node) / rootTokens : 0);
   const maxDepth = Math.max(...[...index.values()].map((row) => row.depth)) + 1;
   const isSparse = index.size <= SPARSE_MAP_LIMIT;
 
@@ -206,20 +205,21 @@ export function DomTreeExplorer({ tree }: { tree: DomTreeNode | null }) {
   const composition = selectedNode.children;
 
   return (
-    <section aria-labelledby="dom-map-title" className={cn(PANEL_CLASS, "flex h-full flex-col p-5 sm:p-6")}>
+    <section aria-labelledby="dom-map-title" className={cn(PANEL_CLASS, "flex flex-col p-5 sm:p-6", className)}>
       <PanelHeader
         titleId="dom-map-title"
-        icon={<FolderTree className="h-4 w-4 text-[#A9A1FF]" />}
-        title="DOM / Structure Map"
+        icon={<FolderTree className="h-4 w-4 text-[#9BA3B3]" />}
+        title="DOM / structure map"
         description="The semantic skeleton agents navigate"
         actions={
-          <span className="parsory-tabular rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 font-mono text-[10px] font-semibold text-[#C9CEDB]">
+          <span className="parsory-tabular rounded-full border border-white/[0.08] px-2.5 py-1 font-mono text-[10px] font-semibold text-[#C9CEDB]">
             {tree.nodeCount.toLocaleString("en-US")} nodes
           </span>
         }
       />
 
-      <div className="relative mt-4 flex max-h-[22rem] min-h-[13rem] flex-col overflow-auto rounded-2xl border border-white/[0.07] bg-[#0A0A11]/80 p-1.5 lg:max-h-none lg:min-h-[15rem] lg:flex-[1_1_0%]">
+      {/* Content-height well (capped): tiny trees never stretch into an empty void. */}
+      <div className="relative mt-4 max-h-[24rem] overflow-auto rounded-xl border border-white/[0.06] bg-[#0B0B12] p-1.5">
         <ul role="tree" aria-label="DOM structure map" className="relative">
           {rows.map((row, rowIndex) => {
             const hasChildren = row.node.children.length > 0;
@@ -241,7 +241,7 @@ export function DomTreeExplorer({ tree }: { tree: DomTreeNode | null }) {
                 aria-posinset={row.posInSet}
                 aria-expanded={hasChildren ? isOpen : undefined}
                 aria-selected={isSelected}
-                aria-label={`${row.node.selector}, ${row.node.role}, ${row.node.nodeCount} nodes, about ${row.node.tokenEstimate} tokens`}
+                aria-label={`${row.node.selector}, ${row.node.role}, ${row.node.nodeCount} nodes, about ${tokensOf(row.node)} tokens, ${formatPercent(share)} of the page`}
                 tabIndex={isSelected ? 0 : -1}
                 onKeyDown={(event) => onRowKeyDown(event, rowIndex)}
                 onClick={() => setSelectedPath(row.path)}
@@ -254,17 +254,15 @@ export function DomTreeExplorer({ tree }: { tree: DomTreeNode | null }) {
                     <span
                       key={level}
                       aria-hidden="true"
-                      className={cn("absolute inset-y-0 w-px", active ? "bg-[#6A5CFF]/80" : "bg-white/[0.08]")}
+                      className={cn("absolute inset-y-0 w-px", active ? "bg-[#6A5CFF]/70" : "bg-white/[0.07]")}
                       style={{ left: ROW_INSET_PX + level * INDENT_PX + 8 }}
                     />
                   );
                 })}
                 <div
                   className={cn(
-                    "relative my-px flex h-8 items-center gap-1.5 rounded-lg pl-0.5 pr-2.5 transition-[background-color,box-shadow] duration-200 group-focus-visible:ring-2 group-focus-visible:ring-[#A855F7]/80",
-                    isSelected
-                      ? "bg-[linear-gradient(90deg,#6A5CFF,#7B5CFA)] shadow-[0_0_0_1px_rgba(169,161,255,0.35),0_0_24px_-6px_rgba(106,92,255,0.95)]"
-                      : "hover:bg-white/[0.045]",
+                    "relative my-px flex h-8 items-center gap-1.5 rounded-md pl-0.5 pr-2.5 transition-colors duration-150 group-focus-visible:ring-2 group-focus-visible:ring-inset group-focus-visible:ring-[#6A5CFF]/80",
+                    isSelected ? "bg-[#6A5CFF]/[0.16] shadow-[inset_0_0_0_1px_rgba(106,92,255,0.45)]" : "hover:bg-white/[0.04]",
                   )}
                   style={{ marginLeft: ROW_INSET_PX + row.depth * INDENT_PX }}
                 >
@@ -275,34 +273,28 @@ export function DomTreeExplorer({ tree }: { tree: DomTreeNode | null }) {
                       event.stopPropagation();
                       toggle(row.path, !isOpen);
                     }}
-                    className={cn(
-                      "flex h-4 w-4 shrink-0 items-center justify-center rounded",
-                      isSelected ? "text-white" : "text-[#9BA3B3]",
-                    )}
+                    className={cn("flex h-4 w-4 shrink-0 items-center justify-center rounded", isSelected ? "text-[#F3F4F8]" : "text-[#7D8597]")}
                   >
                     {hasChildren ? (
                       <ChevronRight className={cn("h-3.5 w-3.5 transition-transform duration-200", isOpen && "rotate-90")} />
                     ) : (
-                      <span className={cn("h-1 w-1 rounded-full", isSelected ? "bg-white/80" : "bg-[#9BA3B3]/50")} />
+                      <span className={cn("h-1 w-1 rounded-full", isSelected ? "bg-[#F3F4F8]/80" : "bg-[#7D8597]/60")} />
                     )}
                   </span>
                   <SelectorLabel selector={row.node.selector} selected={isSelected} />
                   <span
                     aria-hidden="true"
-                    title={`${formatShare(share)} of page tokens`}
-                    className={cn("relative h-1 w-10 shrink-0 overflow-hidden rounded-full sm:w-12", isSelected ? "bg-white/25" : "bg-[#A855F7]/15")}
+                    title={`${formatPercent(share)} of page tokens`}
+                    className="relative h-1 w-10 shrink-0 overflow-hidden rounded-full bg-white/[0.07] sm:w-12"
                   >
                     <span
-                      className={cn("absolute inset-y-0 left-0 rounded-full", isSelected ? "bg-white" : "bg-[#A855F7]")}
+                      className={cn("absolute inset-y-0 left-0 rounded-full", isSelected ? "bg-[#F3F4F8]" : "bg-[#6A5CFF]/80")}
                       style={{ width: `${Math.min(100, share * 100)}%` }}
                     />
                   </span>
                   <span
                     aria-hidden="true"
-                    className={cn(
-                      "parsory-tabular w-11 shrink-0 text-right font-mono text-[10px]",
-                      isSelected ? "text-white/85" : "text-[#9BA3B3]",
-                    )}
+                    className={cn("parsory-tabular w-11 shrink-0 text-right font-mono text-[10px]", isSelected ? "text-[#E6E9F5]" : "text-[#7D8597]")}
                   >
                     {row.node.nodeCount.toLocaleString("en-US")}n
                   </span>
@@ -312,71 +304,67 @@ export function DomTreeExplorer({ tree }: { tree: DomTreeNode | null }) {
           })}
         </ul>
 
-        {isSparse && <div aria-hidden="true" className="min-h-3 flex-1" />}
         {isSparse && (
-          <div className="mx-1.5 mb-1.5 rounded-xl border border-dashed border-[#FF8A3D]/30 bg-[#FF8A3D]/[0.05] px-3 py-2.5 text-[11px] leading-relaxed text-[#9BA3B3]">
-            <p className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-[#FFB27A]">
-              <Info aria-hidden="true" className="h-3.5 w-3.5" />
+          <div className="mx-1.5 mb-1.5 mt-3 border-t border-white/[0.06] px-1.5 pt-2.5 text-[11px] leading-relaxed text-[#9BA3B3]">
+            <p className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[#C9CEDB]">
+              <Info aria-hidden="true" className="h-3.5 w-3.5 text-[#7D8597]" />
               Shallow structure map
             </p>
             <p className="mt-1">
               Parsory mapped {index.size} structural node{index.size === 1 ? "" : "s"} across {maxDepth} level
               {maxDepth === 1 ? "" : "s"}. Landmarks nested inside generic wrapper &lt;div&gt;s may not appear here;
-              the Semantic Landmarks check below scores the full page.
+              the semantic landmark check scores the full page.
             </p>
           </div>
         )}
       </div>
 
-      <div className="mt-4 rounded-2xl border border-white/[0.07] bg-[#0B0B12]/70 p-4">
+      <div className="mt-4 rounded-xl border border-white/[0.06] bg-[#0B0B12] p-4">
         <div className="flex items-center justify-between gap-3">
-          <p className={EYEBROW_CLASS}>Node telemetry inspector</p>
-          <code className="min-w-0 truncate rounded-md border border-[#6A5CFF]/30 bg-[#6A5CFF]/15 px-2 py-0.5 font-mono text-[11px] text-[#C4A1FF]">
+          <p className={EYEBROW_CLASS}>Node inspector</p>
+          <code className="min-w-0 truncate rounded-md border border-white/[0.08] px-2 py-0.5 font-mono text-[11px] text-[#E6E9F5]">
             {selectedNode.selector}
           </code>
         </div>
-        <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
+        <dl className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-white/[0.06] bg-white/[0.06] sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
           <StatCell label="Role" value={selectedNode.role} />
           <StatCell label="Nodes" value={selectedNode.nodeCount.toLocaleString("en-US")} />
-          <StatCell label="~Tokens" value={selectedNode.tokenEstimate.toLocaleString("en-US")} tone="#34D399" />
-          <StatCell label="Page budget" value={formatShare(selectedShare)} tone="#C4A1FF" />
+          <StatCell label="~Tokens" value={tokensOf(selectedNode).toLocaleString("en-US")} />
+          <StatCell label="Page budget" value={formatPercent(selectedShare)} tone="#A9A1FF" />
         </dl>
         <div className="mt-3">
           <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-[#9BA3B3]">
             <span>Token share</span>
             <span className="parsory-tabular">
-              {formatShare(selectedShare)} of {rootTokens.toLocaleString("en-US")} tokens
+              {formatPercent(selectedShare)} of {rootTokens.toLocaleString("en-US")} tokens
             </span>
           </div>
-          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#A855F7]/15">
-            <span
-              className="block h-full rounded-full bg-[linear-gradient(90deg,#6A5CFF,#A855F7)] shadow-[0_0_10px_rgba(168,85,247,0.7)]"
-              style={{ width: `${Math.min(100, selectedShare * 100)}%` }}
-            />
+          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/[0.07]">
+            <span className="block h-full rounded-full bg-[#6A5CFF]" style={{ width: `${Math.min(100, selectedShare * 100)}%` }} />
           </div>
         </div>
         {composition.length > 0 && (
           <div className="mt-3.5">
-            <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-[#9BA3B3]">Child composition</p>
+            <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-[#7D8597]">Child composition</p>
             <ul className="mt-2 space-y-1.5">
               {composition.slice(0, 5).map((child, childIndex) => {
                 const childShare = shareOf(child);
                 return (
                   <li
                     key={`${child.selector}-${childIndex}`}
-                    className="grid grid-cols-[minmax(0,1fr)_3.5rem_3rem] items-center gap-2 font-mono text-[11px]"
+                    className="grid grid-cols-[minmax(0,1fr)_3.5rem_3.25rem] items-center gap-2 font-mono text-[11px]"
                   >
                     <span className="truncate text-[#E6E9F5]/85">{child.selector}</span>
-                    <span aria-hidden="true" className="h-1 overflow-hidden rounded-full bg-[#A855F7]/15">
-                      <span className="block h-full rounded-full bg-[#A855F7]" style={{ width: `${Math.min(100, childShare * 100)}%` }} />
+                    <span aria-hidden="true" className="h-1 overflow-hidden rounded-full bg-white/[0.07]">
+                      <span className="block h-full rounded-full bg-[#6A5CFF]/80" style={{ width: `${Math.min(100, childShare * 100)}%` }} />
                     </span>
-                    <span className="parsory-tabular text-right text-[#9BA3B3]">{formatShare(childShare)}</span>
+                    <span className="parsory-tabular text-right text-[#9BA3B3]">{formatPercent(childShare)}</span>
                   </li>
                 );
               })}
             </ul>
             {composition.length > 5 && (
-              <p className="mt-1.5 font-mono text-[10px] text-[#9BA3B3]">+{composition.length - 5} more children</p>
+              <p className="mt-1.5 font-mono text-[10px] text-[#7D8597]">+{composition.length - 5} more children</p>
             )}
           </div>
         )}

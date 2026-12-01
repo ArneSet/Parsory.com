@@ -1,125 +1,105 @@
 "use client";
 
-import { useId, useMemo, useState, type KeyboardEvent } from "react";
+import { useId, useMemo, useState } from "react";
 import { Code2 } from "lucide-react";
-import { nextTabIndex } from "@/components/a11y/roving-tabs";
 import { CopyButton } from "@/components/ui/CopyButton";
+import { HairlineTabs, hairlineTabIds } from "@/components/ui/HairlineTabs";
 import { HighlightedCode } from "@/components/ui/HighlightedCode";
 import { PANEL_CLASS, PanelHeader } from "@/components/ui/panel";
 import { tokenize } from "@/components/ui/syntax";
 import { cn } from "@/lib/utils/cn";
 import type { MachineOutputJson } from "@/types/scan";
+import { AgentDigest } from "./AgentDigest";
+import { digestOutline, digestToMarkdown } from "./report-model";
+
+type OutputTab = "digest" | "llms" | "json";
+
+const TABS = [
+  { id: "digest", label: "Agent Digest" },
+  { id: "llms", label: "llms.txt" },
+  { id: "json", label: "Raw JSON" },
+] as const satisfies ReadonlyArray<{ id: OutputTab; label: string }>;
 
 interface MachineOutputTabsProps {
   machineOutputJson: MachineOutputJson | null;
   generatedLlmsTxt: string | null;
+  className?: string;
 }
 
-const TABS = [
-  { id: "json", label: "JSON", mime: "application/json", language: "json" },
-  { id: "llms", label: "llms.txt", mime: "text/markdown", language: "markdown" },
-] as const;
-
-/** Segmented JSON / llms.txt viewer with line numbers, highlighting and 1-click copy. */
-export function MachineOutputTabs({ machineOutputJson, generatedLlmsTxt }: MachineOutputTabsProps) {
-  const baseId = useId();
-  const [activeIndex, setActiveIndex] = useState(0);
+/**
+ * What Parsory hands to agents, three ways: a readable Agent Digest (what an
+ * LLM actually reads), the generated llms.txt and the raw JSON, each with
+ * one-click copy.
+ */
+export function MachineOutputTabs({ machineOutputJson, generatedLlmsTxt, className }: MachineOutputTabsProps) {
+  const idBase = useId();
+  const [tab, setTab] = useState<OutputTab>("digest");
 
   const sources = useMemo(
-    () => [
-      machineOutputJson ? JSON.stringify(machineOutputJson, null, 2) : "{}",
-      generatedLlmsTxt || "# llms.txt not generated",
-    ],
+    () => ({
+      digest: machineOutputJson ? digestToMarkdown(machineOutputJson) : "",
+      llms: generatedLlmsTxt || "# llms.txt not generated",
+      json: machineOutputJson ? JSON.stringify(machineOutputJson, null, 2) : "{}",
+    }),
     [machineOutputJson, generatedLlmsTxt],
   );
-  const tokenized = useMemo(
-    () => [tokenize(sources[0] ?? "", "json"), tokenize(sources[1] ?? "", "markdown")],
+  const highlighted = useMemo(
+    () => ({ llms: tokenize(sources.llms, "markdown"), json: tokenize(sources.json, "json") }),
     [sources],
   );
-  const byteSizes = useMemo(() => {
+  const bytes = useMemo(() => {
     const encoder = new TextEncoder();
-    return sources.map((source) => encoder.encode(source).length);
+    return { llms: encoder.encode(sources.llms).length, json: encoder.encode(sources.json).length };
   }, [sources]);
 
-  const tab = TABS[activeIndex] ?? TABS[0];
-  const content = sources[activeIndex] ?? "";
-  const lines = tokenized[activeIndex] ?? [];
-  const bytes = byteSizes[activeIndex] ?? 0;
-  const tabId = (index: number) => `${baseId}-tab-${index}`;
-  const panelId = `${baseId}-panel`;
-
-  const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const next = nextTabIndex(event.key, activeIndex, TABS.length);
-    if (next === null) return;
-    event.preventDefault();
-    setActiveIndex(next);
-    document.getElementById(tabId(next))?.focus();
-  };
+  const ids = hairlineTabIds(idBase, tab);
+  const label = TABS.find((item) => item.id === tab)?.label ?? "Output";
+  const outline = digestOutline(machineOutputJson?.headings);
 
   return (
-    <section aria-labelledby="machine-output-title" className={cn(PANEL_CLASS, "flex min-w-0 flex-col p-5")}>
+    <section aria-labelledby="machine-output-title" className={cn(PANEL_CLASS, "flex min-w-0 flex-col p-5", className)}>
       <PanelHeader
         titleId="machine-output-title"
         as="h3"
-        icon={<Code2 className="h-4 w-4 text-[#C4A1FF]" />}
-        title="Machine-Readable Output"
+        icon={<Code2 className="h-4 w-4 text-[#9BA3B3]" />}
+        title="Machine-readable output"
         description="What Parsory hands to agents for this page"
-        actions={
-          <>
-            <div
-              role="tablist"
-              aria-label="Output format"
-              onKeyDown={onTabKeyDown}
-              className="inline-flex rounded-xl border border-white/[0.08] bg-[#0B0B12]/80 p-0.5"
-            >
-              {TABS.map((item, index) => {
-                const selected = index === activeIndex;
-                return (
-                  <button
-                    key={item.id}
-                    id={tabId(index)}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    aria-controls={selected ? panelId : undefined}
-                    tabIndex={selected ? 0 : -1}
-                    onClick={() => setActiveIndex(index)}
-                    className={cn(
-                      "rounded-[10px] px-3 py-1 font-mono text-xs font-medium outline-none transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-[#A855F7]/70",
-                      selected
-                        ? "bg-[#6A5CFF] text-white shadow-[0_0_18px_-4px_rgba(106,92,255,0.9),inset_0_1px_0_rgba(255,255,255,0.25)]"
-                        : "text-[#9BA3B3] hover:text-[#E6E9F5]",
-                    )}
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
-            </div>
-            <CopyButton text={content} ariaLabel={`Copy ${tab.label} output`} />
-          </>
-        }
+        actions={<CopyButton text={sources[tab]} ariaLabel={`Copy ${label}`} />}
       />
 
-      <div
-        role="tabpanel"
-        id={panelId}
-        aria-labelledby={tabId(activeIndex)}
-        className="mt-4 min-w-0 overflow-hidden rounded-2xl border border-white/[0.07] bg-[#09090F]"
-      >
-        <pre
-          tabIndex={0}
-          aria-label={`${tab.label} output`}
-          className="max-h-[20rem] overflow-auto py-3 pr-4 font-mono text-[12px] leading-[1.7] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#A855F7]/60"
-        >
-          <HighlightedCode code={content} language={tab.language} lineNumbers lines={lines} />
-        </pre>
-        <div className="parsory-tabular flex items-center justify-between gap-3 border-t border-white/[0.06] px-4 py-2 font-mono text-[10px] text-[#9BA3B3]">
-          <span>{tab.mime}</span>
-          <span>
-            {lines.length.toLocaleString("en-US")} lines &middot; {bytes.toLocaleString("en-US")} bytes
-          </span>
-        </div>
+      <HairlineTabs tabs={TABS} value={tab} onChange={setTab} idBase={idBase} ariaLabel="Output format" className="mt-4" />
+
+      <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} className="min-w-0">
+        {tab === "digest" ? (
+          <div className="pt-5">
+            <AgentDigest output={machineOutputJson} />
+            <p className="parsory-tabular mt-5 border-t border-white/[0.06] pt-3 font-mono text-[10px] text-[#7D8597]">
+              {outline.length} headings &middot; {machineOutputJson?.keyLinks?.length ?? 0} links &middot;{" "}
+              {machineOutputJson?.schemaTypes?.length ?? 0} schema types
+            </p>
+          </div>
+        ) : (
+          <div className="mt-4 min-w-0 overflow-hidden rounded-xl border border-white/[0.06] bg-[#0B0B12] [--code-bg:#0B0B12]">
+            <pre
+              tabIndex={0}
+              aria-label={`${label} output`}
+              className="max-h-[22rem] overflow-auto py-3 pr-4 font-mono text-[12px] leading-[1.7] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#6A5CFF]/70"
+            >
+              <HighlightedCode
+                code={sources[tab]}
+                language={tab === "json" ? "json" : "markdown"}
+                lineNumbers
+                lines={highlighted[tab]}
+              />
+            </pre>
+            <div className="parsory-tabular flex items-center justify-between gap-3 border-t border-white/[0.06] px-4 py-2 font-mono text-[10px] text-[#7D8597]">
+              <span>{tab === "json" ? "application/json" : "text/markdown"}</span>
+              <span>
+                {highlighted[tab].length.toLocaleString("en-US")} lines &middot; {bytes[tab].toLocaleString("en-US")} bytes
+              </span>
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );

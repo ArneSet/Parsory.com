@@ -28,7 +28,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#0B0B12",
+  themeColor: "#09090F",
   colorScheme: "dark",
 };
 
@@ -38,7 +38,7 @@ export const metadata: Metadata = {
     template: "%s | Parsory",
   },
   description:
-    "Machine perception, made visible. See how AI agents and machines parse, perceive, and understand any website in seconds.",
+    "Machine perception, made visible. Audit what AI crawlers and answer engines extract from any URL: raw HTML vs. hydrated DOM, crawler rules, JSON-LD and llms.txt.",
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_APP_URL ?? "https://parsory.com",
   ),
@@ -64,7 +64,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Parsory — The Sensory Layer for the Agentic Web",
     description:
-      "Machine perception, made visible. Instant deterministic AI-agent readability audits, DOM structure maps, and auto-generated llms.txt.",
+      "Machine perception, made visible. Agent-readability audits with a 0–100 score, DOM structure maps and a ready-to-ship llms.txt.",
     siteName: "Parsory",
     type: "website",
     images: [
@@ -80,7 +80,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Parsory — The Sensory Layer for the Agentic Web",
     description:
-      "Machine perception, made visible. Instant deterministic AI-agent readability audits, DOM structure maps, and auto-generated llms.txt.",
+      "Machine perception, made visible. Agent-readability audits with a 0–100 score, DOM structure maps and a ready-to-ship llms.txt.",
     images: ["/brand/social/open-graph.png"],
   },
 };
@@ -93,10 +93,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      data-scroll-behavior="smooth"
       className={`${sora.variable} ${inter.variable} ${jetbrainsMono.variable} dark`}
     >
-      <body className="flex min-h-screen flex-col bg-[#0B0B12] text-[#E6E9F5] antialiased">
+      <body className="flex min-h-screen flex-col bg-[#09090F] text-[#E6E9F5] antialiased">
         <AuthModalProvider>
           <TopNavbar />
           <main className="flex-1">{children}</main>

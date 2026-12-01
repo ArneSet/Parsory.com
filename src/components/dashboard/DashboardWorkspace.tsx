@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertTriangle, FolderKanban, History, KeyRound, Plus, X } from "lucide-react";
-import { nextTabIndex } from "@/components/a11y/roving-tabs";
+import { AlertTriangle, Plus, X } from "lucide-react";
 import { downloadFixPackZip } from "@/components/results/fix-pack";
-import { PRIMARY_BUTTON, PRIMARY_BUTTON_SHINE } from "@/components/ui/buttons";
+import { SECONDARY_BUTTON } from "@/components/ui/buttons";
+import { HairlineTabs, hairlineTabIds } from "@/components/ui/HairlineTabs";
 import { EYEBROW_CLASS } from "@/components/ui/panel";
 import { RelativeTime } from "@/components/ui/RelativeTime";
 import { useAuthModal } from "@/hooks/useAuthModal";
@@ -20,10 +20,12 @@ import { ProjectsTab } from "./ProjectsTab";
 type DashboardTab = "projects" | "history" | "api-keys";
 
 const TABS = [
-  { id: "projects", label: "Projects", shortLabel: "Projects", Icon: FolderKanban },
-  { id: "history", label: "Scan History", shortLabel: "History", Icon: History },
-  { id: "api-keys", label: "API Keys", shortLabel: "API Keys", Icon: KeyRound },
-] as const satisfies ReadonlyArray<{ id: DashboardTab; label: string; shortLabel: string; Icon: typeof History }>;
+  { id: "projects", label: "Projects", shortLabel: "Projects" },
+  { id: "history", label: "Scan history", shortLabel: "History" },
+  { id: "api-keys", label: "API keys", shortLabel: "API keys" },
+] as const satisfies ReadonlyArray<{ id: DashboardTab; label: string; shortLabel: string }>;
+
+const TAB_ID_BASE = "dashboard";
 
 interface WorkspaceData {
   projects: ProjectSummary[];
@@ -52,23 +54,14 @@ async function fetchWorkspace(): Promise<WorkspaceData> {
   return { projects, scans, apiKeys, partial: !projectsRes.ok || !scansRes.ok || !keysRes.ok };
 }
 
-function tabPanelId(tab: DashboardTab) {
-  return `dashboard-panel-${tab}`;
-}
-
-function tabButtonId(tab: DashboardTab) {
-  return `dashboard-tab-${tab}`;
-}
-
 /** Signed-in workspace: KPI row, URL-synced tabs and all dashboard API wiring. */
-export function DashboardWorkspace({ user }: { user: UserProfile }) {
+export function DashboardWorkspace({ user, publicOrigin }: { user: UserProfile; publicOrigin: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { openAuthModal } = useAuthModal();
 
   const tabParam = searchParams.get("tab");
   const activeTab: DashboardTab = tabParam === "history" ? "history" : tabParam === "api-keys" ? "api-keys" : "projects";
-  const activeIndex = TABS.findIndex((tab) => tab.id === activeTab);
 
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [scans, setScans] = useState<ScanResult[]>([]);
@@ -101,17 +94,10 @@ export function DashboardWorkspace({ user }: { user: UserProfile }) {
     };
   }, [applyData]);
 
+  // Native history update: useSearchParams follows it, and switching tabs
+  // costs no server round trip (the page itself renders per request).
   const setActiveTab = (tab: DashboardTab) => {
-    router.replace(`/dashboard?tab=${tab}`, { scroll: false });
-  };
-
-  const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const next = nextTabIndex(event.key, activeIndex, TABS.length);
-    const target = next === null ? undefined : TABS[next];
-    if (!target) return;
-    event.preventDefault();
-    setActiveTab(target.id);
-    document.getElementById(tabButtonId(target.id))?.focus();
+    window.history.replaceState(null, "", `/dashboard?tab=${tab}`);
   };
 
   /* ------------------------------------------------------------ actions -- */
@@ -244,88 +230,58 @@ export function DashboardWorkspace({ user }: { user: UserProfile }) {
     history: scans.length,
     "api-keys": apiKeys.filter((key) => !key.revokedAt).length,
   };
+  const tabs = TABS.map((tab) => ({
+    id: tab.id,
+    label: (
+      <>
+        <span className="sm:hidden">{tab.shortLabel}</span>
+        <span className="hidden sm:inline">{tab.label}</span>
+        <span className="parsory-tabular font-mono text-[10px] text-[#7D8597]">{counts[tab.id]}</span>
+      </>
+    ),
+  }));
+  const panelIds = hairlineTabIds(TAB_ID_BASE, activeTab);
 
   return (
-    <div className="relative isolate mx-auto w-full max-w-7xl px-4 pb-20 pt-8 sm:px-6 sm:pt-10">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[30rem] [mask-image:linear-gradient(to_bottom,#000_15%,transparent)]"
-      >
-        <div className="parsory-atmosphere absolute inset-0 opacity-50" />
-        <div className="parsory-mesh-grid absolute inset-0 opacity-40" />
-      </div>
-
+    <div className="mx-auto w-full max-w-7xl px-4 pb-20 pt-8 sm:px-6 sm:pt-10">
       <header className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
         <div className="min-w-0">
-          <p className={cn(EYEBROW_CLASS, "text-[#C4A1FF]")}>Workspace dashboard</p>
-          <h1 className="mt-2 break-all font-display text-2xl font-bold tracking-[-0.03em] text-[#E6E9F5] sm:text-3xl">
+          <p className={EYEBROW_CLASS}>Workspace</p>
+          <h1 className="mt-2 font-display text-2xl font-semibold tracking-[-0.02em] text-[#F3F4F8] [overflow-wrap:anywhere] sm:text-[1.75rem]">
             {user.email}
           </h1>
           <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-[#9BA3B3]">
-            <span className="rounded-full border border-[#34D399]/35 bg-[#34D399]/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#34D399]">
+            <span className="rounded-md border border-white/[0.1] px-1.5 py-0.5 text-[10px] uppercase tracking-[0.12em] text-[#C9CEDB]">
               {user.plan} plan
             </span>
-            <span aria-hidden="true" className="text-[#9BA3B3]/40">&bull;</span>
+            <span aria-hidden="true" className="text-[#5F6678]">&middot;</span>
             <span>
               Member since <RelativeTime iso={user.createdAt} />
             </span>
           </p>
         </div>
-        <Link href="/" className={cn(PRIMARY_BUTTON, "h-11 shrink-0 self-start px-5 text-sm sm:self-auto")}>
-          <span aria-hidden="true" className={PRIMARY_BUTTON_SHINE} />
-          <Plus aria-hidden="true" className="relative h-4 w-4" />
-          <span className="relative">New Website Scan</span>
+        {/* Secondary: each tab owns at most one Mist primary (Monitor domain, Generate key). */}
+        <Link href="/" className={cn(SECONDARY_BUTTON, "h-11 shrink-0 self-start px-5 text-sm sm:self-auto")}>
+          <Plus aria-hidden="true" className="h-4 w-4" />
+          New scan
         </Link>
       </header>
 
       <DashboardKpis projects={projects} scans={scans} apiKeys={apiKeys} loaded={loaded} />
 
-      <div
-        role="tablist"
-        aria-label="Dashboard sections"
-        onKeyDown={onTabKeyDown}
-        className="mt-6 grid grid-cols-3 gap-1 rounded-2xl border border-white/[0.07] bg-[#0B0B12]/70 p-1 backdrop-blur-md sm:inline-grid sm:w-auto"
-      >
-        {TABS.map(({ id, label, shortLabel, Icon }) => {
-          const selected = id === activeTab;
-          return (
-            <button
-              key={id}
-              id={tabButtonId(id)}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              aria-controls={selected ? tabPanelId(id) : undefined}
-              aria-label={`${label} (${counts[id]})`}
-              tabIndex={selected ? 0 : -1}
-              onClick={() => setActiveTab(id)}
-              className={cn(
-                "flex min-w-0 items-center justify-center gap-2 rounded-xl px-2 py-2 text-xs font-semibold outline-none transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-[#A855F7]/70 sm:px-4 sm:text-sm",
-                selected
-                  ? "bg-[#6A5CFF] text-white shadow-[0_0_22px_-6px_rgba(106,92,255,0.95),inset_0_1px_0_rgba(255,255,255,0.22)]"
-                  : "text-[#9BA3B3] hover:bg-white/[0.04] hover:text-[#E6E9F5]",
-              )}
-            >
-              <Icon aria-hidden="true" className="hidden h-4 w-4 shrink-0 min-[420px]:block" />
-              <span className="truncate sm:hidden">{shortLabel}</span>
-              <span className="hidden truncate sm:inline">{label}</span>
-              <span
-                className={cn(
-                  "parsory-tabular rounded-full px-1.5 py-0.5 font-mono text-[10px]",
-                  selected ? "bg-white/20 text-white" : "bg-white/[0.06] text-[#9BA3B3]",
-                )}
-              >
-                {counts[id]}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      <HairlineTabs
+        tabs={tabs}
+        value={activeTab}
+        onChange={setActiveTab}
+        idBase={TAB_ID_BASE}
+        ariaLabel="Dashboard sections"
+        className="mt-8"
+      />
 
       {error && (
         <div
           role="alert"
-          className="mt-4 flex items-start justify-between gap-3 rounded-2xl border border-[#F43F5E]/35 bg-[#F43F5E]/[0.08] px-4 py-3 text-xs text-[#FB7185]"
+          className="mt-4 flex items-start justify-between gap-3 rounded-xl border border-[#F43F5E]/30 bg-[#F43F5E]/[0.06] px-4 py-3 text-xs text-[#FB7185]"
         >
           <span className="flex min-w-0 items-start gap-2">
             <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
@@ -335,23 +291,19 @@ export function DashboardWorkspace({ user }: { user: UserProfile }) {
             type="button"
             onClick={() => setError(null)}
             aria-label="Dismiss error"
-            className="shrink-0 rounded-md p-0.5 text-[#FB7185] outline-none hover:bg-[#F43F5E]/15 focus-visible:ring-2 focus-visible:ring-[#F43F5E]/60"
+            className="-my-2 -mr-2 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#FB7185] outline-none hover:bg-[#F43F5E]/10 focus-visible:ring-2 focus-visible:ring-[#F43F5E]/60"
           >
             <X aria-hidden="true" className="h-4 w-4" />
           </button>
         </div>
       )}
 
-      <div
-        role="tabpanel"
-        id={tabPanelId(activeTab)}
-        aria-labelledby={tabButtonId(activeTab)}
-        className="mt-5 outline-none"
-      >
+      <div role="tabpanel" id={panelIds.panel} aria-labelledby={panelIds.tab} className="mt-5 outline-none">
         {activeTab === "projects" && (
           <ProjectsTab
             projects={projects}
             loaded={loaded}
+            publicOrigin={publicOrigin}
             onAdd={addProject}
             onToggleMonitoring={toggleMonitoring}
             onDelete={deleteProject}
@@ -364,6 +316,7 @@ export function DashboardWorkspace({ user }: { user: UserProfile }) {
           <ApiKeysTab
             apiKeys={apiKeys}
             loaded={loaded}
+            apiOrigin={publicOrigin}
             revealedKey={revealedKey}
             onDismissRevealed={() => setRevealedKey(null)}
             onCreate={createApiKey}

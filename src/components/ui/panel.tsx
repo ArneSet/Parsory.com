@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils/cn";
 
-/** Obsidian glass card with the specular rim; add padding at the call site. */
-export const PANEL_CLASS = "parsory-glass-strong parsory-specular relative min-w-0 rounded-3xl";
+/** Matte surface card with a 1px hairline rim; add padding at the call site. */
+export const PANEL_CLASS = "parsory-surface relative isolate min-w-0 rounded-2xl";
 
 /** Small mono eyebrow used above titles and inside telemetry blocks. */
 export const EYEBROW_CLASS =
-  "font-mono text-[10px] font-medium uppercase tracking-[0.22em] text-[#9BA3B3]";
+  "font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#9BA3B3]";
 
 interface PanelHeaderProps {
   title: ReactNode;
@@ -34,7 +34,7 @@ export function PanelHeader({
         {icon && (
           <span
             aria-hidden="true"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.03] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.07] bg-[#0B0B12]"
           >
             {icon}
           </span>

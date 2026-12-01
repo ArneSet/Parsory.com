@@ -190,14 +190,30 @@ const GLSL_PATTERNS = /* glsl */ `
     return uColor * (rings * 0.8 + links * 0.32 + wave * 0.3);
   }
 
-  // 05 Understand — incandescent ember baseplate feeding the focal laser.
-  vec3 patternUnderstand(vec2 p) {
-    float r = length(p * vec2(0.85, 1.0));
-    float core = exp(-r * r * 2.6);
-    float rings = pow(0.5 + 0.5 * sin(r * 24.0 - uTime * 3.0), 10.0) * smoothstep(1.3, 0.15, r);
-    float spokes = pow(abs(sin(atan(p.y, p.x) * 6.0 + uTime * 0.4)), 24.0) * smoothstep(1.1, 0.25, r) * 0.5;
-    vec3 heat = mix(EMBER, GOLD, core);
-    return heat * (core * (0.55 + 0.8 * uBeam) + (rings + spokes) * (0.16 + 0.4 * uBeam));
+  // 05 Understand — the output port the focal laser is emitted from:
+  // measured precision rings, crosshair ticks and the manifest rows of the
+  // files the Fix-Pack ships. Ember, but instrument-grade — no sunburst.
+  vec3 patternUnderstand(vec2 p, float aa) {
+    float r = length(p);
+    float rings = strokeAA(r - 0.14, 0.005, aa)
+      + strokeAA(r - 0.3, 0.0035, aa) * 0.75
+      + strokeAA(r - 0.52, 0.003, aa) * 0.4;
+    float ticks = strokeAA(sdSegment(p, vec2(-0.68, 0.0), vec2(-0.58, 0.0)), 0.004, aa)
+      + strokeAA(sdSegment(p, vec2(0.58, 0.0), vec2(0.68, 0.0)), 0.004, aa)
+      + strokeAA(sdSegment(p, vec2(0.0, -0.68), vec2(0.0, -0.58)), 0.004, aa)
+      + strokeAA(sdSegment(p, vec2(0.0, 0.58), vec2(0.0, 0.68)), 0.004, aa);
+    float rows = 0.0;
+    for (int i = 0; i < 4; i++) {
+      float fi = float(i);
+      vec2 c = vec2(-0.98 + 0.06 * mod(fi, 2.0), -0.8 + fi * 0.1);
+      rows += fillAA(sdRoundRect(p - c, vec2(0.3 - 0.05 * fi, 0.017), 0.017), aa);
+    }
+    float sweepArc = strokeAA(r - 0.3, 0.006, aa)
+      * smoothstep(0.65, 1.0, cos(atan(p.y, p.x) - uTime * 0.9)) * uBeam;
+    float core = exp(-r * r * 46.0);
+    vec3 heat = mix(EMBER, GOLD, 0.35);
+    return heat * (rings * (0.5 + 0.6 * uBeam) + ticks * 0.55 + sweepArc * 0.9 + core * (0.25 + 0.9 * uBeam))
+      + MIST * rows * 0.26;
   }
 `;
 
@@ -260,7 +276,7 @@ export const CAP_FRAGMENT = /* glsl */ `
     else if (pattern == 1) content = patternParse(p, aa);
     else if (pattern == 2) content = patternStructure(p, aa);
     else if (pattern == 3) content = patternExtract(p, aa);
-    else content = patternUnderstand(p);
+    else content = patternUnderstand(p, aa);
     content *= uContent * inside;
 
     // Where the focal laser pierces the glass
@@ -288,8 +304,13 @@ export const CAP_FRAGMENT = /* glsl */ `
     vec3 light = (uColor * halo * (0.05 + 0.3 * focus) + rimColor * rimLine * (0.3 + 0.9 * focus)) * uPresence;
     float lightAlpha = max(light.r, max(light.g, light.b)) * 0.35;
 
+    // Clamp to a valid premultiplied pair: unclamped alpha > 1 blows out the
+    // rim when the browser composites the transparent canvas (Safari/Metal).
     float fade = soften * uOpacity;
-    gl_FragColor = vec4((col * alpha + light) * fade, (alpha + lightAlpha) * fade);
+    gl_FragColor = vec4(
+      min((col * alpha + light) * fade, vec3(1.0)),
+      clamp((alpha + lightAlpha) * fade, 0.0, 1.0)
+    );
   }
 `;
 
@@ -335,7 +356,10 @@ export const BAND_FRAGMENT = /* glsl */ `
     float energy = (0.22 + 0.9 * fresnel + 0.55 * lip) * (0.4 + focus) * uPresence;
     float alpha = clamp(0.1 + 0.35 * fresnel, 0.0, 0.8) * uPresence;
     float fade = (1.0 - 0.38 * uDim * (1.0 - focus)) * uOpacity;
-    gl_FragColor = vec4((rim * energy * 0.6 + rim * alpha * 0.4) * fade, alpha * fade);
+    gl_FragColor = vec4(
+      min((rim * energy * 0.6 + rim * alpha * 0.4) * fade, vec3(1.0)),
+      clamp(alpha * fade, 0.0, 1.0)
+    );
   }
 `;
 

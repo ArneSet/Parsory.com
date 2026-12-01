@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { PLATE } from "@/components/three/sensory/stackLayout";
+import { OUTPUT_CARD, PLATE } from "@/components/three/sensory/stackLayout";
 
 /** Top face of a stratum: a plate-sized quad plus the halo margin, in XZ. */
 function createCapGeometry(): THREE.BufferGeometry {
@@ -69,6 +69,39 @@ function createBlockGeometry(): THREE.BufferGeometry {
   return geometry;
 }
 
+/**
+ * Machined entity wafer: a hexagonal plate with chamfered (beveled) edges,
+ * unit radius, centred on the origin with its faces pointing along ±y.
+ */
+function createWaferGeometry(): THREE.BufferGeometry {
+  const shape = new THREE.Shape();
+  for (let i = 0; i < 6; i++) {
+    const angle = (i / 6) * Math.PI * 2 + Math.PI / 6;
+    const x = Math.cos(angle);
+    const y = Math.sin(angle);
+    if (i === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  }
+  shape.closePath();
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.16,
+    bevelEnabled: true,
+    bevelThickness: 0.1,
+    bevelSize: 0.12,
+    bevelSegments: 2,
+    curveSegments: 1,
+  });
+  geometry.rotateX(-Math.PI / 2);
+  geometry.center();
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** Upright card quad for the act-05 output panels. */
+function createCardGeometry(): THREE.BufferGeometry {
+  return new THREE.PlaneGeometry(OUTPUT_CARD.width, OUTPUT_CARD.height);
+}
+
 /** Vertical light sheet spanning the plate depth, base at y = 0. */
 function createSheetGeometry(): THREE.BufferGeometry {
   const geometry = new THREE.PlaneGeometry(PLATE.halfZ * 1.9, 0.42);
@@ -127,7 +160,8 @@ export interface StackGeometries {
   band: THREE.BufferGeometry;
   block: THREE.BufferGeometry;
   sheet: THREE.BufferGeometry;
-  gem: THREE.BufferGeometry;
+  wafer: THREE.BufferGeometry;
+  card: THREE.BufferGeometry;
   beamCore: THREE.BufferGeometry;
   beamGlow: THREE.BufferGeometry;
   underglow: THREE.BufferGeometry;
@@ -140,7 +174,8 @@ export function createStackGeometries(): StackGeometries {
     band: createBandGeometry(),
     block: createBlockGeometry(),
     sheet: createSheetGeometry(),
-    gem: new THREE.IcosahedronGeometry(1, 0),
+    wafer: createWaferGeometry(),
+    card: createCardGeometry(),
     beamCore: createBeamGeometry(0.035),
     beamGlow: createBeamGeometry(0.3),
     underglow: createUnderglowGeometry(),
@@ -152,15 +187,17 @@ export function disposeStackGeometries(geometries: StackGeometries): void {
   Object.values(geometries).forEach((geometry) => geometry.dispose());
 }
 
-/** Gently arched tube between two floating entity nodes. */
+/** Gently arched hairline tube between two points (entity links, crawl paths). */
 export function createFilamentGeometry(
   from: THREE.Vector3,
   to: THREE.Vector3,
+  arc = 0.2,
+  radius = 0.0055,
 ): THREE.BufferGeometry {
   const control = from.clone().add(to).multiplyScalar(0.5);
-  control.y += 0.24;
+  control.y += arc;
   const curve = new THREE.QuadraticBezierCurve3(from, control, to);
-  return new THREE.TubeGeometry(curve, 48, 0.0075, 6, false);
+  return new THREE.TubeGeometry(curve, 48, radius, 6, false);
 }
 
 /** Soft radial sprite used as a bloom stand-in behind entity gems. */

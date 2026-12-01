@@ -2,7 +2,9 @@ import Link from "next/link";
 import { ParsoryRibbonLogo } from "@/components/brand/ParsoryRibbonLogo";
 
 const FOOTER_LINKS = [
-  { label: "API", href: "/api-docs" },
+  { label: "Scanner", href: "/" },
+  { label: "Public Index", href: "/#public-index" },
+  { label: "API Docs", href: "/api-docs" },
   { label: "Imprint", href: "/imprint" },
   { label: "Privacy", href: "/privacy" },
   { label: "Terms", href: "/terms" },
@@ -10,36 +12,27 @@ const FOOTER_LINKS = [
 
 export function Footer() {
   return (
-    <footer className="relative mt-auto overflow-hidden bg-[#0B0B12]">
-      {/* Obsidian glass top divider: gradient hairline + soft bloom */}
-      <div aria-hidden="true" className="parsory-hairline absolute inset-x-0 top-0" />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-0 h-24 w-[min(56rem,90%)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(106,92,255,0.16),rgba(168,85,247,0.06)_45%,transparent_70%)] blur-2xl"
-      />
-
-      <div className="relative mx-auto max-w-7xl px-4 pb-8 pt-10 sm:px-6 lg:px-8">
-        <div className="flex flex-col items-center gap-7 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex flex-col items-center gap-3 sm:items-start">
+    <footer className="mt-auto border-t border-white/[0.06] bg-[#09090F]">
+      <div className="mx-auto w-full max-w-7xl px-4 pb-8 pt-10 sm:px-6">
+        <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-col gap-2.5">
             <Link
               href="/"
               aria-label="Parsory — Home"
-              className="flex items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[#A855F7]/70"
+              className="flex min-h-11 w-fit items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
             >
-              <ParsoryRibbonLogo size={24} showWordmark />
+              <ParsoryRibbonLogo size={22} showWordmark />
             </Link>
-            <p className="font-display text-sm font-medium tracking-tight text-[#9BA3B3]">
-              Machine perception, made visible.
-            </p>
+            <p className="text-[13px] text-[#7D8597]">The sensory layer for the agentic web.</p>
           </div>
 
           <nav aria-label="Footer">
-            <ul className="flex flex-wrap items-center justify-center gap-1 rounded-full border border-white/[0.06] bg-white/[0.02] p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+            <ul className="grid grid-cols-3 gap-x-2 sm:flex sm:flex-wrap sm:items-center sm:gap-x-1">
               {FOOTER_LINKS.map((link) => (
                 <li key={link.href}>
                   <Link
                     href={link.href}
-                    className="block rounded-full px-3.5 py-1.5 text-xs font-medium text-[#9BA3B3] outline-none transition-colors hover:bg-white/[0.05] hover:text-[#E6E9F5] focus-visible:ring-2 focus-visible:ring-[#A855F7]/70"
+                    className="flex min-h-11 items-center rounded-md px-2 text-[13px] text-[#9BA3B3] outline-none transition-colors duration-150 hover:text-[#F3F4F8] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80 sm:min-h-9"
                   >
                     {link.label}
                   </Link>
@@ -49,11 +42,9 @@ export function Footer() {
           </nav>
         </div>
 
-        <div className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-white/[0.05] pt-5 text-[11px] text-[#9BA3B3]/80 sm:flex-row">
+        <div className="mt-8 flex flex-col gap-1.5 border-t border-white/[0.05] pt-5 text-[12px] text-[#7D8597] sm:flex-row sm:items-center sm:justify-between">
           <span>Parsory.com &mdash; An Orchspire Product</span>
-          <span className="font-mono tracking-wide text-[#9BA3B3]/55">
-            Parse. Perceive. Understand.
-          </span>
+          <span className="font-mono text-[11px] text-[#5F6678]">Perceive · Parse · Structure · Extract · Understand</span>
         </div>
       </div>
     </footer>

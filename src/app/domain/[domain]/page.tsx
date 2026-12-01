@@ -5,6 +5,7 @@ import { ScanResultsView } from "@/components/results/ScanResultsView";
 import { UnscannedDomainTrigger } from "@/components/results/UnscannedDomainTrigger";
 import { getDb } from "@/db";
 import { scans } from "@/db/schema";
+import { getPublicAppOrigin } from "@/lib/utils/public-origin";
 import { mapScanRowToResult } from "@/lib/utils/scan-mapper";
 import { isValidDomainSlug, normalizeDomain } from "@/lib/utils/url";
 
@@ -74,5 +75,7 @@ export default async function DomainReportRoute({
     return <UnscannedDomainTrigger domain={domain} />;
   }
 
-  return <ScanResultsView initialScan={mapScanRowToResult(latest)} />;
+  return (
+    <ScanResultsView key={latest.id} initialScan={mapScanRowToResult(latest)} publicOrigin={getPublicAppOrigin()} />
+  );
 }
