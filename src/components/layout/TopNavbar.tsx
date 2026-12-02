@@ -99,12 +99,12 @@ function WorkspaceLinkList({ pathname, tab, variant, onNavigate }: WorkspaceLink
           "flex items-center justify-between rounded-lg px-3 text-[13px] font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80",
           variant === "menu" ? "h-9" : "min-h-11",
           isActive
-            ? "bg-white/[0.07] text-[#F3F4F8]"
+            ? "bg-white/[0.07] text-[#F5F6FA]"
             : "text-[#9BA3B3] hover:bg-white/[0.04] hover:text-[#E6E9F5]",
         )}
       >
         {link.label}
-        {isActive && <span aria-hidden="true" className="h-1 w-1 rounded-full bg-[#F3F4F8]" />}
+        {isActive && <span aria-hidden="true" className="h-1 w-1 rounded-full bg-[#F5F6FA]" />}
       </Link>
     );
   });
@@ -184,8 +184,8 @@ function AccountMenu({
         className={cn(
           "flex h-9 items-center gap-2 rounded-lg border pl-1 pr-2 text-[13px] font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80",
           isOpen
-            ? "border-white/[0.14] bg-white/[0.06] text-[#F3F4F8]"
-            : "border-white/[0.08] text-[#C9CEDB] hover:border-white/[0.14] hover:text-[#F3F4F8]",
+            ? "border-white/[0.14] bg-white/[0.06] text-[#F5F6FA]"
+            : "border-white/[0.08] text-[#C9CEDB] hover:border-white/[0.14] hover:text-[#F5F6FA]",
         )}
       >
         <AvatarTile size={26} />
@@ -205,7 +205,7 @@ function AccountMenu({
           isOpen ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-1 opacity-0",
         )}
       >
-        <p className="truncate px-3 pb-2 pt-1.5 font-mono text-[11px] text-[#7D8597]" title={email}>
+        <p className="truncate px-3 pb-2 pt-1.5 text-xs text-[#7D8597]" title={email}>
           {email}
         </p>
         <nav aria-label="Workspace" className="flex flex-col gap-0.5 border-t border-white/[0.06] pt-1.5">
@@ -283,7 +283,7 @@ export function TopNavbar() {
       */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 -z-10 border-b border-white/[0.06] bg-[#09090F]/[0.82] backdrop-blur-md"
+        className="absolute inset-0 -z-10 border-b border-white/[0.06] bg-[#06060A]/[0.82] backdrop-blur-md"
       />
       <div className="mx-auto flex h-full w-full max-w-7xl items-center gap-6 px-4 sm:px-6">
         <Link
@@ -305,7 +305,7 @@ export function TopNavbar() {
                 className={cn(
                   "inline-flex h-8 items-center rounded-md px-3 text-[13px] font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80",
                   isActive
-                    ? "bg-white/[0.07] text-[#F3F4F8]"
+                    ? "bg-white/[0.07] text-[#F5F6FA]"
                     : "text-[#9BA3B3] hover:bg-white/[0.04] hover:text-[#E6E9F5]",
                 )}
               >
@@ -343,7 +343,7 @@ export function TopNavbar() {
             aria-label={isDrawerOpen ? "Close navigation menu" : "Open navigation menu"}
             className={cn(
               "-mr-1.5 inline-flex h-11 w-11 items-center justify-center rounded-lg outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80 md:hidden",
-              isDrawerOpen ? "bg-white/[0.07] text-[#F3F4F8]" : "text-[#C9CEDB] hover:text-[#F3F4F8]",
+              isDrawerOpen ? "bg-white/[0.07] text-[#F5F6FA]" : "text-[#C9CEDB] hover:text-[#F5F6FA]",
             )}
           >
             <span aria-hidden="true" className="relative block h-3 w-[18px]">
@@ -369,7 +369,7 @@ export function TopNavbar() {
         aria-hidden="true"
         onClick={closeDrawer}
         className={cn(
-          "fixed inset-x-0 bottom-0 top-14 bg-[#09090F]/70 transition-opacity duration-200 md:hidden",
+          "fixed inset-x-0 bottom-0 top-14 bg-[#06060A]/70 transition-opacity duration-200 md:hidden",
           isDrawerOpen ? "opacity-100" : "pointer-events-none opacity-0",
         )}
       />
@@ -379,7 +379,7 @@ export function TopNavbar() {
         id={MOBILE_DRAWER_ID}
         inert={!isDrawerOpen}
         className={cn(
-          "absolute inset-x-0 top-full border-b border-white/[0.06] bg-[#09090F] transition-[opacity,transform] duration-200 ease-out md:hidden",
+          "absolute inset-x-0 top-full border-b border-white/[0.06] bg-[#06060A] transition-[opacity,transform] duration-200 ease-out md:hidden",
           isDrawerOpen ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-1 opacity-0",
         )}
       >
@@ -396,7 +396,7 @@ export function TopNavbar() {
                   className={cn(
                     "flex min-h-11 items-center rounded-lg px-3 text-[15px] font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80",
                     isActive
-                      ? "bg-white/[0.07] text-[#F3F4F8]"
+                      ? "bg-white/[0.07] text-[#F5F6FA]"
                       : "text-[#9BA3B3] hover:bg-white/[0.04] hover:text-[#E6E9F5]",
                   )}
                 >
@@ -409,7 +409,7 @@ export function TopNavbar() {
           <div className="mt-2 border-t border-white/[0.06] pt-2">
             {user ? (
               <div className={SESSION_SWAP_IN}>
-                <p className="flex min-h-11 items-center gap-2.5 truncate px-3 font-mono text-[12px] text-[#7D8597]">
+                <p className="flex min-h-11 items-center gap-2.5 truncate px-3 text-[13px] text-[#7D8597]">
                   <AvatarTile size={24} />
                   <span className="truncate">{user.email}</span>
                 </p>

@@ -73,7 +73,7 @@ export function MachineOutputTabs({ machineOutputJson, generatedLlmsTxt, classNa
         {tab === "digest" ? (
           <div className="pt-5">
             <AgentDigest output={machineOutputJson} />
-            <p className="parsory-tabular mt-5 border-t border-white/[0.06] pt-3 font-mono text-[10px] text-[#7D8597]">
+            <p className="parsory-tabular mt-5 border-t border-white/[0.06] pt-3 text-xs text-[#7D8597]">
               {outline.length} headings &middot; {machineOutputJson?.keyLinks?.length ?? 0} links &middot;{" "}
               {machineOutputJson?.schemaTypes?.length ?? 0} schema types
             </p>

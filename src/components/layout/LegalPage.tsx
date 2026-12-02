@@ -28,7 +28,7 @@ export function LegalPage({ current, title, children }: { current: LegalKey; tit
               aria-current={active ? "page" : undefined}
               className={cn(
                 "-mb-px inline-flex min-h-11 items-center border-b-2 px-3 text-[13px] font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#6A5CFF]/80 sm:min-h-10",
-                active ? "border-[#F3F4F8] text-[#F3F4F8]" : "border-transparent text-[#8A93A5] hover:text-[#D5DAE8]",
+                active ? "border-[#F5F6FA] text-[#F5F6FA]" : "border-transparent text-[#8A93A5] hover:text-[#D5DAE8]",
               )}
             >
               {link.label}
@@ -38,9 +38,9 @@ export function LegalPage({ current, title, children }: { current: LegalKey; tit
       </nav>
 
       <p className={cn(EYEBROW_CLASS, "mt-10")}>Legal</p>
-      <h1 className="mt-2 font-display text-3xl font-semibold tracking-[-0.02em] text-[#F3F4F8] sm:text-[2.25rem]">{title}</h1>
+      <h1 className="mt-2 font-display text-3xl font-semibold leading-[1.08] tracking-[-0.035em] text-[#F5F6FA] sm:text-[2.5rem]">{title}</h1>
 
-      <div className="mt-8 space-y-5 text-[15px] leading-[1.75] text-[#B7BDCB] [&_a]:text-[#F3F4F8] [&_a]:underline [&_a]:decoration-white/25 [&_a]:underline-offset-2 [&_a:hover]:decoration-white/60 [&_code]:rounded [&_code]:border [&_code]:border-white/[0.08] [&_code]:px-1 [&_code]:font-mono [&_code]:text-[13px] [&_code]:text-[#E6E9F5] [&_strong]:font-semibold [&_strong]:text-[#F3F4F8]">
+      <div className="mt-8 space-y-5 text-[15px] leading-[1.75] text-[#B7BDCB] [&_a]:text-[#F5F6FA] [&_a]:underline [&_a]:decoration-white/25 [&_a]:underline-offset-2 [&_a:hover]:decoration-white/60 [&_code]:rounded [&_code]:border [&_code]:border-white/[0.08] [&_code]:px-1 [&_code]:font-mono [&_code]:text-[13px] [&_code]:text-[#E6E9F5] [&_strong]:font-semibold [&_strong]:text-[#F5F6FA]">
         {children}
       </div>
     </div>

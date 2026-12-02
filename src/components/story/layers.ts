@@ -3,7 +3,8 @@ import type { BrandIconName } from "@/components/brand/BrandIcon";
 /**
  * The five machine-perception layers, top of the glass stack (01) to the
  * ember baseplate (05). Directive-free on purpose: importable from server
- * components, client components and the WebGL scene alike.
+ * components, client components and the WebGL scene alike. In `summary`,
+ * backticks mark inline code (rendered in JetBrains Mono, see acts.ts).
  */
 export const SENSORY_STORY_LAYERS = [
   {
@@ -14,7 +15,7 @@ export const SENSORY_STORY_LAYERS = [
     icon: "perception",
     tagline: "Raw HTTP vs. hydrated reality",
     summary:
-      "Most AI crawlers never run your JavaScript. Parsory fetches the raw HTML and the hydrated Chromium DOM, then measures what survives without JS.",
+      "Parsory fetches the raw HTML and the hydrated Chromium DOM side by side, then measures how much of your copy survives without a browser.",
     signal: "SSR retention · WAF friction",
   },
   {
@@ -25,7 +26,7 @@ export const SENSORY_STORY_LAYERS = [
     icon: "code",
     tagline: "Crawler rules and discovery files",
     summary:
-      "robots.txt decides which agents get in. Parsory resolves the rules for GPTBot, ClaudeBot, PerplexityBot and Google-Extended, then checks /llms.txt and sitemap.xml.",
+      "`robots.txt` decides which agents get in. Parsory resolves the rules for GPTBot, ClaudeBot, PerplexityBot and Google-Extended, then checks `/llms.txt` and `sitemap.xml`.",
     signal: "AI crawler policy · /llms.txt",
   },
   {
@@ -36,7 +37,7 @@ export const SENSORY_STORY_LAYERS = [
     icon: "structure",
     tagline: "Semantic landmarks over div soup",
     summary:
-      "<main>, <article> and a clean H1–H3 outline let retrieval agents find canonical content without spending tokens on layout markup.",
+      "`<main>`, `<article>` and a clean H1–H3 outline let retrieval agents find canonical content without spending tokens on layout markup.",
     signal: "Landmark ratio · heading outline",
   },
   {
@@ -58,7 +59,7 @@ export const SENSORY_STORY_LAYERS = [
     icon: "spark",
     tagline: "Agent-ready output and Fix-Pack",
     summary:
-      "Everything resolves into machine-readable JSON, a deployable /llms.txt and a Fix-Pack ZIP with drop-in patches for your codebase.",
+      "Everything resolves into machine-readable JSON, a deployable `/llms.txt` and a Fix-Pack ZIP with drop-in patches for your codebase.",
     signal: "JSON · llms.txt · Fix-Pack",
   },
 ] as const satisfies ReadonlyArray<{

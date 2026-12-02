@@ -28,7 +28,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#09090F",
+  themeColor: "#06060A",
   colorScheme: "dark",
 };
 
@@ -95,7 +95,7 @@ export default function RootLayout({
       lang="en"
       className={`${sora.variable} ${inter.variable} ${jetbrainsMono.variable} dark`}
     >
-      <body className="flex min-h-screen flex-col bg-[#09090F] text-[#E6E9F5] antialiased">
+      <body className="flex min-h-screen flex-col bg-[#06060A] text-[#E6E9F5] antialiased">
         <AuthModalProvider>
           <TopNavbar />
           <main className="flex-1">{children}</main>

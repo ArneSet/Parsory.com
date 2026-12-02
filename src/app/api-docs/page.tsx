@@ -61,7 +61,7 @@ function DocSection({ id, eyebrow, title, children }: { id: string; eyebrow?: Re
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-24 border-t border-white/[0.06] pt-10">
       {eyebrow && <div className="mb-2">{eyebrow}</div>}
-      <h2 id={`${id}-title`} className="font-display text-xl font-semibold tracking-[-0.02em] text-[#F3F4F8]">
+      <h2 id={`${id}-title`} className="text-xl font-semibold tracking-[-0.015em] text-[#F5F6FA]">
         {title}
       </h2>
       <div className="mt-4 space-y-5 text-sm leading-relaxed text-[#9BA3B3]">{children}</div>
@@ -94,7 +94,7 @@ function FieldTable({ caption, rows }: { caption: string; rows: ReadonlyArray<{ 
     <div className="min-w-0 overflow-x-auto rounded-xl border border-white/[0.07]">
       <table className="w-full min-w-[32rem] text-left text-xs">
         <caption className="sr-only">{caption}</caption>
-        <thead className="border-b border-white/[0.07] font-mono text-[10px] uppercase tracking-[0.12em] text-[#7D8597]">
+        <thead className="border-b border-white/[0.07] text-xs text-[#8A93A5]">
           <tr>
             <th scope="col" className="px-4 py-2.5 font-medium">Field</th>
             <th scope="col" className="px-4 py-2.5 font-medium">Type</th>
@@ -118,11 +118,12 @@ function FieldTable({ caption, rows }: { caption: string; rows: ReadonlyArray<{ 
 export default function ApiDocsPage() {
   const base = getPublicAppOrigin();
 
+  // `code`: the value is literal (URL / header) and renders in mono.
   const quickFacts = [
-    { label: "Base URL", value: base },
-    { label: "Auth", value: "Authorization: Bearer prs_live_…" },
-    { label: "Rate limit", value: "60 scans / hour / key" },
-    { label: "Formats", value: "JSON · Server-Sent Events · SVG · ZIP" },
+    { label: "Base URL", value: base, code: true },
+    { label: "Auth", value: "Authorization: Bearer prs_live_…", code: true },
+    { label: "Rate limit", value: "60 scans per hour per key", code: false },
+    { label: "Formats", value: "JSON, Server-Sent Events, SVG and ZIP", code: false },
   ];
 
   const createScan = [
@@ -269,7 +270,7 @@ echo "Agent Readability: $SCORE/100"
         <article className="min-w-0 max-w-3xl">
           <header id="overview" className="scroll-mt-24">
             <p className={EYEBROW_CLASS}>Developer API</p>
-            <h1 className="mt-3 text-balance font-display text-3xl font-semibold tracking-[-0.03em] text-[#F3F4F8] sm:text-[2.5rem] sm:leading-[1.1]">
+            <h1 className="mt-3 text-balance font-display text-3xl font-semibold leading-[1.08] tracking-[-0.035em] text-[#F5F6FA] sm:text-[2.75rem]">
               Parsory API reference
             </h1>
             <p className="mt-4 max-w-2xl text-pretty text-[15px] leading-relaxed text-[#9BA3B3]">
@@ -279,8 +280,8 @@ echo "Agent Readability: $SCORE/100"
             <dl className="mt-7 divide-y divide-white/[0.06] rounded-xl border border-white/[0.07] bg-[#101018]">
               {quickFacts.map((fact) => (
                 <div key={fact.label} className="grid gap-1 px-4 py-3 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-4">
-                  <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#7D8597] sm:pt-0.5">{fact.label}</dt>
-                  <dd className="break-all font-mono text-[13px] text-[#E6E9F5]">{fact.value}</dd>
+                  <dt className="text-[13px] font-medium text-[#8A93A5]">{fact.label}</dt>
+                  <dd className={cn("text-[14px] text-[#E6E9F5]", fact.code && "break-all font-mono text-[13px]")}>{fact.value}</dd>
                 </div>
               ))}
             </dl>
@@ -371,7 +372,7 @@ echo "Agent Readability: $SCORE/100"
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={badgePreview} alt="Example badge: example.app, 94 out of 100, Agent-Ready" width={238} height={28} className="h-7 w-auto max-w-full" />
                 </div>
-                <figcaption className="border-t border-white/[0.06] px-4 py-2.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#7D8597]">
+                <figcaption className="border-t border-white/[0.06] px-4 py-2.5 text-xs text-[#8A93A5]">
                   Illustrative badge · rendered by the production badge renderer
                 </figcaption>
               </figure>
@@ -396,7 +397,7 @@ echo "Agent Readability: $SCORE/100"
               <div className="min-w-0 overflow-x-auto rounded-xl border border-white/[0.07]">
                 <table className="w-full min-w-[28rem] text-left text-xs">
                   <caption className="sr-only">HTTP status codes</caption>
-                  <thead className="border-b border-white/[0.07] font-mono text-[10px] uppercase tracking-[0.12em] text-[#7D8597]">
+                  <thead className="border-b border-white/[0.07] text-xs text-[#8A93A5]">
                     <tr>
                       <th scope="col" className="w-20 px-4 py-2.5 font-medium">Status</th>
                       <th scope="col" className="px-4 py-2.5 font-medium">Meaning</th>

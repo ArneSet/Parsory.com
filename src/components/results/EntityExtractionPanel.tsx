@@ -58,9 +58,9 @@ export function EntityExtractionPanel({ entities, className }: { entities: Entit
               >
                 <Icon aria-hidden="true" className={cn("h-3.5 w-3.5 shrink-0", entity.verified ? "text-[#A9A1FF]" : "text-[#7D8597]")} />
                 <span className="flex min-w-0 flex-col leading-tight">
-                  <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-[#7D8597]">
+                  <span className="text-[11px] text-[#7D8597]">
                     {entity.type}
-                    {!entity.verified && <span className="normal-case tracking-normal"> · unverified</span>}
+                    {!entity.verified && <span> · unverified</span>}
                   </span>
                   <span className={cn("truncate text-xs font-medium", entity.verified ? "text-[#E6E9F5]" : "text-[#C9CEDB]")}>
                     {entity.label}

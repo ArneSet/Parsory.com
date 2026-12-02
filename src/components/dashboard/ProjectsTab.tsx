@@ -53,13 +53,13 @@ function MonitorSwitch({
         aria-hidden="true"
         className={cn(
           "relative inline-flex h-5 w-9 items-center rounded-full border transition-colors duration-200",
-          checked ? "border-[#F3F4F8] bg-[#F3F4F8]" : "border-white/[0.16] bg-white/[0.06]",
+          checked ? "border-[#F5F6FA] bg-[#F5F6FA]" : "border-white/[0.16] bg-white/[0.06]",
         )}
       >
         <span
           className={cn(
             "absolute left-0.5 h-3.5 w-3.5 rounded-full transition-transform duration-200 motion-reduce:transition-none",
-            checked ? "translate-x-4 bg-[#09090F]" : "translate-x-0 bg-[#9BA3B3]",
+            checked ? "translate-x-4 bg-[#08080D]" : "translate-x-0 bg-[#9BA3B3]",
           )}
         />
       </span>
@@ -104,14 +104,14 @@ function ProjectRow({
           <h3 className="min-w-0">
             <Link
               href={`/domain/${domainSlug}`}
-              className="group inline-flex max-w-full items-center gap-1 font-mono text-sm font-semibold text-[#F3F4F8] outline-none hover:text-white focus-visible:rounded focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
+              className="group inline-flex max-w-full items-center gap-1 font-mono text-sm font-semibold text-[#F5F6FA] outline-none hover:text-white focus-visible:rounded focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
             >
               <span className="truncate">{project.domain}</span>
               <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#7D8597] group-hover:text-[#C9CEDB]" />
             </Link>
           </h3>
           <p className="truncate font-mono text-[11px] text-[#7D8597]">{project.rootUrl}</p>
-          <p className="mt-1 font-mono text-[10px] text-[#7D8597]">
+          <p className="mt-1 text-xs text-[#7D8597]">
             Added <RelativeTime iso={project.createdAt} />
           </p>
         </div>
@@ -119,9 +119,9 @@ function ProjectRow({
 
       <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2">
         <div className="min-w-0">
-          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#7D8597]">Last score</p>
+          <p className="text-[13px] font-medium text-[#8A93A5]">Last score</p>
           <p className="mt-1 flex items-center gap-2">
-            <span className="parsory-tabular font-mono text-lg font-semibold text-[#F3F4F8]">
+            <span className="parsory-tabular font-mono text-lg font-semibold text-[#F5F6FA]">
               {project.lastScore === null ? "—" : clampScore(project.lastScore)}
               {project.lastScore !== null && <span className="text-xs font-normal text-[#7D8597]">/100</span>}
             </span>
@@ -265,7 +265,7 @@ export function ProjectsTab({
       ) : projects.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-white/[0.1] px-6 py-12 text-center">
           <FolderKanban aria-hidden="true" className="mx-auto h-5 w-5 text-[#7D8597]" />
-          <p className="mt-3 font-display text-base font-semibold text-[#E6E9F5]">No monitored domains yet</p>
+          <p className="mt-3 text-base font-semibold text-[#E6E9F5]">No monitored domains yet</p>
           <p className="mx-auto mt-1.5 max-w-sm text-sm text-[#9BA3B3]">
             Add a domain above, or press &ldquo;Monitor weekly&rdquo; on any scan report.
           </p>

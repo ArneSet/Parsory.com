@@ -26,7 +26,7 @@ export function BadgeEmbedCard({ domain, origin, className }: BadgeEmbedCardProp
     <section aria-labelledby="badge-embed-title" className={cn(PANEL_CLASS, "p-5 sm:p-6", className)}>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
         <div className="min-w-0">
-          <h2 id="badge-embed-title" className="font-display text-[15px] font-semibold text-[#E6E9F5]">
+          <h2 id="badge-embed-title" className="text-[15px] font-semibold text-[#E6E9F5]">
             Agent-readiness badge
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-[#9BA3B3]">

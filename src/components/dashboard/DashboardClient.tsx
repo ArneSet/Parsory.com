@@ -60,7 +60,7 @@ function SignInGate({ tab, onSignIn }: { tab: string | null; onSignIn: (reason: 
           <p className={EYEBROW_CLASS}>Workspace</p>
           <h1
             id="dashboard-signin-title"
-            className="mt-2 text-balance font-display text-2xl font-semibold tracking-[-0.02em] text-[#F3F4F8]"
+            className="mt-2 text-balance font-display text-[1.75rem] font-semibold leading-[1.08] tracking-[-0.035em] text-[#F5F6FA]"
           >
             {copy.title}
           </h1>
@@ -73,7 +73,7 @@ function SignInGate({ tab, onSignIn }: { tab: string | null; onSignIn: (reason: 
             Continue with email code
             <ArrowRight aria-hidden="true" className="h-4 w-4 transition-transform duration-200 group-hover/btn:translate-x-0.5" />
           </button>
-          <p className="mt-3 text-center font-mono text-[10px] uppercase tracking-[0.12em] text-[#7D8597]">
+          <p className="mt-3 text-center text-xs text-[#7D8597]">
             No password &middot; anonymous scans link automatically
           </p>
         </div>

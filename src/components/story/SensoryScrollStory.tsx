@@ -1,0 +1,312 @@
+"use client";
+
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { InlineCopy } from "@/components/ui/InlineCopy";
+import { cn } from "@/lib/utils/cn";
+import { actCounter, actFocusProgress, actFromProgress, headlineLines, STORY_ACTS, type StoryStat } from "./acts";
+import { focusPositionFromProgress } from "./choreography";
+import { PerceptionWebGLScene } from "./PerceptionWebGLScene";
+import { scrollPageTo, useSmoothScroll } from "./smooth-scroll";
+import type { StoryAct } from "./types";
+import { MOBILE_QUERY, REDUCED_MOTION_QUERY, useMediaQuery } from "./useMediaQuery";
+
+/** Seconds the scrubbed progress trails the scroll position (light inertia). */
+const SCRUB_SECONDS = 0.85;
+const LAST_ACT = STORY_ACTS.length - 1;
+
+const percent = (fraction: number) => `${(fraction * 100).toFixed(2)}%`;
+
+/** The single 2px stat line under an act: bright "from" segment, dim extension to "to". */
+function StatLine({ stat }: { stat: StoryStat }) {
+  const [from, to] = stat.line;
+  return (
+    <div className="mt-5 max-w-[42ch] md:mt-7">
+      <div aria-hidden="true" className="relative h-[2px] overflow-hidden rounded-full bg-white/[0.07]">
+        <span
+          className="parsory-stat-segment absolute inset-y-0 left-0 rounded-full bg-[#F5F6FA]"
+          style={{ width: percent(from), "--stat-delay": "260ms" } as CSSProperties}
+        />
+        <span
+          className="parsory-stat-segment absolute inset-y-0 rounded-full bg-white/[0.3]"
+          style={{ left: percent(from), width: percent(to - from), "--stat-delay": "560ms" } as CSSProperties}
+        />
+      </div>
+      <p className="mt-3 text-[13px] leading-snug text-[#8E95A8]">
+        <span className="font-mono tabular-nums text-[#E6E9F5]">{stat.from.value}</span> {stat.from.label}
+        <span aria-hidden="true" className="px-2 text-[#5F6678]">
+          →
+        </span>
+        <span className="sr-only"> to </span>
+        <span className="font-mono tabular-nums text-[#E6E9F5]">{stat.to.value}</span> {stat.to.label}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * The perception story: an intro, then a 550vh runway whose sticky stage
+ * holds the scene (PerceptionWebGLScene, Part 2) and a frameless editorial
+ * overlay. One scrubbed ScrollTrigger drives everything: `progressRef` (0..1,
+ * mutated per frame for the scene), the rail fill (written straight to the
+ * DOM) and `activeAct`, which re-renders React only when a threshold is
+ * crossed. Lenis smooths desktop wheel scrolling; touch and reduced-motion
+ * users keep native scrolling.
+ *
+ * Desktop: full-bleed scene, overlay bottom-left, hairline rail on the right.
+ * Mobile: full-bleed scene framed above the copy; the copy sits at the bottom
+ * over a soft dark gradient. Only one act is ever visible: the outgoing act
+ * is gone before the next one fades in (globals.css, .parsory-chapter).
+ */
+export function SensoryScrollStory() {
+  const runwayRef = useRef<HTMLDivElement>(null);
+  const sceneRef = useRef<HTMLDivElement>(null);
+  const railFillRef = useRef<HTMLSpanElement>(null);
+  const progressRef = useRef(0);
+  const actRef = useRef<StoryAct>(0);
+  const [activeAct, setActiveAct] = useState<StoryAct>(0);
+  const [isVisible, setIsVisible] = useState(false);
+  const isMobile = useMediaQuery(MOBILE_QUERY);
+  const reducedMotion = useMediaQuery(REDUCED_MOTION_QUERY);
+
+  useSmoothScroll(!isMobile && !reducedMotion);
+
+  // Scrubbed progress -> progressRef, rail fill and act thresholds.
+  useEffect(() => {
+    const runway = runwayRef.current;
+    if (!runway) return;
+    gsap.registerPlugin(ScrollTrigger);
+
+    const apply = (value: number) => {
+      progressRef.current = value;
+      const fill = railFillRef.current;
+      // The fill meets each tick exactly where that act's framing settles.
+      if (fill) fill.style.transform = `scaleY(${focusPositionFromProgress(value) / LAST_ACT})`;
+      const next = actFromProgress(value);
+      if (next !== actRef.current) {
+        actRef.current = next;
+        setActiveAct(next);
+      }
+    };
+
+    // Fixed 0 -> 1 tween on a plain object: no invalidateOnRefresh, so a
+    // refresh can never re-record its start value mid-story.
+    const playhead = { value: 0 };
+    const ctx = gsap.context(() => {
+      gsap.to(playhead, {
+        value: 1,
+        ease: "none",
+        onUpdate: () => apply(playhead.value),
+        scrollTrigger: {
+          trigger: runway,
+          start: "top top",
+          end: "bottom bottom",
+          scrub: reducedMotion ? true : SCRUB_SECONDS,
+          // Refreshes reposition the tween with callbacks suppressed: re-sync.
+          onRefresh: () => apply(playhead.value),
+        },
+      });
+    }, runway);
+
+    // Webfonts can still move the layout above the story after mount.
+    let disposed = false;
+    void document.fonts.ready.then(() => {
+      if (!disposed) ScrollTrigger.refresh();
+    });
+
+    return () => {
+      disposed = true;
+      ctx.revert();
+    };
+  }, [reducedMotion]);
+
+  // Entry: the scene stays hidden while the intro headline holds the screen
+  // (no cropped plate edge peeking in under it) and fades and glides into
+  // place over the last third of the approach, fully there once the stage pins.
+  useEffect(() => {
+    const runway = runwayRef.current;
+    const scene = sceneRef.current;
+    if (!runway || !scene) return;
+    gsap.registerPlugin(ScrollTrigger);
+
+    const applyEntry = (value: number) => {
+      const eased = value * value * (3 - 2 * value);
+      scene.style.opacity = eased.toFixed(3);
+      scene.style.transform =
+        reducedMotion || eased >= 1 ? "" : `translate3d(0, ${((1 - eased) * 6).toFixed(2)}vh, 0)`;
+    };
+
+    const entry = { value: 0 };
+    const ctx = gsap.context(() => {
+      gsap.to(entry, {
+        value: 1,
+        ease: "none",
+        onUpdate: () => applyEntry(entry.value),
+        scrollTrigger: {
+          trigger: runway,
+          start: "top 35%",
+          end: "top top",
+          scrub: true,
+          onRefresh: () => applyEntry(entry.value),
+        },
+      });
+    }, runway);
+
+    return () => ctx.revert();
+  }, [reducedMotion]);
+
+  // Visibility for the scene's render loop (starts half a viewport early).
+  useEffect(() => {
+    const runway = runwayRef.current;
+    if (!runway) return;
+    const observer = new IntersectionObserver(([entry]) => setIsVisible(entry?.isIntersecting ?? false), {
+      rootMargin: "50% 0px 50% 0px",
+    });
+    observer.observe(runway);
+    return () => observer.disconnect();
+  }, []);
+
+  // Through lenis.scrollTo while Lenis runs (desktop), natively otherwise.
+  const jumpToAct = (act: StoryAct) => {
+    const runway = runwayRef.current;
+    if (!runway) return;
+    const top = runway.getBoundingClientRect().top + window.scrollY;
+    const distance = runway.offsetHeight - window.innerHeight;
+    scrollPageTo(top + distance * actFocusProgress(act));
+  };
+
+  const current = STORY_ACTS[activeAct] ?? STORY_ACTS[0];
+
+  return (
+    <>
+      <header className="mx-auto w-full max-w-7xl px-4 pb-6 pt-24 sm:px-6 md:pt-32 lg:px-8">
+        <h2
+          id="sensory-layers-heading"
+          className="max-w-3xl text-balance font-display text-[2.25rem] font-semibold leading-[1.06] tracking-[-0.035em] text-[#F5F6FA] sm:text-5xl lg:text-[3.5rem]"
+        >
+          How Parsory reads a webpage, layer by layer.
+        </h2>
+        <p className="mt-5 max-w-xl text-pretty text-[16px] leading-relaxed text-[#9BA3B3] sm:text-[17px]">
+          Five measurable layers, from the raw HTTP response to the files an agent can act on. Scroll through an
+          example scan.
+        </p>
+      </header>
+
+      {/* Runway: its scroll distance is the story's timeline. */}
+      <div ref={runwayRef} className="relative h-[460vh] bg-[#06060A] md:h-[550vh]">
+        {/* Full-bleed stage; svh on mobile so the copy never sits under the browser bar. */}
+        <div className="sticky top-0 h-svh w-full overflow-hidden md:h-screen">
+          <div ref={sceneRef} className="absolute inset-0" style={{ opacity: 0 }}>
+            <PerceptionWebGLScene progressRef={progressRef} isVisible={isVisible} isMobile={isMobile} />
+          </div>
+
+          {/* Mobile legibility: a soft dark gradient under the copy (desktop uses the vignette below). */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[25rem] bg-[linear-gradient(to_top,#06060A_0%,#06060A_58%,rgba(6,6,10,0.78)_78%,rgba(6,6,10,0)_100%)] md:hidden"
+          />
+
+          {/* Editorial overlay: frameless and transparent to the pointer (the rail opts back in). */}
+          <div className="pointer-events-none absolute inset-0 flex items-end">
+            <div className="mx-auto w-full max-w-7xl px-5 pb-14 sm:px-6 md:pb-[max(5.5rem,14vh)] md:[@media(max-height:560px)]:pb-14 lg:px-8">
+              <nav
+                aria-label="Story layers"
+                className="pointer-events-auto relative mb-1 md:absolute md:right-6 md:top-1/2 md:mb-0 md:-translate-y-1/2"
+              >
+                {/* Desktop: vertical hairline through the ticks, filled by the scrubbed progress. */}
+                <span
+                  aria-hidden="true"
+                  className="absolute bottom-[1.375rem] right-0 top-[1.375rem] hidden w-px bg-white/[0.08] md:block"
+                >
+                  <span
+                    ref={railFillRef}
+                    className="absolute inset-0 origin-top bg-[#F5F6FA]/45"
+                    style={{ transform: "scaleY(0)" }}
+                  />
+                </span>
+                <ol className="grid grid-cols-5 gap-2 md:flex md:flex-col md:gap-0">
+                  {STORY_ACTS.map((act, index) => {
+                    const active = index === activeAct;
+                    const past = index < activeAct;
+                    return (
+                      <li key={act.layer.id}>
+                        <button
+                          type="button"
+                          onClick={() => jumpToAct(index as StoryAct)}
+                          aria-current={active ? "step" : undefined}
+                          aria-label={`Go to layer ${act.layer.index}: ${act.layer.name}`}
+                          className="group flex h-11 w-full items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#6A5CFF]/80 md:w-auto md:justify-end md:gap-3 md:pl-2"
+                        >
+                          <span
+                            className={cn(
+                              "hidden font-mono text-[11px] tabular-nums transition-colors duration-300 md:inline",
+                              active ? "text-[#F5F6FA]" : "text-[#747C8F] group-hover:text-[#C9CEDB]",
+                            )}
+                          >
+                            {act.layer.index}
+                          </span>
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              "block h-px w-full transition-[scale,background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] md:w-6 md:origin-right",
+                              active
+                                ? "bg-[#F5F6FA] md:scale-x-100"
+                                : past
+                                  ? "bg-white/[0.62] md:scale-x-[0.4] md:bg-white/[0.38] md:group-hover:scale-x-[0.6]"
+                                  : "bg-white/[0.38] md:scale-x-[0.4] md:group-hover:scale-x-[0.6]",
+                            )}
+                          />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </nav>
+
+              <div className="relative isolate grid md:max-w-[min(36rem,42vw)]">
+                {/* The only legibility aid: a soft radial vignette, no box. */}
+                <div
+                  aria-hidden="true"
+                  className="absolute -inset-x-[22%] -inset-y-[30%] -z-10 hidden bg-[radial-gradient(closest-side,rgba(6,6,10,0.8),rgba(6,6,10,0.45)_55%,rgba(6,6,10,0))] md:block"
+                />
+                {STORY_ACTS.map((act, index) => {
+                  const active = index === activeAct;
+                  return (
+                    <article
+                      key={act.layer.id}
+                      data-active={active}
+                      data-side={index < activeAct ? "before" : "after"}
+                      aria-hidden={!active}
+                      inert={!active}
+                      className="parsory-chapter self-start md:self-end"
+                    >
+                      <p className="text-[13px] font-medium tabular-nums text-[#8E95A8]">{actCounter(act)}</p>
+                      <h3 className="mt-3 text-balance font-display md:mt-4 text-[length:clamp(2rem,4.2vw,3.75rem)] font-semibold leading-[1.04] tracking-[-0.035em] text-[#F5F6FA]">
+                        {headlineLines(act.headline).map((line) => (
+                          <span key={line} className="block">
+                            {line}
+                          </span>
+                        ))}
+                      </h3>
+                      <div className="mt-3 md:mt-5">
+                        <p className="max-w-[42ch] text-pretty text-[17px] leading-[1.55] text-[#B2B8C9]">
+                          <InlineCopy text={act.sentence} codeClassName="text-[#D5DAE8]" />
+                        </p>
+                        <StatLine stat={act.stat} />
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          <p className="sr-only" aria-live="polite">
+            {`Layer ${current.layer.index} of 05, ${current.layer.name}: ${current.headline}`}
+          </p>
+        </div>
+      </div>
+    </>
+  );
+}

@@ -29,11 +29,9 @@ export function ReportLensBar({ lens, onChange, scanFocus, className }: ReportLe
       )}
     >
       <div className="min-w-0 px-1">
-        <p id={LENS_LABEL_ID} className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#7D8597]">
+        <p id={LENS_LABEL_ID} className="text-[13px] font-medium text-[#8A93A5]">
           Workbench lens
-          {lens !== scanFocus && (
-            <span className="normal-case tracking-normal text-[#5F6678]"> &middot; scanned as {REPORT_LENSES[scanFocus].label}</span>
-          )}
+          {lens !== scanFocus && <span className="text-[#5F6678]"> &middot; scanned as {REPORT_LENSES[scanFocus].label}</span>}
         </p>
         <p aria-live="polite" className="mt-1 text-xs leading-relaxed text-[#9BA3B3]">
           <span className="font-medium text-[#E6E9F5]">{current.label}.</span> {current.summary}

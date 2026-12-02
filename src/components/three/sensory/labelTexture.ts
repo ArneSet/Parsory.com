@@ -66,7 +66,7 @@ export function paintLabelTexture(
   // Obsidian pill plate with a hairline accent rim.
   ctx.beginPath();
   ctx.roundRect(2, 2, width - 4, height - 4, (height - 4) / 2);
-  ctx.fillStyle = "rgba(9, 9, 15, 0.9)";
+  ctx.fillStyle = "rgba(6, 6, 10, 0.9)";
   ctx.fill();
   ctx.lineWidth = 1.5;
   ctx.strokeStyle = hexWithAlpha(accent, 0.6);
@@ -79,7 +79,7 @@ export function paintLabelTexture(
 
   ctx.font = `600 ${FONT_PX}px ${fontFamily}`;
   ctx.textBaseline = "middle";
-  ctx.fillStyle = "#F3F4F8";
+  ctx.fillStyle = "#F5F6FA";
   ctx.fillText(text, PAD_X + DOT_SPACE, height / 2 + 1);
 
   texture.needsUpdate = true;

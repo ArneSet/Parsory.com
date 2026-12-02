@@ -286,12 +286,13 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
       <div className="mx-auto w-full max-w-2xl px-4 pb-20 pt-10 sm:px-6 sm:pt-16">
         <section aria-labelledby="scan-failed-title" className={cn(PANEL_CLASS, "overflow-hidden")}>
           <div className="p-6 sm:p-8">
-            <p className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[#FB7185]">
+            <p className="flex items-center gap-2 text-[13px] font-medium text-[#FB7185]">
               <ShieldAlert aria-hidden="true" className="h-3.5 w-3.5" />
               Scan failed
             </p>
-            <h1 id="scan-failed-title" className="mt-2 font-display text-xl font-semibold tracking-[-0.02em] text-[#F3F4F8] sm:text-2xl">
-              We couldn&apos;t complete the scan for <span className="[overflow-wrap:anywhere]">{scan.normalizedDomain}</span>
+            <h1 id="scan-failed-title" className="mt-2 font-display text-xl font-semibold tracking-[-0.03em] text-[#F5F6FA] sm:text-2xl">
+              We couldn&apos;t complete the scan for{" "}
+              <span className="font-mono text-[0.9em] font-medium tracking-normal [overflow-wrap:anywhere]">{scan.normalizedDomain}</span>
             </h1>
             <p className="mt-1 truncate font-mono text-xs text-[#7D8597]">{scan.targetUrl}</p>
           </div>
@@ -375,7 +376,7 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
               readOnly
               value={shareFallbackUrl}
               onFocus={(event) => event.currentTarget.select()}
-              className="mt-2 h-9 w-full min-w-0 rounded-lg border border-white/[0.09] bg-[#09090F] px-3 font-mono text-xs text-[#E6E9F5] outline-none focus:border-[#6A5CFF]/70"
+              className="mt-2 h-9 w-full min-w-0 rounded-lg border border-white/[0.09] bg-[#06060A] px-3 font-mono text-xs text-[#E6E9F5] outline-none focus:border-[#6A5CFF]/70"
             />
           </Notice>
         )}
@@ -389,7 +390,7 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
               </span>
               <Link
                 href="/dashboard?tab=projects"
-                className="inline-flex items-center gap-1 font-medium text-[#F3F4F8] underline decoration-white/25 underline-offset-2 outline-none hover:decoration-white/60 focus-visible:rounded focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
+                className="inline-flex items-center gap-1 font-medium text-[#F5F6FA] underline decoration-white/25 underline-offset-2 outline-none hover:decoration-white/60 focus-visible:rounded focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
               >
                 Manage in dashboard
                 <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />

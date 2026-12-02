@@ -2,7 +2,6 @@
 
 import { useState, type ReactNode } from "react";
 import { Check, X } from "lucide-react";
-import { BrandIcon } from "@/components/brand/BrandIcon";
 import { SegmentedSlider, type SegmentedOption } from "@/components/ui/SegmentedSlider";
 import { cn } from "@/lib/utils/cn";
 
@@ -15,11 +14,10 @@ import { cn } from "@/lib/utils/cn";
 type BeforeView = "payload" | "browser";
 
 const BEFORE_OPTIONS: ReadonlyArray<SegmentedOption<BeforeView>> = [
-  { value: "payload", label: "Agent payload · 31" },
+  { value: "payload", label: "Agent payload" },
   { value: "browser", label: "Browser view" },
 ];
 
-const DANGER = "#F43F5E";
 const MINT = "#34D399";
 
 const tag = "text-[#C4A1FF]";
@@ -28,29 +26,27 @@ const str = "text-[#FFC48A]";
 const text = "text-[#E6E9F5]";
 const dim = "text-[#7D8597]";
 
-function ScoreBadge({ value, verdict, color }: { value: number; verdict: string; color: string }) {
+function ScoreReadout({ value, verdict, color }: { value: number; verdict: string; color: string }) {
   return (
-    <span
-      className="parsory-tabular inline-flex shrink-0 items-baseline gap-2 rounded-lg border px-2.5 py-1 font-mono"
-      style={{ borderColor: `${color}40`, backgroundColor: `${color}0f`, color }}
-    >
-      <span className="text-sm font-semibold">
+    <p className="flex shrink-0 items-baseline gap-2">
+      <span className="font-mono text-lg font-semibold tabular-nums" style={{ color }}>
         {value}
-        <span className="text-[10px] opacity-70">/100</span>
+        <span className="text-xs font-normal text-[#7D8597]">/100</span>
       </span>
-      <span className="text-[10px] font-medium uppercase tracking-[0.12em]">{verdict}</span>
-    </span>
+      <span className="text-[13px] font-medium" style={{ color }}>
+        {verdict}
+      </span>
+    </p>
   );
 }
 
-function CodeFrame({ title, children }: { title: string; children: ReactNode }) {
+/** Code well: background only, no border (the column hairlines are the frame). */
+function CodeWell({ caption, children }: { caption: ReactNode; children: ReactNode }) {
   return (
-    <div className="min-w-0 overflow-hidden rounded-lg border border-white/[0.06] bg-[#09090F]">
-      <p className="border-b border-white/[0.05] px-3.5 py-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[#7D8597]">
-        {title}
-      </p>
-      <pre className="overflow-x-auto px-3.5 py-3 font-mono text-[11.5px] leading-[1.7] text-[#9BA3B3]">{children}</pre>
-    </div>
+    <figure className="min-w-0 overflow-hidden rounded-lg bg-white/[0.025]">
+      <figcaption className="border-b border-white/[0.05] px-4 py-2.5 text-xs text-[#8A93A5]">{caption}</figcaption>
+      <pre className="overflow-x-auto px-4 py-3.5 font-mono text-[12px] leading-[1.7] text-[#9BA3B3]">{children}</pre>
+    </figure>
   );
 }
 
@@ -58,24 +54,17 @@ function Finding({ ok, label, detail }: { ok: boolean; label: string; detail: Re
   const Icon = ok ? Check : X;
   return (
     <li className="flex items-start gap-2.5">
-      <span
-        className="mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border"
-        style={{
-          color: ok ? MINT : "#FB7185",
-          borderColor: `${ok ? MINT : DANGER}40`,
-          backgroundColor: `${ok ? MINT : DANGER}12`,
-        }}
-      >
-        <Icon aria-hidden="true" className="h-3 w-3" strokeWidth={2.75} />
-        <span className="sr-only">{ok ? "Pass:" : "Fail:"}</span>
-      </span>
-      <span className="min-w-0 text-[13px] leading-snug">
+      <Icon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2.5} style={{ color: ok ? MINT : "#FB7185" }} />
+      <span className="sr-only">{ok ? "Pass:" : "Fail:"}</span>
+      <span className="min-w-0 text-[14px] leading-snug">
         <span className="font-medium text-[#E6E9F5]">{label}</span>
-        <span className="mt-0.5 block font-mono text-[11px] text-[#9BA3B3]">{detail}</span>
+        <span className="mt-0.5 block text-[13px] text-[#9BA3B3]">{detail}</span>
       </span>
     </li>
   );
 }
+
+const Code = ({ children }: { children: ReactNode }) => <code className="font-mono text-[12px] text-[#C9CEDB]">{children}</code>;
 
 /* -------------------------------------------------------------------------- */
 /* Before                                                                     */
@@ -83,8 +72,14 @@ function Finding({ ok, label, detail }: { ok: boolean; label: string; detail: Re
 
 function AgentPayload() {
   return (
-    <div className="grid gap-5">
-      <CodeFrame title="GET /pricing → 200 OK · 0 words in HTML">
+    <div className="grid gap-6">
+      <CodeWell
+        caption={
+          <>
+            <Code>GET /pricing</Code> returns 200 OK with <span className="font-mono tabular-nums">0</span> words in the HTML
+          </>
+        }
+      >
         <span className={dim}>$ curl -s https://example.app/pricing</span>
         {"\n"}
         <span className={tag}>&lt;!doctype html&gt;</span>
@@ -106,19 +101,17 @@ function AgentPayload() {
         {"\n  "}
         <span className={tag}>&lt;body&gt;</span>
         {"\n    "}
-        <span className="rounded-[4px] bg-[#F43F5E]/[0.12] px-1 text-[#FB7185] ring-1 ring-[#F43F5E]/35">
-          &lt;div id=&quot;root&quot;&gt;&lt;/div&gt;
-        </span>
+        <span className="rounded-[4px] bg-[#F43F5E]/[0.12] px-1 text-[#FB7185]">&lt;div id=&quot;root&quot;&gt;&lt;/div&gt;</span>
         {"\n  "}
         <span className={tag}>&lt;/body&gt;</span>
         {"\n"}
         <span className={tag}>&lt;/html&gt;</span>
-      </CodeFrame>
-      <ul className="grid gap-3 sm:grid-cols-2">
-        <Finding ok={false} label="Client-side render only" detail="0 words of content in raw HTML" />
-        <Finding ok={false} label="Crawler blocked" detail="robots.txt → GPTBot · Disallow: /" />
-        <Finding ok={false} label="No agent index" detail="/llms.txt → 404 Not Found" />
-        <Finding ok={false} label="No structured entities" detail="JSON-LD → none detected" />
+      </CodeWell>
+      <ul className="grid gap-4 sm:grid-cols-2">
+        <Finding ok={false} label="Client-side render only" detail="No content words in the raw HTML" />
+        <Finding ok={false} label="Crawler blocked" detail={<>robots.txt disallows <Code>GPTBot</Code></>} />
+        <Finding ok={false} label="No agent index" detail={<><Code>/llms.txt</Code> returns 404</>} />
+        <Finding ok={false} label="No structured entities" detail="No JSON-LD detected" />
       </ul>
     </div>
   );
@@ -134,17 +127,15 @@ const PLANS = [
   { name: "Scale", price: "$99" },
 ] as const;
 
-/** What a human gets after Chromium runs the bundle — dark, no glare. */
+/** What a human gets after Chromium runs the bundle. */
 function BrowserView() {
   return (
-    <div className="grid gap-3">
-      <div className="overflow-hidden rounded-lg border border-white/[0.06] bg-[#0B0B12]">
-        <div className="flex items-center gap-2 border-b border-white/[0.05] px-3.5 py-2">
-          <span className="min-w-0 flex-1 truncate rounded-md bg-white/[0.03] px-2.5 py-1 font-mono text-[11px] text-[#9BA3B3]">
-            example.app/pricing
-          </span>
-          <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-[#7D8597]">Chromium</span>
-        </div>
+    <div className="grid gap-4">
+      <figure className="overflow-hidden rounded-lg bg-white/[0.025]">
+        <figcaption className="flex items-center gap-3 border-b border-white/[0.05] px-4 py-2.5">
+          <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-[#9BA3B3]">example.app/pricing</span>
+          <span className="shrink-0 text-xs text-[#7D8597]">Rendered in Chromium</span>
+        </figcaption>
         <div className="px-4 pb-5 pt-4">
           <div className="flex items-center justify-between">
             <span aria-hidden="true" className="h-3 w-14 rounded-[3px] bg-white/[0.12]" />
@@ -155,30 +146,24 @@ function BrowserView() {
             </span>
             <span aria-hidden="true" className="h-5 w-16 rounded-md bg-[#E6E9F5]/80" />
           </div>
-          <p className="mt-6 font-display text-xl font-semibold tracking-tight text-[#E6E9F5]">Pricing</p>
+          <p className="mt-6 text-xl font-semibold tracking-tight text-[#E6E9F5]">Pricing</p>
           <SkeletonLine width="72%" className="mt-2.5" />
           <SkeletonLine width="54%" className="mt-1.5" />
           <div className="mt-5 grid grid-cols-3 gap-2">
             {PLANS.map((plan, index) => (
-              <div
-                key={plan.name}
-                className={cn(
-                  "rounded-md border bg-[#101018] p-2.5",
-                  index === 1 ? "border-white/[0.16]" : "border-white/[0.06]",
-                )}
-              >
+              <div key={plan.name} className={cn("rounded-md p-2.5", index === 1 ? "bg-white/[0.07]" : "bg-white/[0.035]")}>
                 <p className="text-[11px] text-[#9BA3B3]">{plan.name}</p>
-                <p className="parsory-tabular mt-0.5 text-sm font-semibold text-[#E6E9F5]">{plan.price}</p>
+                <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[#E6E9F5]">{plan.price}</p>
                 <SkeletonLine width="80%" className="mt-2" />
                 <SkeletonLine width="60%" className="mt-1" />
               </div>
             ))}
           </div>
         </div>
-      </div>
-      <p className="font-mono text-[11px] text-[#7D8597]">
-        Rendered after JavaScript runs: <span className="text-[#C9CEDB]">1,284 words</span> visible to humans,
-        none of them in the HTML agents fetch.
+      </figure>
+      <p className="text-[13px] leading-relaxed text-[#9BA3B3]">
+        After JavaScript runs, <span className="font-mono tabular-nums text-[#C9CEDB]">1,284</span> words are visible to
+        people. None of them are in the HTML that agents fetch.
       </p>
     </div>
   );
@@ -190,8 +175,15 @@ function BrowserView() {
 
 function FixedPayload() {
   return (
-    <div className="grid gap-5">
-      <CodeFrame title="GET /pricing → 200 OK · 1,284 words in HTML">
+    <div className="grid gap-6">
+      <CodeWell
+        caption={
+          <>
+            <Code>GET /pricing</Code> returns 200 OK with <span className="font-mono tabular-nums">1,284</span> words in the
+            HTML
+          </>
+        }
+      >
         <span className={dim}>$ curl -s https://example.app/pricing</span>
         {"\n"}
         <span className={tag}>&lt;!doctype html&gt;</span>
@@ -224,12 +216,12 @@ function FixedPayload() {
         <span className={text}> Plans for teams…</span>
         {"\n"}
         <span className={dim}>{"    …"}</span>
-      </CodeFrame>
-      <ul className="grid gap-3 sm:grid-cols-2">
-        <Finding ok label="Server-rendered copy" detail="1,284 words in raw HTML" />
-        <Finding ok label="AI crawlers allowed" detail="robots.txt → GPTBot · Allow: /" />
-        <Finding ok label="Agent index live" detail="/llms.txt → 200 OK · 12 links" />
-        <Finding ok label="Entities verified" detail="JSON-LD → Organization, Product, Offer" />
+      </CodeWell>
+      <ul className="grid gap-4 sm:grid-cols-2">
+        <Finding ok label="Server-rendered copy" detail="1,284 words in the raw HTML" />
+        <Finding ok label="AI crawlers allowed" detail={<>robots.txt allows <Code>GPTBot</Code></>} />
+        <Finding ok label="Agent index live" detail={<><Code>/llms.txt</Code> returns 200 with 12 links</>} />
+        <Finding ok label="Entities verified" detail="Organization, Product and Offer in JSON-LD" />
       </ul>
     </div>
   );
@@ -243,39 +235,32 @@ export function AgentVisionCompare() {
   const [beforeView, setBeforeView] = useState<BeforeView>("payload");
 
   return (
-    <section aria-labelledby="perception-diff-heading" className="relative border-t border-white/[0.05]">
-      <div className="mx-auto w-full max-w-7xl px-4 py-20 sm:px-6 lg:py-24">
+    <section aria-labelledby="perception-diff-heading" className="relative border-t border-white/[0.07]">
+      <div className="mx-auto w-full max-w-7xl px-4 py-24 sm:px-6 lg:px-8 lg:py-32">
         <div className="grid gap-6 lg:grid-cols-12 lg:items-end">
-          <div className="lg:col-span-7">
-            <p className="flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#8A93A5]">
-              <BrandIcon name="perception" className="h-3.5 w-3.5 text-[#A9A1FF]" />
-              Perception diff
-            </p>
-            <h2
-              id="perception-diff-heading"
-              className="mt-3 font-display text-[1.9rem] font-semibold leading-[1.1] tracking-[-0.035em] text-[#F3F4F8] sm:text-[2.4rem]"
-            >
-              Your visitors see a product.{" "}
-              <span className="text-[#9BA3B3]">AI agents see an empty shell.</span>
-            </h2>
-          </div>
-          <p className="text-[15px] leading-relaxed text-[#9BA3B3] lg:col-span-5">
-            The same <code className="font-mono text-[13px] text-[#C9CEDB]">/pricing</code> route, fetched twice:
-            once the way most AI crawlers do — raw HTTP, no JavaScript — and once after a Parsory Fix-Pack ships.
+          <h2
+            id="perception-diff-heading"
+            className="text-balance font-display text-[2.25rem] font-semibold leading-[1.06] tracking-[-0.035em] text-[#F5F6FA] sm:text-5xl lg:col-span-7"
+          >
+            Your visitors see a product. AI agents see an empty shell.
+          </h2>
+          <p className="text-pretty text-[16px] leading-relaxed text-[#9BA3B3] lg:col-span-5">
+            The same <Code>/pricing</Code> route, fetched twice: once the way most AI crawlers do, raw HTTP without
+            JavaScript, and once after a Parsory Fix-Pack ships.
           </p>
         </div>
 
-        <div className="mt-10 overflow-hidden rounded-2xl border border-white/[0.07] bg-[#101018]">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-3 sm:px-5">
-            <p className="font-mono text-[12px] text-[#C9CEDB]">
+        <div className="mt-14 border-t border-white/[0.07]">
+          <div className="flex flex-wrap items-center justify-between gap-2 py-4">
+            <p className="font-mono text-[13px] text-[#C9CEDB]">
               <span className="text-[#7D8597]">GET</span> https://example.app/pricing
             </p>
-            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#7D8597]">Illustrative sample</p>
+            <p className="text-xs text-[#7D8597]">Illustrative sample</p>
           </div>
 
-          <div className="grid divide-y divide-white/[0.07] lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+          <div className="grid border-t border-white/[0.07] lg:grid-cols-2">
             {/* Before */}
-            <div className="min-w-0 p-4 sm:p-5">
+            <div className="min-w-0 py-8 lg:pr-10">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <SegmentedSlider
                   options={BEFORE_OPTIONS}
@@ -284,11 +269,12 @@ export function AgentVisionCompare() {
                   ariaLabel="Before: choose what to inspect"
                   layout="row"
                   size="sm"
+                  layoutId="parsoryPerceptionDiffSlider"
                 />
-                <ScoreBadge value={31} verdict="Agent-Blind" color={DANGER} />
+                <ScoreReadout value={31} verdict="Agent-Blind" color="#FB7185" />
               </div>
               {/* Both views share one cell, so toggling never changes the height. */}
-              <div className="mt-5 grid">
+              <div className="mt-6 grid">
                 <div
                   aria-hidden={beforeView !== "payload"}
                   inert={beforeView !== "payload"}
@@ -313,17 +299,12 @@ export function AgentVisionCompare() {
             </div>
 
             {/* After */}
-            <div className="min-w-0 p-4 sm:p-5">
-              <div className="flex min-h-[2.375rem] flex-wrap items-center justify-between gap-3">
-                <p className="font-mono text-[12px] font-medium text-[#E6E9F5]">
-                  After Fix-Pack <span className="text-[#7D8597]">·</span>{" "}
-                  <span className="parsory-tabular" style={{ color: MINT }}>
-                    96
-                  </span>
-                </p>
-                <ScoreBadge value={96} verdict="Agent-Ready" color={MINT} />
+            <div className="min-w-0 border-t border-white/[0.07] py-8 lg:border-l lg:border-t-0 lg:pl-10">
+              <div className="flex min-h-11 flex-wrap items-center justify-between gap-3 sm:min-h-9">
+                <p className="text-[14px] font-medium text-[#E6E9F5]">After the Fix-Pack</p>
+                <ScoreReadout value={96} verdict="Agent-Ready" color={MINT} />
               </div>
-              <div className="mt-5">
+              <div className="mt-6">
                 <FixedPayload />
               </div>
             </div>

@@ -48,9 +48,10 @@ export function UnscannedDomainTrigger({ domain }: { domain: string }) {
           <p className={EYEBROW_CLASS}>Public agent-readiness index</p>
           <h1
             id="unscanned-title"
-            className="mt-2 text-balance font-display text-2xl font-semibold tracking-[-0.02em] text-[#F3F4F8] sm:text-[1.75rem] sm:leading-tight"
+            className="mt-2 text-balance font-display text-2xl font-semibold leading-[1.1] tracking-[-0.03em] text-[#F5F6FA] sm:text-[1.75rem]"
           >
-            No public report for <span className="[overflow-wrap:anywhere]">{domain}</span> yet
+            No public report for{" "}
+            <span className="font-mono text-[0.88em] font-medium tracking-normal [overflow-wrap:anywhere]">{domain}</span> yet
           </h1>
           <p className="mt-2 text-pretty text-sm leading-relaxed text-[#9BA3B3]">
             Run a free deterministic scan to see how AI agents parse, perceive and understand this site. The report is
@@ -61,7 +62,7 @@ export function UnscannedDomainTrigger({ domain }: { domain: string }) {
         <div className="border-y border-white/[0.06] bg-[#0B0B12] px-6 py-4 font-mono text-[13px] sm:px-8" aria-hidden="true">
           <span className="text-[#7D8597]">$ </span>
           <span className="text-[#C9CEDB]">parsory scan </span>
-          <span className="text-[#F3F4F8] [overflow-wrap:anywhere]">https://{domain}</span>
+          <span className="text-[#F5F6FA] [overflow-wrap:anywhere]">https://{domain}</span>
           <span className="parsory-caret ml-1 inline-block h-3.5 w-[7px] translate-y-0.5 bg-[#C9CEDB]" />
         </div>
 
@@ -98,9 +99,7 @@ export function UnscannedDomainTrigger({ domain }: { domain: string }) {
                 <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover/btn:translate-x-0.5" />
               )}
             </button>
-            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#7D8597]">
-              Free &middot; no login &middot; deterministic
-            </p>
+            <p className="text-xs text-[#7D8597]">Free &middot; no login &middot; deterministic</p>
           </div>
         </div>
       </section>

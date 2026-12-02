@@ -286,7 +286,7 @@ function AuthModalInner({
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/logos/ribbon.svg" alt="" aria-hidden="true" width={24} height={26} className="h-6 w-auto" />
 
-          <h2 id="auth-modal-title" className="mt-5 font-display text-xl font-semibold tracking-[-0.02em] text-[#F3F4F8]">
+          <h2 id="auth-modal-title" className="mt-5 text-xl font-semibold tracking-[-0.015em] text-[#F5F6FA]">
             {step === "email" ? "Sign in to Parsory" : "Enter your 6-digit code"}
           </h2>
           <p id="auth-modal-description" className="mt-1.5 text-pretty text-sm leading-relaxed text-[#9BA3B3]">
@@ -381,7 +381,7 @@ function AuthModalInner({
                       onFocus={(event) => event.currentTarget.select()}
                       aria-label={`Digit ${i + 1} of ${CODE_LENGTH}`}
                       className={cn(
-                        "h-12 w-full min-w-0 rounded-lg border bg-[#09090F] text-center font-mono text-xl font-semibold text-[#F3F4F8] caret-[#A9A1FF] outline-none transition-[border-color,box-shadow] duration-150 focus:border-[#6A5CFF]/80 focus:shadow-[0_0_0_3px_rgba(106,92,255,0.16)] disabled:opacity-60 sm:h-14 sm:text-2xl",
+                        "h-12 w-full min-w-0 rounded-lg border bg-[#06060A] text-center font-mono text-xl font-semibold text-[#F5F6FA] caret-[#A9A1FF] outline-none transition-[border-color,box-shadow] duration-150 focus:border-[#6A5CFF]/80 focus:shadow-[0_0_0_3px_rgba(106,92,255,0.16)] disabled:opacity-60 sm:h-14 sm:text-2xl",
                         error ? "border-[#F43F5E]/50" : digit ? "border-white/[0.2]" : "border-white/[0.09]",
                       )}
                     />

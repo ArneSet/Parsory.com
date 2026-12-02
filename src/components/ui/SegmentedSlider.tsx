@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
+import { LayoutGroup, motion, MotionConfig, type Transition } from "framer-motion";
 import { cn } from "@/lib/utils/cn";
 
 export interface SegmentedOption<T extends string> {
@@ -19,28 +20,21 @@ interface SegmentedSliderProps<T extends string> {
   /** "grid": 2x2 below `sm`, one row from `sm`. "row": always one row. */
   layout?: "grid" | "row";
   size?: "md" | "sm";
+  /** Shared-layout id of the gliding capsule (scoped per instance by LayoutGroup). */
+  layoutId?: string;
   className?: string;
 }
 
-/** Offsets of every option plus the track box — changes mean "re-layout, snap". */
-function readLayoutSignature(track: HTMLElement, options: Array<HTMLElement | null>): string {
-  let signature = `${track.clientWidth}x${track.clientHeight}`;
-  for (const option of options) {
-    if (option) {
-      signature += `|${option.offsetLeft},${option.offsetTop},${option.offsetWidth},${option.offsetHeight}`;
-    }
-  }
-  return signature;
-}
+/** Hardware-grade glide: stiff, well damped, slightly light. */
+export const SLIDER_SPRING: Transition = { type: "spring", stiffness: 420, damping: 32, mass: 0.8 };
 
 /**
- * Precision-machined segmented control: a recessed track with a single
- * dark-chrome thumb that glides (translate3d + width) behind the checked
- * option. Native radio inputs carry the semantics, so arrow keys, form
- * reset and screen readers behave exactly like a radio group.
- *
- * The thumb is positioned by writing styles directly (no React state), so
- * selection changes cost one re-render of the labels and zero layout thrash.
+ * Sliding segmented control: one recessed track, one frosted capsule that
+ * springs between options via a Framer Motion `layoutId`. Native radio inputs
+ * carry the semantics (arrow keys, form reset, screen readers). The capsule is
+ * server-rendered under the checked option, so the control never paints empty;
+ * `MotionConfig reducedMotion="user"` turns the glide into a jump when the
+ * user prefers reduced motion.
  */
 export function SegmentedSlider<T extends string>({
   options,
@@ -51,116 +45,64 @@ export function SegmentedSlider<T extends string>({
   ariaLabelledBy,
   layout = "grid",
   size = "md",
+  layoutId = "parsorySegmentedSlider",
   className,
 }: SegmentedSliderProps<T>) {
   const groupName = useId();
-  const trackRef = useRef<HTMLDivElement>(null);
-  const thumbRef = useRef<HTMLSpanElement>(null);
-  const optionRefs = useRef<Array<HTMLLabelElement | null>>([]);
-  const selectedIndex = Math.max(
-    0,
-    options.findIndex((option) => option.value === value),
-  );
-  const selectedIndexRef = useRef(selectedIndex);
-
-  const placeThumb = useCallback(() => {
-    const thumb = thumbRef.current;
-    const option = optionRefs.current[selectedIndexRef.current];
-    if (!thumb || !option) return;
-    thumb.style.width = `${option.offsetWidth}px`;
-    thumb.style.height = `${option.offsetHeight}px`;
-    thumb.style.transform = `translate3d(${option.offsetLeft}px, ${option.offsetTop}px, 0)`;
-  }, []);
-
-  // Selection changes glide (transitions are live once the track is ready).
-  useLayoutEffect(() => {
-    selectedIndexRef.current = selectedIndex;
-    placeThumb();
-  }, [selectedIndex, placeThumb]);
-
-  // First placement, then any re-layout (2x2 <-> row, webfont swap) snaps.
-  useLayoutEffect(() => {
-    const track = trackRef.current;
-    if (!track) return;
-
-    let signature = readLayoutSignature(track, optionRefs.current);
-    track.setAttribute("data-segmented-ready", "");
-    let frame = requestAnimationFrame(() => track.setAttribute("data-segmented-animate", ""));
-
-    const observer = new ResizeObserver(() => {
-      const next = readLayoutSignature(track, optionRefs.current);
-      if (next === signature) return;
-      signature = next;
-      track.removeAttribute("data-segmented-animate");
-      placeThumb();
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => track.setAttribute("data-segmented-animate", ""));
-    });
-    observer.observe(track);
-    for (const option of optionRefs.current) {
-      if (option) observer.observe(option);
-    }
-
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-    };
-  }, [placeThumb, options.length]);
 
   return (
-    <div
-      ref={trackRef}
-      role="radiogroup"
-      aria-label={ariaLabel}
-      aria-labelledby={ariaLabelledBy}
-      aria-disabled={disabled || undefined}
-      data-segmented=""
-      className={cn(
-        "relative isolate rounded-xl border border-white/[0.07] bg-[#09090F] p-1",
-        layout === "grid" ? "grid grid-cols-2 gap-1 sm:flex sm:gap-0.5" : "flex gap-0.5",
-        className,
-      )}
-    >
-      <span
-        ref={thumbRef}
-        aria-hidden="true"
-        className="parsory-segmented-thumb -z-10 rounded-lg border border-white/[0.14] bg-[#1C1D2B] shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_2px_8px_rgba(0,0,0,0.45)]"
-      >
-        <span className="absolute inset-x-[24%] -top-px h-[2px] rounded-full bg-[linear-gradient(90deg,#6A5CFF,#F3F4F8)]" />
-      </span>
-
-      {options.map((option, index) => {
-        const selected = index === selectedIndex;
-        return (
-          <label
-            key={option.value}
-            ref={(element) => {
-              optionRefs.current[index] = element;
-            }}
-            data-checked={selected}
-            className={cn(
-              "relative flex select-none items-center justify-center whitespace-nowrap rounded-lg px-3 text-center font-medium outline-none transition-colors duration-200 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#6A5CFF]/80",
-              size === "md"
-                ? "min-h-11 text-[13px] sm:min-h-8 sm:text-xs"
-                : "min-h-11 text-xs sm:min-h-7 sm:px-2.5 sm:text-[11px]",
-              selected ? "text-[#F3F4F8]" : "text-[#8A93A5]",
-              disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
-              !selected && !disabled && "hover:text-[#D5DAE8]",
-            )}
-          >
-            <input
-              type="radio"
-              name={groupName}
-              value={option.value}
-              checked={selected}
-              disabled={disabled}
-              onChange={() => onChange(option.value)}
-              className="sr-only"
-            />
-            {option.label}
-          </label>
-        );
-      })}
-    </div>
+    <MotionConfig reducedMotion="user">
+      {/* LayoutGroup ids keep two sliders on one page from trading capsules. */}
+      <LayoutGroup id={groupName}>
+        <div
+          role="radiogroup"
+          aria-label={ariaLabel}
+          aria-labelledby={ariaLabelledBy}
+          aria-disabled={disabled || undefined}
+          className={cn(
+            "relative rounded-xl border border-white/[0.08] bg-white/[0.035] p-1",
+            layout === "grid" ? "grid grid-cols-2 gap-1 sm:inline-flex sm:gap-0.5" : "inline-flex gap-0.5",
+            className,
+          )}
+        >
+          {options.map((option) => {
+            const selected = option.value === value;
+            return (
+              <label
+                key={option.value}
+                className={cn(
+                  "relative flex select-none items-center justify-center whitespace-nowrap rounded-lg px-3 text-center font-medium outline-none transition-colors duration-200 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#6A5CFF]/80",
+                  size === "md"
+                    ? "min-h-11 text-[13px] sm:min-h-8"
+                    : "min-h-11 text-[13px] sm:min-h-7 sm:px-2.5 sm:text-xs",
+                  selected ? "text-[#F5F6FA]" : "text-[#8A93A5]",
+                  disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
+                  !selected && !disabled && "hover:text-[#D5DAE8]",
+                )}
+              >
+                {selected && (
+                  <motion.span
+                    layoutId={layoutId}
+                    transition={SLIDER_SPRING}
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-lg border border-white/[0.14] bg-white/[0.11] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]"
+                  />
+                )}
+                <input
+                  type="radio"
+                  name={groupName}
+                  value={option.value}
+                  checked={selected}
+                  disabled={disabled}
+                  onChange={() => onChange(option.value)}
+                  className="sr-only"
+                />
+                <span className="relative">{option.label}</span>
+              </label>
+            );
+          })}
+        </div>
+      </LayoutGroup>
+    </MotionConfig>
   );
 }

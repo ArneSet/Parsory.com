@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils/cn";
 import type { MachineOutputJson } from "@/types/scan";
 import { digestOutline } from "./report-model";
 
-const SECTION_LABEL = "font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#7D8597]";
+const SECTION_LABEL = "text-[13px] font-medium text-[#8A93A5]";
 
 /**
  * Human-readable rendering of what an LLM actually ingests from the page:
@@ -24,7 +24,7 @@ export function AgentDigest({ output, className }: { output: MachineOutputJson |
       <div className="min-w-0 space-y-5">
         <div>
           <p className={SECTION_LABEL}>Document</p>
-          <p className="mt-1.5 text-[15px] font-semibold leading-snug text-[#F3F4F8]">
+          <p className="mt-1.5 text-[15px] font-semibold leading-snug text-[#F5F6FA]">
             {output.title?.trim() || <span className="text-[#9BA3B3]">No &lt;title&gt; detected</span>}
           </p>
           {output.description?.trim() && (
@@ -62,7 +62,7 @@ export function AgentDigest({ output, className }: { output: MachineOutputJson |
                   style={{ paddingLeft: `${(heading.level - 1) * 1.1}rem` }}
                 >
                   <span className="w-6 shrink-0 font-mono text-[10px] text-[#7D8597]">H{heading.level}</span>
-                  <span className={cn("min-w-0 break-words text-xs", heading.level === 1 ? "font-semibold text-[#F3F4F8]" : "text-[#C9CEDB]")}>
+                  <span className={cn("min-w-0 break-words text-xs", heading.level === 1 ? "font-semibold text-[#F5F6FA]" : "text-[#C9CEDB]")}>
                     {heading.text}
                   </span>
                 </li>

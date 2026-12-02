@@ -24,15 +24,15 @@ export function CheckStatusStrip({ checks }: { checks: readonly ScanCheck[] }) {
           />
         ))}
       </div>
-      <p className="parsory-tabular mt-2 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[11px] text-[#9BA3B3]">
+      <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#9BA3B3]">
         <span>
-          <span className="text-[#34D399]">{passed}</span> passed
+          <span className="font-mono tabular-nums text-[#34D399]">{passed}</span> passed
         </span>
         <span>
-          <span className="text-[#FF8A3D]">{warned}</span> warning{warned === 1 ? "" : "s"}
+          <span className="font-mono tabular-nums text-[#FF8A3D]">{warned}</span> warning{warned === 1 ? "" : "s"}
         </span>
         <span>
-          <span className="text-[#FB7185]">{failed}</span> failed
+          <span className="font-mono tabular-nums text-[#FB7185]">{failed}</span> failed
         </span>
       </p>
     </div>

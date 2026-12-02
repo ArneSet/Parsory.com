@@ -11,10 +11,10 @@ export const metadata: Metadata = {
 export default function NotFound() {
   return (
     <div className="mx-auto flex min-h-[calc(100svh-var(--nav-height)-12rem)] w-full max-w-xl flex-col justify-center px-4 py-20 sm:px-6">
-      <p className="parsory-tabular font-mono text-[11px] uppercase tracking-[0.14em] text-[#7D8597]">
-        HTTP 404 &middot; Not found
+      <p className="text-[13px] font-medium text-[#8A93A5]">
+        <span className="font-mono tabular-nums">404</span> &middot; Not found
       </p>
-      <h1 className="mt-3 text-balance font-display text-3xl font-semibold tracking-[-0.03em] text-[#F3F4F8] sm:text-[2.5rem] sm:leading-[1.1]">
+      <h1 className="mt-3 text-balance font-display text-3xl font-semibold leading-[1.08] tracking-[-0.035em] text-[#F5F6FA] sm:text-[2.75rem]">
         Nothing to perceive at this address.
       </h1>
       <p className="mt-4 text-pretty text-[15px] leading-relaxed text-[#9BA3B3]">
