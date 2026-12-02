@@ -1,6 +1,11 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { scans } from "@/db/schema";
+import {
+  authenticateApiKey,
+  getAnonToken,
+  getCurrentUser,
+} from "@/lib/auth/session";
 import { createRedisSubscriber, scanEventChannel } from "@/lib/redis";
 import type { PipelineStage, ScanStatus, ScanStreamEvent } from "@/types/scan";
 
@@ -60,6 +65,24 @@ export async function GET(
       status: 404,
       headers: { "Content-Type": "application/json" },
     });
+  }
+
+  if (!initial.isPublic) {
+    const [user, anonToken, apiAuth] = await Promise.all([
+      getCurrentUser(),
+      getAnonToken(),
+      authenticateApiKey(request),
+    ]);
+    const isOwner =
+      (user && initial.userId === user.id) ||
+      (apiAuth && initial.userId === apiAuth.user.id) ||
+      (anonToken && initial.anonToken === anonToken);
+    if (!isOwner) {
+      return new Response(JSON.stringify({ error: "Scan not found." }), {
+        status: 404,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
   }
 
   const encoder = new TextEncoder();

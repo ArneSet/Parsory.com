@@ -2,14 +2,18 @@ import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { scans } from "@/db/schema";
-import { getAnonToken, getCurrentUser } from "@/lib/auth/session";
+import {
+  authenticateApiKey,
+  getAnonToken,
+  getCurrentUser,
+} from "@/lib/auth/session";
 import { mapScanRowToResult } from "@/lib/utils/scan-mapper";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
   try {
@@ -27,12 +31,14 @@ export async function GET(
     }
 
     if (!row.isPublic) {
-      const [user, anonToken] = await Promise.all([
+      const [user, anonToken, apiAuth] = await Promise.all([
         getCurrentUser(),
         getAnonToken(),
+        authenticateApiKey(request),
       ]);
       const isOwner =
         (user && row.userId === user.id) ||
+        (apiAuth && row.userId === apiAuth.user.id) ||
         (anonToken && row.anonToken === anonToken);
       if (!isOwner) {
         return NextResponse.json({ error: "Scan not found." }, { status: 404 });

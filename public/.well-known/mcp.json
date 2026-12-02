@@ -1,0 +1,27 @@
+{
+  "schema_version": "2025-03-26",
+  "name": "parsory",
+  "display_name": "Parsory Agentic Web Scanner",
+  "description": "Deterministic Agentic Web readiness scanner measuring SSR retention, AI crawler policies, Schema.org JSON-LD, semantic DOM structure, and generating llms.txt Fix-Packs.",
+  "homepage": "https://parsory.com",
+  "documentation": "https://parsory.com/api-docs",
+  "llms_txt": "https://parsory.com/llms.txt",
+  "openapi": "https://parsory.com/openapi.json",
+  "capabilities": {
+    "rest_api": {
+      "base_url": "https://parsory.com/api/v1",
+      "auth": "bearer",
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/scan",
+          "description": "Queue an Agentic Web readability scan for a public URL"
+        }
+      ]
+    },
+    "badges": {
+      "url_template": "https://parsory.com/api/badge/{domain}",
+      "content_type": "image/svg+xml"
+    }
+  }
+}

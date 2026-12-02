@@ -11,7 +11,13 @@ export async function GET(
   context: { params: Promise<{ domain: string }> },
 ) {
   const { domain: rawDomain } = await context.params;
-  const domain = normalizeDomain(decodeURIComponent(rawDomain));
+  let decodedDomain = rawDomain;
+  try {
+    decodedDomain = decodeURIComponent(rawDomain);
+  } catch {
+    decodedDomain = "";
+  }
+  const domain = normalizeDomain(decodedDomain);
 
   let score: number | null = null;
   if (domain) {

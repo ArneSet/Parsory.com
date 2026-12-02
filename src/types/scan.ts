@@ -120,6 +120,16 @@ export interface MachineOutputJson {
   summaryExcerpt: string;
 }
 
+export type PaidTier = "audit_pass" | "pro_monthly";
+
+export type SubscriptionStatus =
+  | "active"
+  | "trialing"
+  | "past_due"
+  | "canceled"
+  | "incomplete"
+  | "unpaid";
+
 export interface ScanResult {
   id: string;
   userId: string | null;
@@ -140,6 +150,7 @@ export interface ScanResult {
   machineOutputJson: MachineOutputJson | null;
   generatedLlmsTxt: string | null;
   isPublic: boolean;
+  deepUnlocked?: boolean;
   createdAt: string;
   completedAt: string | null;
 }
@@ -158,6 +169,11 @@ export interface UserProfile {
   id: string;
   email: string;
   plan: "free" | "pro";
+  auditPassCredits?: number;
+  stripeSubscriptionStatus?: SubscriptionStatus | null;
+  subscriptionCurrentPeriodEnd?: string | null;
+  cancelAtPeriodEnd?: boolean;
+  hasStripeCustomer?: boolean;
   createdAt: string;
   lastLoginAt: string | null;
 }

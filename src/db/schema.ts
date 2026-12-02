@@ -18,6 +18,8 @@ import type {
   MachineOutputJson,
   ScanStatus,
   FilterMode,
+  SubscriptionStatus,
+  PaidTier,
 } from "@/types/scan";
 
 export const users = pgTable(
@@ -26,10 +28,21 @@ export const users = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     email: text("email").notNull(),
     plan: text("plan").$type<"free" | "pro">().notNull().default("free"),
+    stripeCustomerId: text("stripe_customer_id"),
+    stripeSubscriptionId: text("stripe_subscription_id"),
+    stripeSubscriptionStatus: text("stripe_subscription_status").$type<SubscriptionStatus | null>(),
+    subscriptionCurrentPeriodEnd: timestamp("subscription_current_period_end", {
+      withTimezone: true,
+    }),
+    cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
+    auditPassCredits: integer("audit_pass_credits").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
   },
-  (table) => [uniqueIndex("users_email_unique_idx").on(table.email)],
+  (table) => [
+    uniqueIndex("users_email_unique_idx").on(table.email),
+    uniqueIndex("users_stripe_customer_unique_idx").on(table.stripeCustomerId),
+  ],
 );
 
 export const otpCodes = pgTable(
@@ -92,6 +105,7 @@ export const scans = pgTable(
     machineOutputJson: jsonb("machine_output_json").$type<MachineOutputJson>(),
     generatedLlmsTxt: text("generated_llms_txt"),
     isPublic: boolean("is_public").notNull().default(true),
+    deepUnlocked: boolean("deep_unlocked").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     completedAt: timestamp("completed_at", { withTimezone: true }),
   },
@@ -153,6 +167,75 @@ export const apiKeys = pgTable(
   ],
 );
 
+/**
+ * Immutable B2C digital execution & withdrawal waiver consent trail
+ * (§ 356 Abs. 4 & Abs. 5 BGB, § 312j Abs. 3 BGB).
+ */
+export const checkoutConsents = pgTable(
+  "checkout_consents",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    tier: text("tier").$type<PaidTier>().notNull(),
+    policyVersion: text("policy_version").notNull(),
+    withdrawalWaiverAcceptedAt: timestamp("withdrawal_waiver_accepted_at", {
+      withTimezone: true,
+    }).notNull(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    stripeCheckoutSessionId: text("stripe_checkout_session_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("checkout_consents_user_id_idx").on(table.userId, table.createdAt),
+    index("checkout_consents_session_idx").on(table.stripeCheckoutSessionId),
+  ],
+);
+
+/**
+ * Strict idempotency guard for Stripe webhooks keyed by Stripe event.id.
+ */
+export const processedStripeEvents = pgTable("processed_stripe_events", {
+  eventId: text("event_id").primaryKey(),
+  eventType: text("event_type").notNull(),
+  processedAt: timestamp("processed_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Immutable audit log for German § 312k BGB 2-step cancellation submissions.
+ */
+export const cancellationRequests = pgTable(
+  "cancellation_requests",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    email: text("email").notNull(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    stripeSubscriptionId: text("stripe_subscription_id"),
+    reference: text("reference"),
+    terminationType: text("termination_type")
+      .$type<"ordinary" | "extraordinary">()
+      .notNull(),
+    requestedEndDate: text("requested_end_date"),
+    reason: text("reason"),
+    status: text("status")
+      .$type<"scheduled" | "flagged_extraordinary" | "recorded">()
+      .notNull(),
+    effectiveEndDate: timestamp("effective_end_date", { withTimezone: true }),
+    confirmationEmailSentAt: timestamp("confirmation_email_sent_at", {
+      withTimezone: true,
+    }),
+    ipAddress: text("ip_address"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("cancellation_requests_email_idx").on(table.email, table.createdAt),
+    index("cancellation_requests_user_id_idx").on(table.userId),
+  ],
+);
+
 export type UserRow = typeof users.$inferSelect;
 export type NewUserRow = typeof users.$inferInsert;
 export type OtpCodeRow = typeof otpCodes.$inferSelect;
@@ -161,3 +244,6 @@ export type ScanRow = typeof scans.$inferSelect;
 export type NewScanRow = typeof scans.$inferInsert;
 export type ProjectRow = typeof projects.$inferSelect;
 export type ApiKeyRow = typeof apiKeys.$inferSelect;
+export type CheckoutConsentRow = typeof checkoutConsents.$inferSelect;
+export type ProcessedStripeEventRow = typeof processedStripeEvents.$inferSelect;
+export type CancellationRequestRow = typeof cancellationRequests.$inferSelect;

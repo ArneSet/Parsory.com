@@ -3,15 +3,16 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertTriangle, Plus, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CreditCard, Plus, Sparkles, X } from "lucide-react";
+import { PreCheckoutModal } from "@/components/billing/PreCheckoutModal";
 import { downloadFixPackZip } from "@/components/results/fix-pack";
-import { SECONDARY_BUTTON } from "@/components/ui/buttons";
+import { GHOST_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui/buttons";
 import { HairlineTabs, hairlineTabIds } from "@/components/ui/HairlineTabs";
 import { EYEBROW_CLASS } from "@/components/ui/panel";
 import { RelativeTime } from "@/components/ui/RelativeTime";
 import { useAuthModal } from "@/hooks/useAuthModal";
 import { cn } from "@/lib/utils/cn";
-import type { ApiKeySummary, ProjectSummary, ScanResult, UserProfile } from "@/types/scan";
+import type { ApiKeySummary, PaidTier, ProjectSummary, ScanResult, UserProfile } from "@/types/scan";
 import { ApiKeysTab } from "./ApiKeysTab";
 import { DashboardKpis } from "./DashboardKpis";
 import { HistoryTab } from "./HistoryTab";
@@ -58,9 +59,10 @@ async function fetchWorkspace(): Promise<WorkspaceData> {
 export function DashboardWorkspace({ user, publicOrigin }: { user: UserProfile; publicOrigin: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { openAuthModal } = useAuthModal();
+  const { openAuthModal, refreshUser } = useAuthModal();
 
   const tabParam = searchParams.get("tab");
+  const checkoutParam = searchParams.get("checkout");
   const activeTab: DashboardTab = tabParam === "history" ? "history" : tabParam === "api-keys" ? "api-keys" : "projects";
 
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
@@ -69,6 +71,15 @@ export function DashboardWorkspace({ user, publicOrigin }: { user: UserProfile; 
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [revealedKey, setRevealedKey] = useState<string | null>(null);
+  const [openingPortal, setOpeningPortal] = useState(false);
+  const [checkoutTier, setCheckoutTier] = useState<PaidTier | null>(null);
+  const [showCheckoutSuccess, setShowCheckoutSuccess] = useState(checkoutParam === "success");
+
+  useEffect(() => {
+    if (checkoutParam === "success") {
+      void refreshUser();
+    }
+  }, [checkoutParam, refreshUser]);
 
   const applyData = useCallback((data: WorkspaceData) => {
     setProjects(data.projects);
@@ -174,7 +185,10 @@ export function DashboardWorkspace({ user, publicOrigin }: { user: UserProfile; 
   const downloadFixPack = async (scanId: string, domain: string) => {
     setError(null);
     const result = await downloadFixPackZip(scanId, domain);
-    if (result.ok) return;
+    if (result.ok) {
+      void refreshUser();
+      return;
+    }
     if (result.status === 401) {
       openAuthModal({
         reason: "Your session expired. Verify with a 6-digit code to download this Fix-Pack ZIP.",
@@ -184,7 +198,28 @@ export function DashboardWorkspace({ user, publicOrigin }: { user: UserProfile; 
       });
       return;
     }
+    if (result.status === 402) {
+      setCheckoutTier("audit_pass");
+      return;
+    }
     setError(result.error);
+  };
+
+  const openBillingPortal = async () => {
+    setError(null);
+    setOpeningPortal(true);
+    try {
+      const res = await fetch("/api/billing/portal", {
+        method: "POST",
+        credentials: "same-origin",
+      });
+      const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
+      if (!res.ok || !data.url) throw new Error(data.error || "Unable to open Stripe Billing Portal.");
+      window.location.assign(data.url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to open billing portal.");
+      setOpeningPortal(false);
+    }
   };
 
   const createApiKey = async (name: string): Promise<boolean> => {
@@ -252,20 +287,79 @@ export function DashboardWorkspace({ user, publicOrigin }: { user: UserProfile; 
           </h1>
           <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-[#9BA3B3]">
             <span className="rounded-md border border-white/[0.1] px-1.5 py-0.5 text-xs font-medium capitalize text-[#C9CEDB]">
-              {user.plan} plan
+              {user.plan === "pro" ? "Pro Continuous" : "Free plan"}
             </span>
+            <span aria-hidden="true" className="text-[#5F6678]">&middot;</span>
+            <span className="font-mono text-xs text-[#C9CEDB]">
+              {user.plan === "pro"
+                ? "Unlimited deep scans"
+                : `${user.auditPassCredits ?? 0} deep audit credit${(user.auditPassCredits ?? 0) === 1 ? "" : "s"}`}
+            </span>
+            {user.cancelAtPeriodEnd && user.subscriptionCurrentPeriodEnd && (
+              <>
+                <span aria-hidden="true" className="text-[#5F6678]">&middot;</span>
+                <span className="text-xs text-[#FFB27A]">
+                  Cancels {new Date(user.subscriptionCurrentPeriodEnd).toLocaleDateString("en-GB")}
+                </span>
+              </>
+            )}
             <span aria-hidden="true" className="text-[#5F6678]">&middot;</span>
             <span>
               Member since <RelativeTime iso={user.createdAt} />
             </span>
           </p>
         </div>
-        {/* Secondary: each tab owns at most one Mist primary (Monitor domain, Generate key). */}
-        <Link href="/" className={cn(SECONDARY_BUTTON, "h-11 shrink-0 self-start px-5 text-sm sm:self-auto")}>
-          <Plus aria-hidden="true" className="h-4 w-4" />
-          New scan
-        </Link>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {(user.hasStripeCustomer || user.plan === "pro") && (
+            <button
+              type="button"
+              disabled={openingPortal}
+              onClick={() => void openBillingPortal()}
+              className={cn(GHOST_BUTTON, "h-11 px-4 text-sm")}
+            >
+              <CreditCard aria-hidden="true" className="h-4 w-4" />
+              {openingPortal ? "Opening portal…" : "Manage billing"}
+            </button>
+          )}
+          {user.plan !== "pro" && (
+            <button
+              type="button"
+              onClick={() => setCheckoutTier("pro_monthly")}
+              className={cn(PRIMARY_BUTTON, "h-11 px-4 text-sm")}
+            >
+              <Sparkles aria-hidden="true" className="h-4 w-4" />
+              Upgrade
+            </button>
+          )}
+          <Link href="/" className={cn(SECONDARY_BUTTON, "h-11 shrink-0 px-5 text-sm")}>
+            <Plus aria-hidden="true" className="h-4 w-4" />
+            New scan
+          </Link>
+        </div>
       </header>
+
+      {showCheckoutSuccess && (
+        <div
+          role="status"
+          className="mt-5 flex items-start justify-between gap-3 rounded-xl border border-[#34D399]/30 bg-[#34D399]/[0.06] px-4 py-3 text-xs text-[#34D399]"
+        >
+          <span className="flex items-start gap-2">
+            <CheckCircle2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>
+              Payment confirmed via Stripe. Your credits / Pro Continuous access and PDF invoice are
+              now active.
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowCheckoutSuccess(false)}
+            aria-label="Dismiss checkout confirmation"
+            className="-my-1 -mr-1 inline-flex h-8 w-8 items-center justify-center rounded-lg hover:bg-[#34D399]/10"
+          >
+            <X aria-hidden="true" className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       <DashboardKpis projects={projects} scans={scans} apiKeys={apiKeys} loaded={loaded} />
 
@@ -324,6 +418,12 @@ export function DashboardWorkspace({ user, publicOrigin }: { user: UserProfile; 
           />
         )}
       </div>
+
+      <PreCheckoutModal
+        tier={checkoutTier}
+        onClose={() => setCheckoutTier(null)}
+        returnPath="/dashboard"
+      />
     </div>
   );
 }
