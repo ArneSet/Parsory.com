@@ -22,11 +22,12 @@ This creates `~/.parsory/.env.prod` (`chmod 600`) with:
 Edit `~/.parsory/.env.prod` (`nano ~/.parsory/.env.prod`) and populate:
 
 ```dotenv
-# Private Preview Gate (comma-separated — each tester can get their own revocable code)
+# Private Preview Gate (Email Whitelist OTP via Resend + Internal CI Smoke-Test Code)
 ACCESS_GATE_ENABLED=true
-ACCESS_GATE_CODES=parsory-owner-<your-code>,beta-tester-01,beta-tester-02
+ACCESS_GATE_ALLOWED_EMAILS=service@parsory.com,info@parsory.com,tester@example.com
+ACCESS_GATE_CODES=parsory-ci-smoke-<random-hex>
 
-# Resend (6-Digit OTP + § 312k BGB Cancellation Receipts)
+# Resend (6-Digit OTP, Private Preview Access Codes & § 312k BGB Cancellation Receipts)
 RESEND_API_KEY=re_...
 PARSORY_FROM_EMAIL=Parsory <noreply@parsory.com>
 
@@ -82,11 +83,11 @@ The rollout script automatically:
 4. Runs Drizzle SQL migrations (`0000` + `0001`) automatically on container boot
 5. Executes `smoke-test.sh` verifying `/api/health`, outsider lockout (`307` → `/access` & `401` on `/api/scan`), `robots.txt` (`Disallow: /`), statutory `/impressum` (`200`), authenticated homepage (`200`), SVG badge, and SSRF Shield (`400` on `127.0.0.1`).
 
-### 6. Inviting & Revoking Testers
-- **Share a 1-click magic invite link**: `https://parsory.com/?invite=<CODE>`
-  *(Sets a signed 30-day `HttpOnly` cookie and immediately strips `?invite=` from the browser URL.)*
-- **Or share the passcode** for manual entry at `https://parsory.com/access`.
-- **Revoke a single tester**: remove their code from `ACCESS_GATE_CODES` in `~/.parsory/.env.prod` and restart `parsory-web-prod` (`docker compose --env-file ~/.parsory/.env.prod -f docker-compose.prod.yml up -d web`). Their cookie is invalidated immediately while your own cookie remains valid.
+### 6. Inviting & Revoking Testers (Email Whitelist)
+- **Add a tester**: append their email (or `*@company.com`) to `ACCESS_GATE_ALLOWED_EMAILS` in `~/.parsory/.env.prod` and restart `web` (`docker compose --env-file ~/.parsory/.env.prod -f docker-compose.prod.yml up -d web`).
+- **How they enter**: they open `https://parsory.com` → enter their whitelisted email on `/access` → receive a single-use 6-digit code via Resend (valid 10 min, max 5 attempts; non-whitelisted emails receive no email and a neutral anti-enumeration response) → signed 30-day `HttpOnly` cookie!
+- **Revoke a single tester**: remove their email from `ACCESS_GATE_ALLOWED_EMAILS` and restart `web`. Their cookie is invalidated immediately while your own cookie remains valid.
+- **Automated CI smoke-test & emergency bypass**: keep 1 internal random code in `ACCESS_GATE_CODES` so `infra/scripts/smoke-test.sh` continues verifying `/` and the SSRF Shield automatically on every deploy.
 
 ---
 

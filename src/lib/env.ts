@@ -70,6 +70,12 @@ export const env = {
       .map((item) => item.trim())
       .filter((item) => item.length >= 6);
   },
+  get accessGateAllowedEmails(): string[] {
+    return (process.env.ACCESS_GATE_ALLOWED_EMAILS ?? "")
+      .split(/[,;\n\r]+/)
+      .map((item) => item.trim().toLowerCase())
+      .filter((item) => item.includes("@"));
+  },
 } as const;
 
 const productionEnvSchema = z.object({
@@ -144,10 +150,22 @@ export function validateRuntimeEnv(
       .split(/[,;\n\r]+/)
       .map((item) => item.trim())
       .filter((item) => item.length >= 6);
+    const configuredGateEmails = (source.ACCESS_GATE_ALLOWED_EMAILS ?? "")
+      .split(/[,;\n\r]+/)
+      .map((item) => item.trim().toLowerCase())
+      .filter(
+        (item) =>
+          /^\*@[a-z0-9.-]+\.[a-z]{2,}$/.test(item) ||
+          /^[^\s@]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(item),
+      );
 
-    if (accessGateOn && configuredGateCodes.length === 0) {
+    if (
+      accessGateOn &&
+      configuredGateCodes.length === 0 &&
+      configuredGateEmails.length === 0
+    ) {
       errors.push(
-        "ACCESS_GATE_ENABLED=true requires at least one invite code (min 6 chars) in ACCESS_GATE_CODES",
+        "ACCESS_GATE_ENABLED=true requires at least one entry in ACCESS_GATE_ALLOWED_EMAILS or ACCESS_GATE_CODES",
       );
     }
 

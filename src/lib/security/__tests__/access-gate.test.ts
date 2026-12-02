@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 import { validateRuntimeEnv } from "@/lib/env";
 import {
   createAccessGateCookieValue,
+  createEmailAccessGateCookieValue,
   isAccessGateEnabled,
   isAccessGateExemptPath,
+  isEmailWhitelistedForAccessGate,
   matchAccessGateCode,
+  parseAccessGateAllowedEmails,
   parseAccessGateCodes,
   sanitizeAccessNextPath,
   verifyAccessGateCookie,
@@ -70,6 +73,8 @@ describe("Private Beta Access Gate security", () => {
     expect(isAccessGateExemptPath("/api/webhooks/stripe")).toBe(true);
     expect(isAccessGateExemptPath("/access")).toBe(true);
     expect(isAccessGateExemptPath("/api/access/unlock")).toBe(true);
+    expect(isAccessGateExemptPath("/api/access/request-code")).toBe(true);
+    expect(isAccessGateExemptPath("/api/access/verify-code")).toBe(true);
     expect(isAccessGateExemptPath("/robots.txt")).toBe(true);
     expect(isAccessGateExemptPath("/impressum")).toBe(true);
     expect(isAccessGateExemptPath("/datenschutz")).toBe(true);
@@ -125,6 +130,16 @@ describe("Private Beta Access Gate security", () => {
     expect(publicTestStripe.ok).toBe(false);
     expect(publicTestStripe.errors.some((e) => e.includes("sk_test_"))).toBe(true);
 
+    // Private gated prod + email whitelist ONLY (no static codes) + sk_test_ -> OK with warning
+    const emailWhitelistOnly = validateRuntimeEnv({
+      ...baseProd,
+      ACCESS_GATE_ENABLED: "true",
+      ACCESS_GATE_ALLOWED_EMAILS: "arne@parsory.com, *@orchspire.com",
+      STRIPE_SECRET_KEY: "sk_test_123456",
+      STRIPE_ALLOW_TEST_IN_PRIVATE_PROD: "true",
+    });
+    expect(emailWhitelistOnly.ok).toBe(true);
+
     // Private gated prod + explicit opt-in + sk_test_ -> OK with warning
     const privateGatedTestStripe = validateRuntimeEnv({
       ...baseProd,
@@ -135,5 +150,42 @@ describe("Private Beta Access Gate security", () => {
     });
     expect(privateGatedTestStripe.ok).toBe(true);
     expect(privateGatedTestStripe.warnings.some((w) => w.includes("sk_test_"))).toBe(true);
+  });
+
+  it("supports email whitelists (exact + domain wildcard) and instant per-email revocation", () => {
+    const initialEnv = {
+      ACCESS_GATE_ENABLED: "true",
+      ACCESS_GATE_ALLOWED_EMAILS: "Arne@Parsory.com, guest@example.de; *@orchspire.com, invalid-entry",
+      SESSION_SECRET: BASE_SECRET,
+    };
+
+    expect(parseAccessGateAllowedEmails(initialEnv)).toEqual([
+      "arne@parsory.com",
+      "guest@example.de",
+      "*@orchspire.com",
+    ]);
+
+    expect(isEmailWhitelistedForAccessGate("ARNE@parsory.com", initialEnv)).toBe(true);
+    expect(isEmailWhitelistedForAccessGate("team@orchspire.com", initialEnv)).toBe(true);
+    expect(isEmailWhitelistedForAccessGate("stranger@evil.com", initialEnv)).toBe(false);
+
+    const arneCookie = createEmailAccessGateCookieValue("arne@parsory.com", initialEnv);
+    const guestCookie = createEmailAccessGateCookieValue("guest@example.de", initialEnv);
+    const domainCookie = createEmailAccessGateCookieValue("qa@orchspire.com", initialEnv);
+
+    expect(verifyAccessGateCookie(arneCookie, initialEnv)).toBe(true);
+    expect(verifyAccessGateCookie(guestCookie, initialEnv)).toBe(true);
+    expect(verifyAccessGateCookie(domainCookie, initialEnv)).toBe(true);
+    expect(verifyAccessGateCookie(`${guestCookie}x`, initialEnv)).toBe(false);
+
+    // Revoke guest@example.de only
+    const updatedEnv = {
+      ...initialEnv,
+      ACCESS_GATE_ALLOWED_EMAILS: "arne@parsory.com, *@orchspire.com",
+    };
+
+    expect(verifyAccessGateCookie(arneCookie, updatedEnv)).toBe(true);
+    expect(verifyAccessGateCookie(domainCookie, updatedEnv)).toBe(true);
+    expect(verifyAccessGateCookie(guestCookie, updatedEnv)).toBe(false);
   });
 });

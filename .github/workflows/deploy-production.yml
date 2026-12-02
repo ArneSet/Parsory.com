@@ -208,6 +208,7 @@ jobs:
           STRIPE_ALLOW_TEST_IN_PRIVATE_PROD: ${{ vars.STRIPE_ALLOW_TEST_IN_PRIVATE_PROD }}
           NEXT_PUBLIC_VAT_ID: ${{ vars.NEXT_PUBLIC_VAT_ID }}
           ACCESS_GATE_ENABLED: ${{ vars.ACCESS_GATE_ENABLED }}
+          ACCESS_GATE_ALLOWED_EMAILS: ${{ secrets.ACCESS_GATE_ALLOWED_EMAILS || vars.ACCESS_GATE_ALLOWED_EMAILS }}
           ACCESS_GATE_CODES: ${{ secrets.ACCESS_GATE_CODES }}
         run: |
           chmod +x infra/scripts/*.sh

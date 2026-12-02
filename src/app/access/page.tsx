@@ -5,6 +5,8 @@ import { AccessGateClient } from "@/components/access/AccessGateClient";
 import {
   ACCESS_GATE_COOKIE_NAME,
   isAccessGateEnabled,
+  parseAccessGateAllowedEmails,
+  parseAccessGateCodes,
   sanitizeAccessNextPath,
   verifyAccessGateCookie,
 } from "@/lib/security/access-gate";
@@ -39,10 +41,20 @@ export default async function AccessGatePage({
     redirect(nextPath);
   }
 
+  const hasEmailWhitelist = parseAccessGateAllowedEmails().length > 0;
+  const hasInviteCodes = parseAccessGateCodes().length > 0;
+
   const initialError =
     params.error === "invalid"
-      ? "That invite link is invalid or has been revoked. Please enter a valid passcode."
+      ? "That invite link is invalid or has been revoked. Request a code with your whitelisted email below."
       : null;
 
-  return <AccessGateClient nextPath={nextPath} initialError={initialError} />;
+  return (
+    <AccessGateClient
+      nextPath={nextPath}
+      hasEmailWhitelist={hasEmailWhitelist}
+      hasInviteCodes={hasInviteCodes}
+      initialError={initialError}
+    />
+  );
 }
