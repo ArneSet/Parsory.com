@@ -100,8 +100,22 @@ PY
 
 sync_env_secret "RESEND_API_KEY" "${RESEND_API_KEY:-}"
 sync_env_secret "PARSORY_FROM_EMAIL" "${PARSORY_FROM_EMAIL:-}"
-sync_env_secret "STRIPE_SECRET_KEY" "${STRIPE_SECRET_KEY:-}"
-sync_env_secret "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY" "${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:-}"
+case "${STRIPE_SECRET_KEY:-}" in
+  sk_live_*)
+    echo "WARN: Refusing to sync sk_live_ Stripe key into STAGING (.env.staging). Use sk_test_ for staging." >&2
+    ;;
+  *)
+    sync_env_secret "STRIPE_SECRET_KEY" "${STRIPE_SECRET_KEY:-}"
+    ;;
+esac
+case "${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:-}" in
+  pk_live_*)
+    echo "WARN: Refusing to sync pk_live_ Stripe key into STAGING (.env.staging). Use pk_test_ for staging." >&2
+    ;;
+  *)
+    sync_env_secret "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY" "${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:-}"
+    ;;
+esac
 sync_env_secret "STRIPE_WEBHOOK_SECRET" "${STRIPE_WEBHOOK_SECRET:-}"
 sync_env_secret "STRIPE_PRICE_AUDIT_PASS" "${STRIPE_PRICE_AUDIT_PASS:-}"
 sync_env_secret "STRIPE_PRICE_PRO_MONTHLY" "${STRIPE_PRICE_PRO_MONTHLY:-}"
