@@ -7,8 +7,10 @@ import {
 } from "@/lib/billing/email";
 import {
   AUDIT_PASS_CREDITS_GRANT,
+  COMMERCIAL_PLANS,
   cancellationRequestSchema,
   checkoutRequestSchema,
+  getPaidPlanDefinition,
 } from "@/lib/billing/plans";
 import {
   processStripeWebhookEvent,
@@ -264,12 +266,26 @@ describe("§ 312k BGB 2-step cancellation validation & receipt email", () => {
   });
 });
 
-describe("Entitlement helper", () => {
+describe("Entitlement helper & PAngV exact price catalog", () => {
   it("grants access to Pro users or unlocked scans, denies locked Free scans", () => {
     expect(hasDeepReportAccess({ plan: "pro" }, { deepUnlocked: false })).toBe(true);
     expect(hasDeepReportAccess({ plan: "free" }, { deepUnlocked: true })).toBe(true);
     expect(hasDeepReportAccess({ plan: "free" }, { deepUnlocked: false })).toBe(false);
     expect(hasDeepReportAccess(null, { deepUnlocked: false })).toBe(false);
     expect(vi.fn()).toBeDefined();
+  });
+
+  it("matches exact Stripe EUR catalog prices (8.99 € one-time, 18.95 € / month)", () => {
+    expect(COMMERCIAL_PLANS).toHaveLength(3);
+    const auditPass = getPaidPlanDefinition("audit_pass");
+    const proMonthly = getPaidPlanDefinition("pro_monthly");
+
+    expect(auditPass.priceEur).toBe(8.99);
+    expect(auditPass.priceDisplay).toBe("8.99 €");
+    expect(auditPass.priceDisplayDe).toBe("8,99 €");
+
+    expect(proMonthly.priceEur).toBe(18.95);
+    expect(proMonthly.priceDisplay).toBe("18.95 €");
+    expect(proMonthly.priceDisplayDe).toBe("18,95 €");
   });
 });

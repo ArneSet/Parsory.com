@@ -36,7 +36,7 @@ if [ "$#" -ge 4 ]; then
   export WORKER_IMAGE="$4"
   echo "[rollback] Reverting ${ENV_NAME} to ${WEB_IMAGE} & ${WORKER_IMAGE}..."
   docker compose --env-file "$ENV_FILE" -f "$COMPOSE" up -d --no-build --remove-orphans
-  bash infra/scripts/smoke-test.sh "$URL"
+  bash infra/scripts/smoke-test.sh "$URL" "$ENV_FILE"
   exit 0
 fi
 
@@ -51,7 +51,7 @@ if [ -f "$DEPLOY_DIR/prev-${ENV_NAME}-images.env" ]; then
     export WORKER_IMAGE="$PREV_WORKER_IMAGE"
     echo "[rollback] Reverting ${ENV_NAME} to previous container images..."
     docker compose --env-file "$DEFAULT_ENV" -f "$COMPOSE" up -d --no-build --remove-orphans
-    bash infra/scripts/smoke-test.sh "$URL"
+    bash infra/scripts/smoke-test.sh "$URL" "$DEFAULT_ENV"
     exit 0
   fi
 fi
@@ -64,7 +64,7 @@ if [ -n "$TARGET_REF" ]; then
   echo "[rollback] Checking out previous ref: $TARGET_REF"
   git checkout "$TARGET_REF"
   docker compose --env-file "$DEFAULT_ENV" -f "$COMPOSE" up -d --build --remove-orphans
-  bash infra/scripts/smoke-test.sh "$URL"
+  bash infra/scripts/smoke-test.sh "$URL" "$DEFAULT_ENV"
 else
   echo "WARNING: No previous rollback image or SHA recorded for ${ENV_NAME}." >&2
   exit 1

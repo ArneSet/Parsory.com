@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { usePathname } from "next/navigation";
 import type { UserProfile } from "@/types/scan";
 
 export interface OpenAuthModalOptions {
@@ -32,8 +33,9 @@ interface AuthModalContextValue {
 const AuthModalContext = createContext<AuthModalContextValue | null>(null);
 
 export function AuthModalProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
   const [user, setUser] = useState<UserProfile | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(pathname !== "/access");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalReason, setModalReason] = useState<string | null>(null);
   const [pendingCallback, setPendingCallback] = useState<
@@ -62,6 +64,9 @@ export function AuthModalProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (pathname === "/access") {
+      return;
+    }
     let active = true;
     void fetch("/api/auth/me", { credentials: "same-origin" })
       .then(async (res) => {
@@ -86,7 +91,7 @@ export function AuthModalProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [pathname]);
 
   const openAuthModal = useCallback((options?: OpenAuthModalOptions) => {
     setModalReason(options?.reason ?? null);

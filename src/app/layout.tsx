@@ -153,7 +153,7 @@ const SOFTWARE_JSON_LD = {
     {
       "@type": "Offer",
       name: "Deep Audit Pass (5 Credits)",
-      price: "9.00",
+      price: "8.99",
       priceCurrency: "EUR",
       availability: "https://schema.org/InStock",
       url: "https://parsory.com/pricing",
@@ -161,7 +161,7 @@ const SOFTWARE_JSON_LD = {
     {
       "@type": "Offer",
       name: "Pro Continuous (Monthly)",
-      price: "19.00",
+      price: "18.95",
       priceCurrency: "EUR",
       availability: "https://schema.org/InStock",
       url: "https://parsory.com/pricing",

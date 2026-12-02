@@ -514,14 +514,14 @@ export function TermsDe() {
             Erst-Scan erforderlich).
           </li>
           <li>
-            <strong>Deep Audit Pass (9,00 € Einmalzahlung):</strong> Schaltet <strong>5 Deep-Scan-Credits</strong>{" "}
+            <strong>Deep Audit Pass (8,99 € Einmalzahlung):</strong> Schaltet <strong>5 Deep-Scan-Credits</strong>{" "}
             auf Ihrem Konto frei. Jeder Credit schaltet einen vollständigen Diagnosebericht samt
             Fix-Pack-ZIP-Download (<code>llms.txt</code>, <code>schema-org.jsonld</code>,{" "}
             <code>robots-ai-patch.txt</code>, <code>AI_IDE_FIX_PROMPT.md</code>) dauerhaft frei.
             Kein Abonnement, keine automatische Verlängerung.
           </li>
           <li>
-            <strong>Pro Continuous (19,00 € / Monat):</strong> Monatliches Abonnement mit
+            <strong>Pro Continuous (18,95 € / Monat):</strong> Monatliches Abonnement mit
             unbegrenzten Deep-Scans, Fix-Pack-Downloads, Multi-Domain-Workspace, Monitoring und
             programmatischem API-/CI-Zugang. Das Abonnement läuft auf unbestimmte Zeit im
             monatlichen Abrechnungszyklus und ist jederzeit zum Ende des laufenden
@@ -657,13 +657,13 @@ export function TermsEn() {
             findings (IP rate-limited, no login required for initial teaser scan).
           </li>
           <li>
-            <strong>Deep Audit Pass (9.00 € one-time payment):</strong> Grants{" "}
+            <strong>Deep Audit Pass (8.99 € one-time payment):</strong> Grants{" "}
             <strong>5 deep-scan credits</strong> on your account to unlock full diagnostic reports,
             remediation prompts, and Fix-Pack ZIP downloads. One-time purchase; no recurring
             subscription.
           </li>
           <li>
-            <strong>Pro Continuous (19.00 € / month):</strong> Monthly recurring subscription with
+            <strong>Pro Continuous (18.95 € / month):</strong> Monthly recurring subscription with
             unlimited deep scans, Fix-Pack downloads, multi-domain workspace monitoring, and API/CI
             access. Cancellable at any time effective at the end of the current billing period via
             the Stripe Customer Portal or without logging in at{" "}

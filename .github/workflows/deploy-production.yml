@@ -200,6 +200,15 @@ jobs:
           WORKER_IMAGE: ${{ needs.build-multiarch-images.outputs.worker_image }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           PARSORY_FROM_EMAIL: ${{ secrets.PARSORY_FROM_EMAIL || vars.PARSORY_FROM_EMAIL }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || vars.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          STRIPE_PRICE_AUDIT_PASS: ${{ secrets.STRIPE_PRICE_AUDIT_PASS || vars.STRIPE_PRICE_AUDIT_PASS }}
+          STRIPE_PRICE_PRO_MONTHLY: ${{ secrets.STRIPE_PRICE_PRO_MONTHLY || vars.STRIPE_PRICE_PRO_MONTHLY }}
+          STRIPE_ALLOW_TEST_IN_PRIVATE_PROD: ${{ vars.STRIPE_ALLOW_TEST_IN_PRIVATE_PROD }}
+          NEXT_PUBLIC_VAT_ID: ${{ vars.NEXT_PUBLIC_VAT_ID }}
+          ACCESS_GATE_ENABLED: ${{ vars.ACCESS_GATE_ENABLED }}
+          ACCESS_GATE_CODES: ${{ secrets.ACCESS_GATE_CODES }}
         run: |
           chmod +x infra/scripts/*.sh
           bash infra/scripts/deploy-production.sh "$HOME/.parsory/.env.prod"

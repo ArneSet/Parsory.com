@@ -277,6 +277,10 @@ export function TopNavbar() {
     };
   }, [isDrawerOpen]);
 
+  if (pathname === "/access") {
+    return null;
+  }
+
   return (
     <header className="sticky top-0 z-50 h-14">
       {/*

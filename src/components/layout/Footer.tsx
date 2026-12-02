@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ParsoryRibbonLogo } from "@/components/brand/ParsoryRibbonLogo";
 import { LEGAL_ENTITY } from "@/config/legal";
 
@@ -17,6 +20,11 @@ const LEGAL_LINKS = [
 ] as const;
 
 export function Footer() {
+  const pathname = usePathname();
+  if (pathname === "/access") {
+    return null;
+  }
+
   return (
     <footer className="mt-auto border-t border-white/[0.07] bg-[#06060A]">
       <div className="mx-auto w-full max-w-7xl px-4 pb-8 pt-10 sm:px-6 lg:px-8">

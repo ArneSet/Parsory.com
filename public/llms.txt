@@ -19,8 +19,8 @@
 
 ## Pricing (EUR — Final Prices Pursuant to § 19 UStG, No VAT Charged)
 - **Free Tier (`0 €`)**: Instant public URL readiness score and core surface findings. Zero login required, IP rate-limited.
-- **Deep Audit Pass (`9 €` one-time payment)**: Grants 5 deep-scan credits unlocking full diagnostic reports, remediation prompts, and Fix-Pack ZIP downloads (`llms.txt`, JSON-LD, `robots.txt` patch, AI-IDE Fix Prompt). No subscription.
-- **Pro Continuous (`19 € / month`)**: Unlimited deep scans, Fix-Pack downloads, continuous multi-domain workspace monitoring, and programmatic CI/CD API access. Cancellable monthly.
+- **Deep Audit Pass (`8.99 €` one-time payment)**: Grants 5 deep-scan credits unlocking full diagnostic reports, remediation prompts, and Fix-Pack ZIP downloads (`llms.txt`, JSON-LD, `robots.txt` patch, AI-IDE Fix Prompt). No subscription.
+- **Pro Continuous (`18.95 € / month`)**: Unlimited deep scans, Fix-Pack downloads, continuous multi-domain workspace monitoring, and programmatic CI/CD API access. Cancellable monthly.
 
 ## Core Routes
 - [Scanner Home](https://parsory.com/)

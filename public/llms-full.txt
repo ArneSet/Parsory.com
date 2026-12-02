@@ -24,8 +24,8 @@ Every scan produces a reproducible 0–100 Agent Readability score across five c
 ## 2. Commercial Plans & Tax Information
 All prices are final EUR prices pursuant to German Small Business Regulation (`§ 19 UStG` — no VAT charged):
 - **Free Tier (`0 €`)**: Instant public URL scan with readiness score, telemetry ribbon, SSR retention check, crawler policy matrix, and top blockers. No signup required.
-- **Deep Audit Pass (`9 €` One-Time)**: Credits 5 full deep unlocks on your account — includes downloadable 4-file Fix-Pack ZIP (`llms.txt`, `schema-org.jsonld`, `robots-ai-patch.txt`, `AI_IDE_FIX_PROMPT.md`).
-- **Pro Continuous (`19 € / month`)**: Unlimited deep scans, unlimited Fix-Pack downloads, multi-domain monitoring workspace, and CI/CD API keys (`Authorization: Bearer prs_live_...`). Cancel anytime via Stripe Customer Portal or without login at `https://parsory.com/kuendigen` (`§ 312k BGB`).
+- **Deep Audit Pass (`8.99 €` One-Time)**: Credits 5 full deep unlocks on your account — includes downloadable 4-file Fix-Pack ZIP (`llms.txt`, `schema-org.jsonld`, `robots-ai-patch.txt`, `AI_IDE_FIX_PROMPT.md`).
+- **Pro Continuous (`18.95 € / month`)**: Unlimited deep scans, unlimited Fix-Pack downloads, multi-domain monitoring workspace, and CI/CD API keys (`Authorization: Bearer prs_live_...`). Cancel anytime via Stripe Customer Portal or without login at `https://parsory.com/kuendigen` (`§ 312k BGB`).
 
 ## 3. Developer API & Badges
 - `POST https://parsory.com/api/v1/scan`: Queue programmatic scan with `Authorization: Bearer prs_live_...` and JSON body `{"url": "https://example.com"}`.

@@ -56,10 +56,17 @@ elif [ ! -f ".env.staging" ]; then
     SESS_SEC="$(openssl rand -hex 32)"
     PG_PASS="$(openssl rand -hex 20)"
     RD_PASS="$(openssl rand -hex 20)"
-    sed -e "s|CHANGE_ME_STAGING_SESSION_SECRET_64_HEX|$SESS_SEC|g" \
-        -e "s|CHANGE_ME_STAGING_PG_PASSWORD|$PG_PASS|g" \
-        -e "s|CHANGE_ME_STAGING_REDIS_PASSWORD|$RD_PASS|g" \
-        .env.staging.example > .env.staging
+    python3 - "$SESS_SEC" "$PG_PASS" "$RD_PASS" <<'PY'
+import pathlib, sys
+sess, pg, rd = sys.argv[1:]
+text = pathlib.Path(".env.staging.example").read_text(encoding="utf-8")
+text = (
+    text.replace("CHANGE_ME_STAGING_SESSION_SECRET_64_HEX", sess)
+        .replace("CHANGE_ME_STAGING_PG_PASSWORD", pg)
+        .replace("CHANGE_ME_STAGING_REDIS_PASSWORD", rd)
+)
+pathlib.Path(".env.staging").write_text(text, encoding="utf-8")
+PY
     chmod 600 .env.staging
     safe_copy_env .env.staging "$PERSIST_ENV_DIR/.env.staging"
     chmod 600 "$PERSIST_ENV_DIR/.env.staging"
@@ -72,16 +79,35 @@ sync_env_secret() {
   if [ -z "$val" ]; then
     return 0
   fi
-  if grep -q "^${key}=" .env.staging; then
-    sed -i.bak -e "s|^${key}=.*|${key}=${val}|g" .env.staging
-  else
-    echo "${key}=${val}" >> .env.staging
-  fi
-  rm -f .env.staging.bak
+  python3 - ".env.staging" "$key" "$val" <<'PY'
+import pathlib, sys
+env_path, key, val = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+lines = env_path.read_text(encoding="utf-8").splitlines()
+updated = False
+out = []
+prefix = f"{key}="
+for line in lines:
+    if line.startswith(prefix):
+        out.append(f"{key}={val}")
+        updated = True
+    else:
+        out.append(line)
+if not updated:
+    out.append(f"{key}={val}")
+env_path.write_text("\n".join(out) + "\n", encoding="utf-8")
+PY
 }
 
 sync_env_secret "RESEND_API_KEY" "${RESEND_API_KEY:-}"
 sync_env_secret "PARSORY_FROM_EMAIL" "${PARSORY_FROM_EMAIL:-}"
+sync_env_secret "STRIPE_SECRET_KEY" "${STRIPE_SECRET_KEY:-}"
+sync_env_secret "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY" "${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:-}"
+sync_env_secret "STRIPE_WEBHOOK_SECRET" "${STRIPE_WEBHOOK_SECRET:-}"
+sync_env_secret "STRIPE_PRICE_AUDIT_PASS" "${STRIPE_PRICE_AUDIT_PASS:-}"
+sync_env_secret "STRIPE_PRICE_PRO_MONTHLY" "${STRIPE_PRICE_PRO_MONTHLY:-}"
+sync_env_secret "NEXT_PUBLIC_VAT_ID" "${NEXT_PUBLIC_VAT_ID:-}"
+sync_env_secret "ACCESS_GATE_ENABLED" "${ACCESS_GATE_ENABLED:-}"
+sync_env_secret "ACCESS_GATE_CODES" "${ACCESS_GATE_CODES:-}"
 
 safe_copy_env .env.staging "$PERSIST_ENV_DIR/.env.staging"
 chmod 600 .env.staging "$PERSIST_ENV_DIR/.env.staging"
@@ -131,7 +157,7 @@ else
 fi
 
 echo "3/4 Running Staging Healthcheck, Badge & SSRF Shield smoke checks..."
-if ! bash infra/scripts/smoke-test.sh "http://127.0.0.1:${STAGING_PORT}"; then
+if ! bash infra/scripts/smoke-test.sh "http://127.0.0.1:${STAGING_PORT}" ".env.staging"; then
   echo "ERROR: Staging smoke tests FAILED; triggering automatic rollback..."
   bash infra/scripts/rollback.sh staging || true
   exit 1

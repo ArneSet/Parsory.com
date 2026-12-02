@@ -61,6 +61,15 @@ export const env = {
     ).trim();
     return raw.length > 0 ? raw : null;
   },
+  get accessGateEnabled(): boolean {
+    return (process.env.ACCESS_GATE_ENABLED ?? "").trim().toLowerCase() === "true";
+  },
+  get accessGateCodes(): string[] {
+    return (process.env.ACCESS_GATE_CODES ?? "")
+      .split(/[,;\n\r]+/)
+      .map((item) => item.trim())
+      .filter((item) => item.length >= 6);
+  },
 } as const;
 
 const productionEnvSchema = z.object({
@@ -129,15 +138,40 @@ export function validateRuntimeEnv(
       warnings.push("RESEND_API_KEY is unset; OTP & cancellation emails will fail.");
     }
 
+    const accessGateOn =
+      (source.ACCESS_GATE_ENABLED ?? "").trim().toLowerCase() === "true";
+    const configuredGateCodes = (source.ACCESS_GATE_CODES ?? "")
+      .split(/[,;\n\r]+/)
+      .map((item) => item.trim())
+      .filter((item) => item.length >= 6);
+
+    if (accessGateOn && configuredGateCodes.length === 0) {
+      errors.push(
+        "ACCESS_GATE_ENABLED=true requires at least one invite code (min 6 chars) in ACCESS_GATE_CODES",
+      );
+    }
+
     if (!source.STRIPE_SECRET_KEY) {
       warnings.push("STRIPE_SECRET_KEY is unset; paid checkout is unavailable.");
     } else if (
       source.APP_ENV === "production" &&
       source.STRIPE_SECRET_KEY.startsWith("sk_test_")
     ) {
-      errors.push(
-        "STRIPE_SECRET_KEY uses a test key (sk_test_) in production APP_ENV",
-      );
+      const allowPrivateTestMode =
+        accessGateOn &&
+        (source.STRIPE_ALLOW_TEST_IN_PRIVATE_PROD ?? "")
+          .trim()
+          .toLowerCase() === "true";
+
+      if (allowPrivateTestMode) {
+        warnings.push(
+          "STRIPE_SECRET_KEY uses Stripe Test Mode (sk_test_) inside private-gated production preview. Switch to sk_live_ before disabling ACCESS_GATE_ENABLED.",
+        );
+      } else {
+        errors.push(
+          "STRIPE_SECRET_KEY uses a test key (sk_test_) in production APP_ENV",
+        );
+      }
     }
 
     if (source.STRIPE_SECRET_KEY && !source.STRIPE_WEBHOOK_SECRET) {

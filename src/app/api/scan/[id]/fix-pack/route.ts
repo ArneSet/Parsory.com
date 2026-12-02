@@ -87,7 +87,7 @@ export async function GET(
       return NextResponse.json(
         {
           error:
-            "Unlock this Fix-Pack ZIP with a Deep Audit Pass (9 € one-time, 5 credits) or Pro Continuous (19 €/month).",
+            "Unlock this Fix-Pack ZIP with a Deep Audit Pass (8.99 € one-time, 5 credits) or Pro Continuous (18.95 €/month).",
           code: "PAYMENT_REQUIRED",
         },
         { status: 402 },

@@ -42,6 +42,7 @@ services:
       NODE_ENV: production
       APP_ENV: staging
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      SESSION_SECRET: ${SESSION_SECRET:-}
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://staging.parsory.com}
       APP_ORIGIN: ${APP_ORIGIN:-https://staging.parsory.com}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
@@ -53,6 +54,12 @@ services:
       STRIPE_PRICE_PRO_MONTHLY: ${STRIPE_PRICE_PRO_MONTHLY:-}
       NEXT_PUBLIC_VAT_ID: ${NEXT_PUBLIC_VAT_ID:-}
       PUBLIC_VAT_ID: ${PUBLIC_VAT_ID:-}
+      ACCESS_GATE_ENABLED: ${ACCESS_GATE_ENABLED:-false}
+      ACCESS_GATE_CODES: ${ACCESS_GATE_CODES:-}
+      SCAN_IP_RATE_LIMIT_MAX: ${SCAN_IP_RATE_LIMIT_MAX:-20}
+      SCAN_IP_RATE_LIMIT_WINDOW_SEC: ${SCAN_IP_RATE_LIMIT_WINDOW_SEC:-600}
+      SCAN_AUTH_RATE_LIMIT_MAX: ${SCAN_AUTH_RATE_LIMIT_MAX:-40}
+      SCAN_PRO_RATE_LIMIT_MAX: ${SCAN_PRO_RATE_LIMIT_MAX:-180}
     ports:
       - "127.0.0.1:${PARSORY_STAGING_PORT:-8111}:3000"
     depends_on:
@@ -77,6 +84,8 @@ services:
     environment:
       NODE_ENV: production
       APP_ENV: staging
+      APP_ORIGIN: ${APP_ORIGIN:-https://staging.parsory.com}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://staging.parsory.com}
       SCAN_WORKER_CONCURRENCY: ${SCAN_WORKER_CONCURRENCY:-3}
       SCAN_TIMEOUT_MS: ${SCAN_TIMEOUT_MS:-15000}
     depends_on:
