@@ -18,6 +18,13 @@ export function mapUserToProfile(user: UserRow): UserProfile {
     id: user.id,
     email: user.email,
     plan: user.plan,
+    auditPassCredits: user.auditPassCredits ?? 0,
+    stripeSubscriptionStatus: user.stripeSubscriptionStatus ?? null,
+    subscriptionCurrentPeriodEnd: user.subscriptionCurrentPeriodEnd
+      ? user.subscriptionCurrentPeriodEnd.toISOString()
+      : null,
+    cancelAtPeriodEnd: user.cancelAtPeriodEnd ?? false,
+    hasStripeCustomer: Boolean(user.stripeCustomerId),
     createdAt: user.createdAt.toISOString(),
     lastLoginAt: user.lastLoginAt ? user.lastLoginAt.toISOString() : null,
   };

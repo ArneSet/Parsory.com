@@ -42,23 +42,23 @@ export function ScanLiveStatus({ status, message, progress, className }: ScanLiv
         className,
       )}
     >
-      <div className="flex items-center gap-3 font-mono text-[12px]">
+      <div className="flex items-center gap-3 text-[13px]">
         <span aria-hidden="true" className="parsory-spinner h-3.5 w-3.5 shrink-0 text-[#A9A1FF]" />
-        <span className="parsory-tabular shrink-0 text-[#7D8597]">
+        <span className="shrink-0 font-mono text-[12px] tabular-nums text-[#7D8597]">
           {String(copy.step).padStart(2, "0")}/04
         </span>
-        <span className="shrink-0 text-[#E6E9F5]">{copy.label}</span>
+        <span className="shrink-0 font-medium text-[#E6E9F5]">{copy.label}</span>
         {message && (
           <span className="hidden min-w-0 truncate text-[#7D8597] sm:inline">{message}</span>
         )}
-        <span className="parsory-tabular ml-auto shrink-0 text-[#9BA3B3]">
+        <span className="ml-auto shrink-0 font-mono text-[12px] tabular-nums text-[#9BA3B3]">
           {hasProgress ? `${percent}%` : "…"}
         </span>
       </div>
       <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-px bg-white/[0.05]">
         {hasProgress ? (
           <div
-            className="h-full bg-[linear-gradient(90deg,#6A5CFF,#F3F4F8)] transition-[width] duration-500 ease-out"
+            className="h-full bg-[linear-gradient(90deg,#6A5CFF,#F5F6FA)] transition-[width] duration-500 ease-out"
             style={{ width: `${percent}%` }}
           />
         ) : (

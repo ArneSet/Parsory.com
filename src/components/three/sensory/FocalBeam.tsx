@@ -1,7 +1,7 @@
 import { useMemo, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { STORY_LAYER_COUNT } from "@/components/scanner/sensory-story/choreography";
+import { STORY_LAYER_COUNT } from "@/components/story/choreography";
 import type { StackFrame } from "@/components/three/sensory/frame";
 import type { StackGeometries } from "@/components/three/sensory/geometry";
 import { PLATE, RENDER_ORDER, STRATUM_SLOT } from "@/components/three/sensory/stackLayout";

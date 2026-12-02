@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowRight, Check, RefreshCw, ShieldAlert, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, Lock, RefreshCw, ShieldAlert, X } from "lucide-react";
+import { PreCheckoutModal } from "@/components/billing/PreCheckoutModal";
 import { AgentDigest } from "@/components/results/AgentDigest";
 import { AuditBreakdown } from "@/components/results/AuditBreakdown";
 import { BadgeEmbedCard } from "@/components/results/BadgeEmbedCard";
@@ -31,7 +32,7 @@ import { useAuthModal } from "@/hooks/useAuthModal";
 import { useScanStream } from "@/hooks/useScanStream";
 import { copyText } from "@/lib/utils/clipboard";
 import { cn } from "@/lib/utils/cn";
-import type { FilterMode, ProjectSummary, ScanResult, ScanStatus } from "@/types/scan";
+import type { FilterMode, PaidTier, ProjectSummary, ScanResult, ScanStatus } from "@/types/scan";
 
 const STATUS_RANK: Record<ScanStatus, number> = {
   queued: 0,
@@ -86,7 +87,7 @@ function Notice({
 
 export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewProps) {
   const router = useRouter();
-  const { user, openAuthModal } = useAuthModal();
+  const { user, openAuthModal, refreshUser } = useAuthModal();
   const { scan: liveScan, streamEvent, currentStatus, isLive } = useScanStream({
     scanId: initialScan.id,
     initialScan,
@@ -109,6 +110,8 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
   const [showMonitorSaved, setShowMonitorSaved] = useState(false);
   const [downloadingFixPack, setDownloadingFixPack] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [showUpgradePrompt, setShowUpgradePrompt] = useState(false);
+  const [checkoutTier, setCheckoutTier] = useState<PaidTier | null>(null);
 
   useEffect(
     () => () => {
@@ -162,7 +165,11 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
     // which Safari and Firefox need to actually start the download.
     const result = await downloadFixPackZip(scan.id, scan.normalizedDomain);
     setDownloadingFixPack(false);
-    if (result.ok) return;
+    if (result.ok) {
+      setShowUpgradePrompt(false);
+      void refreshUser();
+      return;
+    }
     if (result.status === 401) {
       openAuthModal({
         reason: "Your session expired. Verify with a 6-digit code to download the Fix-Pack ZIP.",
@@ -170,6 +177,10 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
           void triggerFixPackDownload();
         },
       });
+      return;
+    }
+    if (result.status === 402) {
+      setShowUpgradePrompt(true);
       return;
     }
     setActionError(result.error);
@@ -286,12 +297,13 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
       <div className="mx-auto w-full max-w-2xl px-4 pb-20 pt-10 sm:px-6 sm:pt-16">
         <section aria-labelledby="scan-failed-title" className={cn(PANEL_CLASS, "overflow-hidden")}>
           <div className="p-6 sm:p-8">
-            <p className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[#FB7185]">
+            <p className="flex items-center gap-2 text-[13px] font-medium text-[#FB7185]">
               <ShieldAlert aria-hidden="true" className="h-3.5 w-3.5" />
               Scan failed
             </p>
-            <h1 id="scan-failed-title" className="mt-2 font-display text-xl font-semibold tracking-[-0.02em] text-[#F3F4F8] sm:text-2xl">
-              We couldn&apos;t complete the scan for <span className="[overflow-wrap:anywhere]">{scan.normalizedDomain}</span>
+            <h1 id="scan-failed-title" className="mt-2 font-display text-xl font-semibold tracking-[-0.03em] text-[#F5F6FA] sm:text-2xl">
+              We couldn&apos;t complete the scan for{" "}
+              <span className="font-mono text-[0.9em] font-medium tracking-normal [overflow-wrap:anywhere]">{scan.normalizedDomain}</span>
             </h1>
             <p className="mt-1 truncate font-mono text-xs text-[#7D8597]">{scan.targetUrl}</p>
           </div>
@@ -365,6 +377,54 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
           </Notice>
         )}
 
+        {showUpgradePrompt && (
+          <div
+            role="region"
+            aria-label="Unlock Fix-Pack ZIP"
+            className="flex flex-col justify-between gap-4 rounded-2xl border border-[#6A5CFF]/35 bg-[#101018] p-5 sm:flex-row sm:items-center"
+          >
+            <div className="min-w-0">
+              <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-[#C4BDFF]">
+                <Lock aria-hidden="true" className="h-3.5 w-3.5" />
+                Unlock Full Fix-Pack ZIP
+              </p>
+              <p className="mt-1.5 text-sm text-[#E6E9F5]">
+                Download tailored <code className="font-mono text-xs">llms.txt</code>,{" "}
+                <code className="font-mono text-xs">schema-org.jsonld</code>,{" "}
+                <code className="font-mono text-xs">robots-ai-patch.txt</code> &amp;{" "}
+                <code className="font-mono text-xs">AI_IDE_FIX_PROMPT.md</code>.
+              </p>
+              <p className="mt-1 text-xs text-[#9BA3B3]">
+                Final prices pursuant to § 19 UStG (0% VAT) &middot; Instant access via Stripe Direct.
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setCheckoutTier("audit_pass")}
+                className={cn(PRIMARY_BUTTON, "h-10 px-4 text-xs")}
+              >
+                Deep Audit Pass &middot; 8.99 € (5 credits)
+              </button>
+              <button
+                type="button"
+                onClick={() => setCheckoutTier("pro_monthly")}
+                className={cn(GHOST_BUTTON, "h-10 px-4 text-xs")}
+              >
+                Pro Continuous &middot; 18.95 €/mo
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowUpgradePrompt(false)}
+                aria-label="Dismiss upgrade prompt"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#9BA3B3] hover:bg-white/[0.05] hover:text-[#F5F6FA]"
+              >
+                <X aria-hidden="true" className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {shareFallbackUrl && (
           <Notice tone="neutral" onDismiss={() => setShareFallbackUrl(null)}>
             <label htmlFor="share-fallback-url" className="block text-[#C9CEDB]">
@@ -375,7 +435,7 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
               readOnly
               value={shareFallbackUrl}
               onFocus={(event) => event.currentTarget.select()}
-              className="mt-2 h-9 w-full min-w-0 rounded-lg border border-white/[0.09] bg-[#09090F] px-3 font-mono text-xs text-[#E6E9F5] outline-none focus:border-[#6A5CFF]/70"
+              className="mt-2 h-9 w-full min-w-0 rounded-lg border border-white/[0.09] bg-[#06060A] px-3 font-mono text-xs text-[#E6E9F5] outline-none focus:border-[#6A5CFF]/70"
             />
           </Notice>
         )}
@@ -389,7 +449,7 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
               </span>
               <Link
                 href="/dashboard?tab=projects"
-                className="inline-flex items-center gap-1 font-medium text-[#F3F4F8] underline decoration-white/25 underline-offset-2 outline-none hover:decoration-white/60 focus-visible:rounded focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
+                className="inline-flex items-center gap-1 font-medium text-[#F5F6FA] underline decoration-white/25 underline-offset-2 outline-none hover:decoration-white/60 focus-visible:rounded focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
               >
                 Manage in dashboard
                 <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
@@ -490,6 +550,13 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
           )}
         </div>
       </div>
+
+      <PreCheckoutModal
+        tier={checkoutTier}
+        onClose={() => setCheckoutTier(null)}
+        returnPath={`/scan/${scan.id}`}
+        returnScanId={scan.id}
+      />
     </div>
   );
 }

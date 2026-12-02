@@ -42,7 +42,7 @@ function CheckRow({ check }: { check: ScanCheck }) {
         <meta.Icon aria-hidden="true" className="h-4 w-4 shrink-0" style={{ color: tone.accent }} />
         <span className="min-w-0">
           <span className="line-clamp-2 text-[13px] font-medium leading-snug text-[#E6E9F5] sm:line-clamp-1">{check.label}</span>
-          <span className="mt-0.5 block font-mono text-[10px] uppercase tracking-[0.12em] text-[#7D8597]">
+          <span className="mt-0.5 block text-xs capitalize text-[#7D8597]">
             {check.category}
             <span className="sr-only">, {meta.label}</span>
           </span>
@@ -102,10 +102,10 @@ export function AuditBreakdown({ checks, categories = null, title, className }: 
     <section aria-labelledby="audit-title" className={cn(PANEL_CLASS, "overflow-hidden", className)}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-5 pb-3 pt-4">
         <div className="min-w-0">
-          <h2 id="audit-title" className="font-display text-[15px] font-semibold text-[#E6E9F5]">
+          <h2 id="audit-title" className="text-[15px] font-semibold text-[#E6E9F5]">
             {title ?? `${all.length}-check deterministic audit`}
           </h2>
-          <p className="parsory-tabular mt-0.5 font-mono text-[11px] text-[#9BA3B3]">
+          <p className="parsory-tabular mt-0.5 text-xs text-[#9BA3B3]">
             {passed.length}/{all.length} passed &middot; {earned}/{possible} pts
           </p>
         </div>
@@ -121,7 +121,7 @@ export function AuditBreakdown({ checks, categories = null, title, className }: 
                 className={cn(
                   "parsory-tabular inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80 sm:min-h-8",
                   active
-                    ? "border-white/[0.14] bg-[#1C1D2B] text-[#F3F4F8]"
+                    ? "border-white/[0.14] bg-[#1C1D2B] text-[#F5F6FA]"
                     : "border-white/[0.07] text-[#9BA3B3] hover:border-white/[0.14] hover:text-[#E6E9F5]",
                 )}
               >

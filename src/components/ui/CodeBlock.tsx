@@ -26,7 +26,8 @@ export function CodeBlock({ code, label, language = "plain", lineNumbers = false
     >
       {/* py-2 on touch widths leaves room for the copy button's 44px hit pad. */}
       <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] py-2 pl-4 pr-1.5 sm:py-1.5">
-        <span className="flex min-w-0 items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[#9BA3B3]">
+        {/* Captions name files and endpoints ("ci · POST /api/v1/scan"): mono, never uppercase. */}
+        <span className="flex min-w-0 items-center gap-2 font-mono text-[11px] text-[#9BA3B3]">
           <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#6A5CFF]" />
           <span className="truncate">{label}</span>
         </span>

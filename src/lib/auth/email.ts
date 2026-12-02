@@ -66,6 +66,8 @@ export interface OtpEmailOptions {
   includeBrandMark?: boolean;
   /** Origin used for the "Return to Parsory" CTA. Never contains the OTP. */
   appOrigin?: string;
+  /** Switches copy between standard workspace sign-in and private preview access gate. */
+  purpose?: "sign-in" | "private-preview";
 }
 
 /* -------------------------------------------------------------------------- */
@@ -86,6 +88,17 @@ export function buildOtpHtmlEmail(
     ? `<img src="cid:${BRAND_MARK_CID}" width="36" height="36" alt="Parsory" style="display:block;width:36px;height:36px;border:0;outline:none;text-decoration:none;border-radius:9px;" />`
     : `<table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td width="36" height="36" align="center" valign="middle" bgcolor="#6A5CFF" style="width:36px;height:36px;border-radius:9px;background-color:#6A5CFF;background-image:linear-gradient(135deg,#6A5CFF 0%,#A855F7 55%,#FF8A3D 100%);font-family:${FONT_SANS};font-size:18px;line-height:36px;font-weight:800;color:#FFFFFF;mso-line-height-rule:exactly;">P</td></tr></table>`;
 
+  const isPreview = options.purpose === "private-preview";
+  const badgeLabel = isPreview ? "PRIVATE PREVIEW" : "SIGN-IN CODE";
+  const titleText = isPreview ? "Your Parsory private preview code" : "Your Parsory sign-in code";
+  const headingText = isPreview ? "Your private preview code" : "Your sign-in code";
+  const introText = isPreview
+    ? "Enter this 6-digit access code on Parsory to unlock the invite-only production preview."
+    : "Enter this verification code in Parsory to continue to your workspace.";
+  const footerReason = isPreview
+    ? "You received this email because private preview access was requested for your whitelisted address on Parsory."
+    : "You received this email because a sign-in was requested for this address on Parsory.";
+
   return `<!DOCTYPE html>
 <html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
@@ -96,7 +109,7 @@ export function buildOtpHtmlEmail(
   <meta name="format-detection" content="telephone=no,address=no,email=no,date=no,url=no" />
   <meta name="color-scheme" content="dark light" />
   <meta name="supported-color-schemes" content="dark light" />
-  <title>Your Parsory sign-in code</title>
+  <title>${titleText}</title>
   <!--[if mso]>
   <noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript>
   <style>table,td,div,p,a,span{font-family:'Segoe UI',Arial,sans-serif !important;}</style>
@@ -175,7 +188,7 @@ export function buildOtpHtmlEmail(
                         <td valign="middle" align="right">
                           <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="right">
                             <tr>
-                              <td bgcolor="#1A1A2E" style="padding:5px 11px;background-color:#1A1A2E;border:1px solid #3B347A;border-color:rgba(106,92,255,0.45);border-radius:999px;font-family:${FONT_MONO};font-size:10px;line-height:14px;font-weight:700;letter-spacing:0.14em;color:#C4BDFF;white-space:nowrap;mso-line-height-rule:exactly;">SIGN-IN CODE</td>
+                              <td bgcolor="#1A1A2E" style="padding:5px 11px;background-color:#1A1A2E;border:1px solid #3B347A;border-color:rgba(106,92,255,0.45);border-radius:999px;font-family:${FONT_MONO};font-size:10px;line-height:14px;font-weight:700;letter-spacing:0.14em;color:#C4BDFF;white-space:nowrap;mso-line-height-rule:exactly;">${badgeLabel}</td>
                             </tr>
                           </table>
                         </td>
@@ -187,8 +200,8 @@ export function buildOtpHtmlEmail(
                 <!-- Headline + intro -->
                 <tr>
                   <td class="p-px" style="padding:30px 32px 0 32px;">
-                    <h1 class="p-h1 p-mist" style="margin:0 0 10px 0;font-family:${FONT_SANS};font-size:24px;line-height:30px;font-weight:700;letter-spacing:-0.025em;color:#FFFFFF;">Your sign-in code</h1>
-                    <p class="p-graphite" style="margin:0;font-family:${FONT_SANS};font-size:14px;line-height:22px;color:#9BA3B3;">Enter this verification code in Parsory to continue to your workspace.</p>
+                    <h1 class="p-h1 p-mist" style="margin:0 0 10px 0;font-family:${FONT_SANS};font-size:24px;line-height:30px;font-weight:700;letter-spacing:-0.025em;color:#FFFFFF;">${headingText}</h1>
+                    <p class="p-graphite" style="margin:0;font-family:${FONT_SANS};font-size:14px;line-height:22px;color:#9BA3B3;">${introText}</p>
                   </td>
                 </tr>
 
@@ -261,7 +274,7 @@ export function buildOtpHtmlEmail(
               </table>
               <!--[if mso]></td></tr></table><![endif]-->
 
-              <p style="margin:18px 0 0 0;font-family:${FONT_SANS};font-size:11px;line-height:16px;color:#5D6475;text-align:center;">You received this email because a sign-in was requested for this address on Parsory.</p>
+              <p style="margin:18px 0 0 0;font-family:${FONT_SANS};font-size:11px;line-height:16px;color:#5D6475;text-align:center;">${footerReason}</p>
             </td>
           </tr>
         </table>
@@ -280,15 +293,18 @@ export function buildOtpHtmlEmail(
 export function buildOtpTextEmail(
   code: string,
   email: string,
-  options: Pick<OtpEmailOptions, "appOrigin"> = {},
+  options: Pick<OtpEmailOptions, "appOrigin" | "purpose"> = {},
 ): string {
   const href = resolveAppHref(options.appOrigin ?? env.appOrigin);
+  const isPreview = options.purpose === "private-preview";
   return [
-    "Your Parsory sign-in code",
+    isPreview ? "Your Parsory private preview code" : "Your Parsory sign-in code",
     "",
     `Your verification code is: ${code}`,
     "",
-    `Enter this code in Parsory to sign in as ${email}.`,
+    isPreview
+      ? `Enter this code on Parsory to unlock the private preview as ${email}.`
+      : `Enter this code in Parsory to sign in as ${email}.`,
     "It expires in 10 minutes and can only be used once.",
     "",
     `Return to Parsory: ${href}`,
@@ -362,3 +378,65 @@ export async function sendOtpEmail(params: {
 
   return { deliveredVia: "resend", messageId: data?.id };
 }
+
+export async function sendPreviewAccessCodeEmail(params: {
+  email: string;
+  code: string;
+}): Promise<{ deliveredVia: "resend" | "dev-console"; messageId?: string }> {
+  const { email, code } = params;
+
+  if (!env.resendApiKey) {
+    if (env.nodeEnv === "development" || env.nodeEnv === "test") {
+      const border = "═".repeat(58);
+      console.log(
+        [
+          "",
+          `╔${border}╗`,
+          `║  PARSORY PRIVATE PREVIEW CODE (dev console fallback)     ║`,
+          `╠${border}╣`,
+          `║  Recipient : ${email.padEnd(43).slice(0, 43)} ║`,
+          `║  Code      : ${code}                                      ║`,
+          `║  Expires   : 10 minutes                                  ║`,
+          `╚${border}╝`,
+          "",
+        ].join("\n"),
+      );
+      return { deliveredVia: "dev-console" };
+    }
+    throw new Error(
+      "RESEND_API_KEY is not configured in this environment. Unable to deliver private preview code.",
+    );
+  }
+
+  const brandMark = loadBrandMark();
+  const resend = new Resend(env.resendApiKey);
+  const { data, error } = await resend.emails.send({
+    from: env.fromEmail,
+    to: [email],
+    subject: `${code} is your Parsory Private Preview code`,
+    html: buildOtpHtmlEmail(code, email, {
+      includeBrandMark: brandMark !== null,
+      purpose: "private-preview",
+    }),
+    text: buildOtpTextEmail(code, email, { purpose: "private-preview" }),
+    ...(brandMark
+      ? {
+          attachments: [
+            {
+              filename: "parsory-mark.png",
+              content: brandMark,
+              contentType: "image/png",
+              contentId: BRAND_MARK_CID,
+            },
+          ],
+        }
+      : {}),
+  });
+
+  if (error) {
+    throw new Error(`Resend delivery failed: ${error.message}`);
+  }
+
+  return { deliveredVia: "resend", messageId: data?.id };
+}
+

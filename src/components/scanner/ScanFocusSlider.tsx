@@ -20,8 +20,8 @@ interface ScanFocusSliderProps {
 
 /**
  * The scan-focus lens (Full Analysis / DOM & Structure / Content Signals /
- * Agent View) as a sliding segmented control. Shared by the hero command
- * console and the report lens switcher.
+ * Agent View) as a spring-driven sliding control (layoutId
+ * "parsoryScanFocusSlider"). Shared by the hero and the report lens bar.
  */
 export function ScanFocusSlider({
   value,
@@ -41,6 +41,7 @@ export function ScanFocusSlider({
       ariaLabelledBy={ariaLabelledBy}
       layout="grid"
       size={size}
+      layoutId="parsoryScanFocusSlider"
       className={className}
     />
   );

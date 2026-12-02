@@ -22,6 +22,7 @@ export function mapScanRowToResult(row: ScanRow): ScanResult {
     machineOutputJson: row.machineOutputJson ?? null,
     generatedLlmsTxt: row.generatedLlmsTxt ?? null,
     isPublic: row.isPublic,
+    deepUnlocked: row.deepUnlocked,
     createdAt: row.createdAt.toISOString(),
     completedAt: row.completedAt ? row.completedAt.toISOString() : null,
   };

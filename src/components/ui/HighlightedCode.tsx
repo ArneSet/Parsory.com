@@ -49,7 +49,7 @@ export function HighlightedCode({ code, language, lineNumbers = false, lines, cl
           {lineNumbers && (
             <span
               aria-hidden="true"
-              className="sticky left-0 z-10 box-content shrink-0 select-none border-r border-white/[0.05] bg-[var(--code-bg,#09090F)] pl-4 pr-3 text-right text-[#9BA3B3]/45"
+              className="sticky left-0 z-10 box-content shrink-0 select-none border-r border-white/[0.05] bg-[var(--code-bg,#06060A)] pl-4 pr-3 text-right text-[#9BA3B3]/45"
               style={{ width: gutter }}
             >
               {lineIndex + 1}

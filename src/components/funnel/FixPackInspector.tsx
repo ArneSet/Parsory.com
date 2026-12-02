@@ -3,6 +3,7 @@
 import { useId, useMemo, useState, type KeyboardEvent } from "react";
 import { nextTabIndex } from "@/components/a11y/roving-tabs";
 import { HighlightedCode } from "@/components/ui/HighlightedCode";
+import { InlineCopy } from "@/components/ui/InlineCopy";
 import { tokenize, type CodeLanguage } from "@/components/ui/syntax";
 import { cn } from "@/lib/utils/cn";
 
@@ -14,7 +15,7 @@ import { cn } from "@/lib/utils/cn";
 const FILES: ReadonlyArray<{ name: string; note: string; language: CodeLanguage; code: string }> = [
   {
     name: "llms.txt",
-    note: "/public/llms.txt",
+    note: "Deploy to `/public/llms.txt`",
     language: "markdown",
     code: `# Pricing — example.app
 
@@ -31,7 +32,7 @@ const FILES: ReadonlyArray<{ name: string; note: string; language: CodeLanguage;
   },
   {
     name: "schema-org.jsonld",
-    note: "<head> · application/ld+json",
+    note: "Paste into `<head>` as `application/ld+json`",
     language: "json",
     code: `{
   "@context": "https://schema.org",
@@ -44,7 +45,7 @@ const FILES: ReadonlyArray<{ name: string; note: string; language: CodeLanguage;
   },
   {
     name: "robots-ai-patch.txt",
-    note: "merge into /robots.txt",
+    note: "Merge into `/robots.txt`",
     language: "shell",
     code: `# Parsory AI-Agent Friendly robots.txt Patch for example.app
 User-agent: GPTBot
@@ -60,7 +61,7 @@ Sitemap: https://example.app/sitemap.xml`,
   },
   {
     name: "AI_IDE_FIX_PROMPT.md",
-    note: "paste into your AI IDE",
+    note: "Paste into your AI IDE",
     language: "markdown",
     code: `# Parsory AI-IDE Fix Prompt for example.app
 
@@ -116,12 +117,12 @@ export function FixPackInspector() {
               onClick={() => setActiveIndex(index)}
               className={cn(
                 "relative min-h-11 shrink-0 whitespace-nowrap px-3.5 font-mono text-[12px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#6A5CFF]/80 sm:min-h-10",
-                selected ? "text-[#F3F4F8]" : "text-[#7D8597] hover:text-[#C9CEDB]",
+                selected ? "text-[#F5F6FA]" : "text-[#7D8597] hover:text-[#C9CEDB]",
               )}
             >
               {item.name}
               {selected && (
-                <span aria-hidden="true" className="absolute inset-x-3 bottom-0 h-px bg-[#F3F4F8]" />
+                <span aria-hidden="true" className="absolute inset-x-3 bottom-0 h-px bg-[#F5F6FA]" />
               )}
             </button>
           );
@@ -135,9 +136,13 @@ export function FixPackInspector() {
         >
           <HighlightedCode code={file.code} language={file.language} lines={lines} lineNumbers />
         </pre>
-        <p className="flex items-center justify-between gap-3 border-t border-white/[0.06] px-4 py-2 font-mono text-[10px] text-[#7D8597]">
-          <span className="truncate">{file.note}</span>
-          <span className="parsory-tabular shrink-0">{lines.length} lines</span>
+        <p className="flex items-center justify-between gap-3 border-t border-white/[0.06] px-4 py-2.5 text-xs text-[#7D8597]">
+          <span className="truncate">
+            <InlineCopy text={file.note} codeClassName="text-[#9BA3B3]" />
+          </span>
+          <span className="shrink-0">
+            <span className="font-mono tabular-nums">{lines.length}</span> lines
+          </span>
         </p>
       </div>
     </div>

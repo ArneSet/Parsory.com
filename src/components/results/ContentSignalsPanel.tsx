@@ -58,9 +58,9 @@ export function ContentSignalsPanel({ signals, className }: { signals: ContentSi
           );
         })}
       </ul>
-      <p className="parsory-tabular mt-auto flex items-center justify-between gap-3 border-t border-white/[0.06] pt-3 font-mono text-[10px] uppercase tracking-[0.14em] text-[#7D8597]">
+      <p className="mt-auto flex items-center justify-between gap-3 border-t border-white/[0.06] pt-3 text-xs text-[#8A93A5]">
         <span>Average across {SIGNAL_ROWS.length} signals</span>
-        <span className="text-xs font-semibold normal-case tracking-normal" style={{ color: averageTier.ink }}>
+        <span className="font-mono text-xs font-semibold tabular-nums" style={{ color: averageTier.ink }}>
           {average}%
         </span>
       </p>

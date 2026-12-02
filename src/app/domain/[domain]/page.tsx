@@ -28,13 +28,21 @@ async function findLatestDomainScan(domain: string) {
   return rows[0] ?? null;
 }
 
+function safeDecodeDomain(raw: string): string {
+  try {
+    return normalizeDomain(decodeURIComponent(raw));
+  } catch {
+    return "";
+  }
+}
+
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ domain: string }>;
 }): Promise<Metadata> {
   const { domain: raw } = await params;
-  const domain = normalizeDomain(decodeURIComponent(raw));
+  const domain = safeDecodeDomain(raw);
   if (!isValidDomainSlug(domain)) {
     return { title: "Domain Not Found" };
   }
@@ -64,7 +72,7 @@ export default async function DomainReportRoute({
   params: Promise<{ domain: string }>;
 }) {
   const { domain: raw } = await params;
-  const domain = normalizeDomain(decodeURIComponent(raw));
+  const domain = safeDecodeDomain(raw);
 
   if (!isValidDomainSlug(domain)) {
     notFound();

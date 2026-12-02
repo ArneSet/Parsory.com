@@ -12,7 +12,7 @@ const TEXTURE_HEIGHT = Math.round((TEXTURE_WIDTH * OUTPUT_CARD.height) / OUTPUT_
 
 const INK = {
   plain: "#E6E9F5",
-  strong: "#F3F4F8",
+  strong: "#F5F6FA",
   key: "#C4A1FF",
   string: "#FFC48A",
   number: "#FF8A3D",

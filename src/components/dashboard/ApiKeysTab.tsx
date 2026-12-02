@@ -64,15 +64,15 @@ function KeyRow({ apiKey, onRevoke }: { apiKey: ApiKeySummary; onRevoke: (key: A
             </span>
             <span
               className={cn(
-                "rounded-md border px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em]",
+                "rounded-md border px-1.5 py-0.5 text-[11px] font-medium",
                 revoked ? "border-[#F43F5E]/30 text-[#FB7185]" : "border-[#34D399]/30 text-[#34D399]",
               )}
             >
               {revoked ? "Revoked" : "Active"}
             </span>
           </p>
-          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-[#9BA3B3]">
-            <span className="text-[#C9CEDB]">{apiKey.keyPrefix}&hellip;</span>
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#9BA3B3]">
+            <span className="font-mono text-[#C9CEDB]">{apiKey.keyPrefix}&hellip;</span>
             <span aria-hidden="true">&middot;</span>
             <span>
               created <RelativeTime iso={apiKey.createdAt} />
@@ -177,7 +177,7 @@ export function ApiKeysTab({ apiKeys, loaded, apiOrigin, revealedKey, onDismissR
                 <LockKeyhole className="h-4 w-4" />
               </span>
               <div className="min-w-0">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[#34D399]">One-time reveal</p>
+                <p className="text-[13px] font-medium text-[#34D399]">One-time reveal</p>
                 <h3 id="revealed-key-title" className="mt-1 text-sm font-semibold text-[#E6E9F5]">
                   Copy your new API key now. It will never be shown again.
                 </h3>

@@ -61,18 +61,36 @@ export async function POST(request: Request) {
       throw err;
     }
 
+    const user = await getCurrentUser();
     const clientIp = getClientIp(request);
-    const rate = await checkRateLimit({
-      key: `scan:ip:${clientIp}`,
-      limit: env.scanIpRateLimitMax,
-      windowSeconds: env.scanIpRateLimitWindowSec,
-    });
+
+    // Tiered rate limiting: Pro > Signed-in Free > Anonymous IP
+    const rateLimitConfig =
+      user?.plan === "pro"
+        ? {
+            key: `scan:pro:${user.id}`,
+            limit: env.scanProRateLimitMax,
+            windowSeconds: env.scanIpRateLimitWindowSec,
+          }
+        : user
+          ? {
+              key: `scan:user:${user.id}`,
+              limit: env.scanAuthRateLimitMax,
+              windowSeconds: env.scanIpRateLimitWindowSec,
+            }
+          : {
+              key: `scan:ip:${clientIp}`,
+              limit: env.scanIpRateLimitMax,
+              windowSeconds: env.scanIpRateLimitWindowSec,
+            };
+
+    const rate = await checkRateLimit(rateLimitConfig);
 
     if (!rate.allowed) {
       return NextResponse.json(
         {
           error:
-            "Scan rate limit reached for this IP. Please wait a few minutes before scanning again.",
+            "Scan rate limit reached for this window. Please wait a few minutes or upgrade to Pro Continuous for higher throughput.",
           retryAfterSeconds: rate.retryAfterSeconds,
         },
         {
@@ -82,19 +100,24 @@ export async function POST(request: Request) {
       );
     }
 
-    const user = await getCurrentUser();
     const anonToken = user ? await getAnonToken() : await ensureAnonToken();
     const db = getDb();
 
-    // Optional 24h Redis scan result cache when not forcing a rescan
-    if (!parsed.data.forceRescan) {
+    // Optional 24h Redis scan result cache when not forcing a rescan (public scans only)
+    if (!parsed.data.forceRescan && parsed.data.isPublic) {
       const cacheKey = `${normalized.normalizedDomain}:${parsed.data.filterMode}:${Buffer.from(normalized.targetUrl).toString("base64url").slice(0, 64)}`;
       const cachedScanId = await getCachedScanId(cacheKey);
       if (cachedScanId) {
         const cachedRows = await db
           .select()
           .from(scans)
-          .where(and(eq(scans.id, cachedScanId), eq(scans.status, "completed")))
+          .where(
+            and(
+              eq(scans.id, cachedScanId),
+              eq(scans.status, "completed"),
+              eq(scans.isPublic, true),
+            ),
+          )
           .limit(1);
         const cached = cachedRows[0];
         if (cached) {
@@ -117,6 +140,7 @@ export async function POST(request: Request) {
         status: "queued",
         filterMode: parsed.data.filterMode,
         isPublic: parsed.data.isPublic,
+        deepUnlocked: user?.plan === "pro",
       })
       .returning();
 
@@ -150,7 +174,10 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const scope = searchParams.get("scope");
-    const limit = Math.min(50, Math.max(1, Number(searchParams.get("limit") ?? 20)));
+    const rawLimit = Number(searchParams.get("limit") ?? 20);
+    const limit = Number.isFinite(rawLimit)
+      ? Math.min(50, Math.max(1, Math.floor(rawLimit)))
+      : 20;
     const db = getDb();
 
     if (scope === "public") {

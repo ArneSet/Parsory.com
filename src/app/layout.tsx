@@ -1,36 +1,48 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono, Sora } from "next/font/google";
+import localFont from "next/font/local";
 import { AuthModal } from "@/components/layout/AuthModal";
 import { Footer } from "@/components/layout/Footer";
 import { TopNavbar } from "@/components/layout/TopNavbar";
+import { LEGAL_ENTITY } from "@/config/legal";
 import { AuthModalProvider } from "@/hooks/useAuthModal";
 import "./globals.css";
 
-const sora = Sora({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
+const sora = localFont({
+  src: "./fonts/sora-latin.woff2",
+  weight: "100 800",
+  style: "normal",
   variable: "--font-sora",
   display: "swap",
 });
 
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const inter = localFont({
+  src: "./fonts/inter-latin.woff2",
+  weight: "100 900",
+  style: "normal",
   variable: "--font-inter",
   display: "swap",
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const jetbrainsMono = localFont({
+  src: "./fonts/jetbrains-mono-latin.woff2",
+  weight: "100 800",
+  style: "normal",
   variable: "--font-jetbrains-mono",
   display: "swap",
 });
 
 export const viewport: Viewport = {
-  themeColor: "#09090F",
+  themeColor: "#06060A",
   colorScheme: "dark",
 };
+
+const APP_METADATA_BASE = (() => {
+  try {
+    return new URL(process.env.NEXT_PUBLIC_APP_URL ?? LEGAL_ENTITY.websiteUrl);
+  } catch {
+    return new URL(LEGAL_ENTITY.websiteUrl);
+  }
+})();
 
 export const metadata: Metadata = {
   title: {
@@ -39,9 +51,10 @@ export const metadata: Metadata = {
   },
   description:
     "Machine perception, made visible. Audit what AI crawlers and answer engines extract from any URL: raw HTML vs. hydrated DOM, crawler rules, JSON-LD and llms.txt.",
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_APP_URL ?? "https://parsory.com",
-  ),
+  metadataBase: APP_METADATA_BASE,
+  alternates: {
+    canonical: "/",
+  },
   manifest: "/site.webmanifest",
   icons: {
     icon: [
@@ -85,6 +98,77 @@ export const metadata: Metadata = {
   },
 };
 
+const ORGANIZATION_JSON_LD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://parsory.com/#organization",
+      name: "Parsory",
+      legalName: `${LEGAL_ENTITY.ownerName} (${LEGAL_ENTITY.legalFormDe})`,
+      url: LEGAL_ENTITY.websiteUrl,
+      email: LEGAL_ENTITY.emailPrimary,
+      telephone: LEGAL_ENTITY.phoneDisplay,
+      logo: "https://parsory.com/brand/icons/favicon-64.png",
+      address: {
+        "@type": "PostalAddress",
+        streetAddress: LEGAL_ENTITY.street,
+        postalCode: LEGAL_ENTITY.postalCode,
+        addressLocality: LEGAL_ENTITY.city,
+        addressCountry: "DE",
+      },
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://parsory.com/#website",
+      name: "Parsory",
+      url: LEGAL_ENTITY.websiteUrl,
+      publisher: { "@id": "https://parsory.com/#organization" },
+      description:
+        "The Sensory Layer for the Agentic Web. Deterministic Playwright agent-readability audits, DOM perception maps, and shippable Fix-Packs.",
+    },
+  ],
+};
+
+const SOFTWARE_JSON_LD = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "@id": "https://parsory.com/#application",
+  name: "Parsory Agentic Web Scanner",
+  applicationCategory: "DeveloperApplication",
+  operatingSystem: "Web",
+  url: LEGAL_ENTITY.websiteUrl,
+  publisher: { "@id": "https://parsory.com/#organization" },
+  description:
+    "Audits raw HTTP vs. hydrated Chromium DOM, robots.txt AI crawler rules, /llms.txt manifests, Schema.org JSON-LD graphs, and generates downloadable Fix-Pack ZIP archives.",
+  offers: [
+    {
+      "@type": "Offer",
+      name: "Free Tier",
+      price: "0.00",
+      priceCurrency: "EUR",
+      availability: "https://schema.org/InStock",
+      url: "https://parsory.com/pricing",
+    },
+    {
+      "@type": "Offer",
+      name: "Deep Audit Pass (5 Credits)",
+      price: "8.99",
+      priceCurrency: "EUR",
+      availability: "https://schema.org/InStock",
+      url: "https://parsory.com/pricing",
+    },
+    {
+      "@type": "Offer",
+      name: "Pro Continuous (Monthly)",
+      price: "18.95",
+      priceCurrency: "EUR",
+      availability: "https://schema.org/InStock",
+      url: "https://parsory.com/pricing",
+    },
+  ],
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -95,7 +179,21 @@ export default function RootLayout({
       lang="en"
       className={`${sora.variable} ${inter.variable} ${jetbrainsMono.variable} dark`}
     >
-      <body className="flex min-h-screen flex-col bg-[#09090F] text-[#E6E9F5] antialiased">
+      <head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(ORGANIZATION_JSON_LD),
+          }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(SOFTWARE_JSON_LD),
+          }}
+        />
+      </head>
+      <body className="flex min-h-screen flex-col bg-[#06060A] text-[#E6E9F5] antialiased">
         <AuthModalProvider>
           <TopNavbar />
           <main className="flex-1">{children}</main>

@@ -18,19 +18,19 @@
 
   /*
    * Phase 2.5 — Precision surface ladder. Three matte tiers, no frosted glass:
-   *   canvas  #09090F  the page itself
+   *   canvas  #06060A  the page itself
    *   surface #101018  cards and panels (1px hairline rim)
    *   well    #0B0B12  recessed code, terminals, tracks (= --bg-obsidian)
    */
-  --bg-canvas: #09090F;
+  --bg-canvas: #06060A;
   --bg-surface: #101018;
   --bg-surface-raised: #15151F;
   --bg-well: var(--bg-obsidian);
   --line-hairline: rgba(255, 255, 255, 0.07);
   --line-hairline-strong: rgba(255, 255, 255, 0.13);
   --line-hairline-soft: rgba(255, 255, 255, 0.05);
-  --ink-mist: #F3F4F8;
-  --ink-obsidian: #09090F;
+  --ink-mist: #F5F6FA;
+  --ink-obsidian: #08080D;
   --nav-height: 3.5rem;
 }
 
@@ -85,9 +85,17 @@
     font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
 
-  h1, h2, h3, h4, .font-display {
+  /*
+   * Three typographic roles, no defaults that blur them:
+   *   Sora (.font-display)  hero H1 and major section / chapter headlines only
+   *   Inter (body default)  every heading, label, button, tab and paragraph
+   *   JetBrains Mono        code, URLs, file paths and live numbers
+   * Headings therefore inherit Inter; Sora is always opted into explicitly.
+   */
+  .font-display {
     font-family: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
   }
 
@@ -186,38 +194,7 @@
   }
 
   /* ==========================================================================
-     Segmented slider (ui/SegmentedSlider.tsx)
-     One absolutely positioned thumb glides behind the checked option. JS sets
-     its size/offset; until then the checked option paints its own fill, so the
-     server-rendered control never looks unselected.
-     ========================================================================== */
-  .parsory-segmented-thumb {
-    position: absolute;
-    top: 0;
-    left: 0;
-    opacity: 0;
-    pointer-events: none;
-    will-change: transform, width;
-  }
-
-  [data-segmented-ready] > .parsory-segmented-thumb {
-    opacity: 1;
-  }
-
-  [data-segmented-animate] > .parsory-segmented-thumb {
-    transition:
-      transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
-      width 280ms cubic-bezier(0.22, 1, 0.36, 1),
-      height 280ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  [data-segmented]:not([data-segmented-ready]) > [data-checked="true"] {
-    background-color: #1C1D2B;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
-  }
-
-  /* ==========================================================================
-     Hairline tabs (ui/HairlineTabs.tsx) — same contract as the slider: one
+     Hairline tabs (ui/HairlineTabs.tsx) — one
      Mist indicator glides under the selected tab once JS has measured it.
      ========================================================================== */
   .parsory-tab-indicator {
@@ -237,45 +214,54 @@
   }
 
   [data-tabs]:not([data-tabs-ready]) > [aria-selected="true"] {
-    box-shadow: inset 0 -2px 0 #F3F4F8;
+    box-shadow: inset 0 -2px 0 #F5F6FA;
   }
 
   /* ==========================================================================
-     Story chapters — every chapter shares one grid cell so switching never
-     shifts layout; the active one settles in with a 6px rise.
+     Story acts — every act shares one grid cell so switching never shifts
+     layout. Strictly sequential: the outgoing act is gone within 160ms and
+     the incoming one only starts after that delay, so two acts are never
+     visible at once, however fast the scroll. Each glides a few px in the
+     scroll direction: acts already read wait above, acts to come below.
      ========================================================================== */
   .parsory-chapter {
     grid-area: 1 / 1;
     opacity: 0;
-    transform: translate3d(0, 6px, 0);
+    transform: translate3d(0, 14px, 0);
     visibility: hidden;
     transition:
-      opacity 200ms ease-in,
-      transform 260ms ease-in,
-      visibility 0s linear 260ms;
+      opacity 160ms cubic-bezier(0.4, 0, 1, 1),
+      transform 160ms cubic-bezier(0.4, 0, 1, 1),
+      visibility 0s linear 160ms;
   }
 
+  .parsory-chapter[data-side="before"] {
+    transform: translate3d(0, -14px, 0);
+  }
+
+  /* The enter delay must stay >= the exit duration above. */
   .parsory-chapter[data-active="true"] {
     opacity: 1;
     transform: translate3d(0, 0, 0);
     visibility: visible;
     transition:
-      opacity 460ms cubic-bezier(0.22, 1, 0.36, 1) 90ms,
-      transform 560ms cubic-bezier(0.22, 1, 0.36, 1) 90ms,
+      opacity 320ms cubic-bezier(0.22, 1, 0.36, 1) 160ms,
+      transform 440ms cubic-bezier(0.22, 1, 0.36, 1) 160ms,
       visibility 0s linear 0s;
   }
 
-  /* Telemetry meters refill every time their chapter becomes active. */
-  .parsory-chapter .parsory-meter-fill {
+  /* The 2px stat line draws in once its act is on screen. */
+  .parsory-stat-segment {
     transform: scaleX(0);
     transform-origin: left center;
-    transition: transform 160ms ease-in;
+    transition: transform 200ms ease-in;
   }
 
-  .parsory-chapter[data-active="true"] .parsory-meter-fill {
+  .parsory-chapter[data-active="true"] .parsory-stat-segment {
     transform: scaleX(1);
-    transition: transform 820ms cubic-bezier(0.22, 1, 0.36, 1) 220ms;
+    transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1) var(--stat-delay, 260ms);
   }
+
 }
 
 /* ==========================================================================
@@ -395,7 +381,7 @@
 
 ::selection {
   background-color: rgba(106, 92, 255, 0.35);
-  color: #F3F4F8;
+  color: #F5F6FA;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -410,14 +396,14 @@
 
   .parsory-chapter,
   .parsory-chapter[data-active="true"],
-  .parsory-chapter .parsory-meter-fill,
-  .parsory-chapter[data-active="true"] .parsory-meter-fill,
-  [data-segmented-animate] > .parsory-segmented-thumb,
+  .parsory-stat-segment,
   [data-tabs-animate] > .parsory-tab-indicator {
     transition: none !important;
   }
 
-  .parsory-chapter {
+  .parsory-chapter,
+  .parsory-chapter[data-side="before"],
+  .parsory-stat-segment {
     transform: none;
   }
 
@@ -425,4 +411,34 @@
   .parsory-indeterminate {
     display: none;
   }
+}
+
+/* ==========================================================================
+   Lenis smooth scrolling (story/smooth-scroll.ts) — mirrors lenis/dist/lenis.css
+   ========================================================================== */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis:not(.lenis-autoToggle).lenis-stopped {
+  overflow: clip;
+}
+
+.lenis [data-lenis-prevent],
+.lenis [data-lenis-prevent-wheel],
+.lenis [data-lenis-prevent-touch],
+.lenis [data-lenis-prevent-vertical],
+.lenis [data-lenis-prevent-horizontal] {
+  overscroll-behavior: contain;
+}
+
+.lenis.lenis-smooth iframe {
+  pointer-events: none;
+}
+
+.lenis.lenis-autoToggle {
+  transition-property: overflow;
+  transition-duration: 1ms;
+  transition-behavior: allow-discrete;
 }

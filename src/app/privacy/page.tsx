@@ -1,31 +1,25 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/layout/LegalPage";
+import { PrivacyDe, PrivacyEn } from "@/components/legal/LegalDocuments";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy",
-  description: "Privacy policy for Parsory.com — An Orchspire Product.",
+  title: "Privacy Policy (Datenschutzerklärung)",
+  description:
+    "GDPR and § 25 TDDDG privacy disclosures for Parsory.com — zero tracking, locally hosted fonts, Resend OTP, and Stripe billing.",
+  alternates: { canonical: "/datenschutz" },
 };
 
 export default function PrivacyPage() {
   return (
-    <LegalPage current="privacy" title="Privacy Policy">
-      <p>
-        Parsory collects only the minimum operational data needed to scan
-        publicly accessible URLs, authenticate passwordless 6-digit email OTP
-        sessions via Resend, and persist your saved domain monitoring
-        projects.
-      </p>
-      <p>
-        Session tokens are stored exclusively as salted/hashed references in
-        PostgreSQL and delivered via <code>HttpOnly</code> cookies. One-time
-        verification codes expire automatically after 10 minutes and are never
-        stored in plaintext.
-      </p>
-      <p>
-        Public domain reports only analyze publicly reachable web pages over
-        HTTP/HTTPS on ports 80 and 443 and strictly block private or internal
-        network ranges.
-      </p>
-    </LegalPage>
+    <LegalPage
+      current="datenschutz"
+      defaultLang="en"
+      titleDe="Datenschutzerklärung"
+      titleEn="Privacy Policy (Datenschutzerklärung)"
+      subtitleDe="Transparente Informationen gemäß DSGVO und § 25 TDDDG."
+      subtitleEn="Transparent data processing disclosures under GDPR and § 25 TDDDG."
+      contentDe={<PrivacyDe />}
+      contentEn={<PrivacyEn />}
+    />
   );
 }

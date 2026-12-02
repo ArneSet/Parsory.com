@@ -4,9 +4,11 @@ import { cn } from "@/lib/utils/cn";
 /** Matte surface card with a 1px hairline rim; add padding at the call site. */
 export const PANEL_CLASS = "parsory-surface relative isolate min-w-0 rounded-2xl";
 
-/** Small mono eyebrow used above titles and inside telemetry blocks. */
-export const EYEBROW_CLASS =
-  "font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#9BA3B3]";
+/**
+ * Quiet context label above a page title (Inter, sentence case). Wide-tracked
+ * uppercase monospace eyebrows are retired: mono is for code and numbers only.
+ */
+export const EYEBROW_CLASS = "text-[13px] font-medium text-[#8A93A5]";
 
 interface PanelHeaderProps {
   title: ReactNode;
@@ -40,10 +42,7 @@ export function PanelHeader({
           </span>
         )}
         <div className="min-w-0">
-          <Heading
-            id={titleId}
-            className="font-display text-[15px] font-semibold leading-tight tracking-[-0.01em] text-[#E6E9F5]"
-          >
+          <Heading id={titleId} className="text-[15px] font-semibold leading-tight tracking-[-0.01em] text-[#E6E9F5]">
             {title}
           </Heading>
           {description && (
