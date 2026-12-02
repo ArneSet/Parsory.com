@@ -80,6 +80,7 @@ const BLOCKED_IPV4_CIDRS: Array<[string, number, string]> = [
   ["172.16.0.0", 12, "private RFC1918"],
   ["192.0.0.0", 24, "IETF protocol assignments"],
   ["192.0.2.0", 24, "TEST-NET-1"],
+  ["192.88.99.0", 24, "6to4 relay anycast"],
   ["192.168.0.0", 16, "private RFC1918"],
   ["198.18.0.0", 15, "benchmarking"],
   ["198.51.100.0", 24, "TEST-NET-2"],
@@ -188,6 +189,22 @@ export function isBlockedIpAddress(rawIp: string): { blocked: boolean; reason?: 
       return { blocked: true, reason: "IPv6 loopback ::1" };
     }
 
+    // ::/96 (deprecated IPv4-compatible IPv6, e.g. ::127.0.0.1 or ::169.254.169.254)
+    if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0) {
+      return {
+        blocked: true,
+        reason: "deprecated IPv4-compatible IPv6 range ::/96 is disallowed",
+      };
+    }
+
+    // ::ffff:0:0:0/96 (IPv4-translated SIIT)
+    if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0xffff && g5 === 0) {
+      return {
+        blocked: true,
+        reason: "IPv4-translated SIIT range ::ffff:0:0:0/96 is disallowed",
+      };
+    }
+
     // ::ffff:0:0/96 (IPv4-mapped IPv6) -> inspect embedded IPv4
     if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0xffff) {
       const embeddedIpv4 = `${(g6 >>> 8) & 0xff}.${g6 & 0xff}.${(g7 >>> 8) & 0xff}.${g7 & 0xff}`;
@@ -205,7 +222,10 @@ export function isBlockedIpAddress(rawIp: string): { blocked: boolean; reason?: 
       };
     }
 
-    // 64:ff9b::/96 (NAT64 well-known prefix) -> inspect embedded IPv4
+    // 64:ff9b::/96 (NAT64 well-known) & 64:ff9b:1::/48 (NAT64 local-use)
+    if (g0 === 0x0064 && g1 === 0xff9b && g2 === 0x0001) {
+      return { blocked: true, reason: "NAT64 local-use range 64:ff9b:1::/48" };
+    }
     if (g0 === 0x0064 && g1 === 0xff9b && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0) {
       const embeddedIpv4 = `${(g6 >>> 8) & 0xff}.${g6 & 0xff}.${(g7 >>> 8) & 0xff}.${g7 & 0xff}`;
       const v4Check = isBlockedIpAddress(embeddedIpv4);
@@ -215,6 +235,16 @@ export function isBlockedIpAddress(rawIp: string): { blocked: boolean; reason?: 
           reason: `NAT64 embedded IPv4 (${embeddedIpv4}): ${v4Check.reason}`,
         };
       }
+    }
+
+    // 2002::/16 (6to4 tunneling embedding IPv4 in groups 1..2)
+    if (g0 === 0x2002) {
+      return { blocked: true, reason: "IPv6 6to4 tunnel range 2002::/16 is disallowed" };
+    }
+
+    // 2001::/32 (Teredo tunneling)
+    if (g0 === 0x2001 && g1 === 0x0000) {
+      return { blocked: true, reason: "IPv6 Teredo tunnel range 2001::/32 is disallowed" };
     }
 
     // fc00::/7 (Unique Local Address: fc00:: - fdff::)
@@ -521,6 +551,21 @@ function executePinnedRequest(
   },
 ): Promise<{ status: number; headers: Record<string, string>; body: string }> {
   return new Promise((resolve, reject) => {
+    let settled = false;
+    let hardTimer: ReturnType<typeof setTimeout> | null = null;
+    const finishResolve = (value: { status: number; headers: Record<string, string>; body: string }) => {
+      if (settled) return;
+      settled = true;
+      if (hardTimer) clearTimeout(hardTimer);
+      resolve(value);
+    };
+    const finishReject = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      if (hardTimer) clearTimeout(hardTimer);
+      reject(err);
+    };
+
     const isHttps = target.url.protocol === "https:";
     const mod = isHttps ? https : http;
     const port = target.url.port
@@ -576,8 +621,8 @@ function executePinnedRequest(
       }
 
       if (opts.method === "HEAD" || (res.statusCode && res.statusCode >= 300 && res.statusCode < 400)) {
-        res.resume();
-        resolve({
+        res.destroy();
+        finishResolve({
           status: res.statusCode ?? 0,
           headers,
           body: "",
@@ -593,32 +638,42 @@ function executePinnedRequest(
         if (totalBytes <= opts.maxBytes) {
           chunks.push(chunk);
         } else {
-          // Stop reading past maxBytes gracefully
-          req.destroy();
-          resolve({
+          // Stop reading past maxBytes gracefully without emitting rejection
+          finishResolve({
             status: res.statusCode ?? 0,
             headers,
             body: Buffer.concat(chunks).toString("utf8"),
           });
+          res.destroy();
+          req.destroy();
         }
       });
 
       res.on("end", () => {
-        resolve({
+        finishResolve({
           status: res.statusCode ?? 0,
           headers,
           body: Buffer.concat(chunks).toString("utf8"),
         });
       });
 
-      res.on("error", (err) => reject(err));
+      res.on("error", (err) => finishReject(err));
     });
+
+    // Total wall-clock deadline defeats slowloris / 1-byte-per-second drip attacks
+    hardTimer = setTimeout(() => {
+      const err = new Error(`HTTP request exceeded total deadline (${opts.timeoutMs}ms)`);
+      finishReject(err);
+      req.destroy(err);
+    }, opts.timeoutMs);
 
     req.on("timeout", () => {
-      req.destroy(new Error(`HTTP request timed out after ${opts.timeoutMs}ms`));
+      const err = new Error(`HTTP request timed out after ${opts.timeoutMs}ms`);
+      finishReject(err);
+      req.destroy(err);
     });
 
-    req.on("error", (err) => reject(err));
+    req.on("error", (err) => finishReject(err));
     req.end();
   });
 }

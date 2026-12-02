@@ -47,24 +47,44 @@ function parseGroups(robotsTxt: string): RuleGroup[] {
   return groups;
 }
 
+/**
+ * Linear-time robots.txt wildcard matcher (* and trailing $) — immune to ReDoS.
+ */
 function pathMatchesRule(targetPath: string, rulePath: string): boolean {
   if (rulePath === "") return false;
   if (rulePath === "/") return targetPath.startsWith("/");
 
-  // Convert robots.txt wildcards (* and $) safely to regex
-  const escaped = rulePath
-    .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
-    .replace(/\\\*/g, ".*");
   const anchoredEnd = rulePath.endsWith("$");
-  const pattern = anchoredEnd
-    ? `^${escaped.slice(0, -2)}$`
-    : `^${escaped}`;
+  const pattern = anchoredEnd ? rulePath.slice(0, -1) : rulePath;
 
-  try {
-    return new RegExp(pattern).test(targetPath);
-  } catch {
-    return targetPath.startsWith(rulePath);
+  let ti = 0;
+  let pi = 0;
+  let starIdx = -1;
+  let matchIdx = 0;
+
+  while (ti < targetPath.length) {
+    if (pi < pattern.length && pattern[pi] === "*") {
+      starIdx = pi++;
+      matchIdx = ti;
+    } else if (pi < pattern.length && pattern[pi] === targetPath[ti]) {
+      ti++;
+      pi++;
+    } else if (!anchoredEnd && pi === pattern.length) {
+      return true;
+    } else if (starIdx !== -1) {
+      pi = starIdx + 1;
+      matchIdx++;
+      ti = matchIdx;
+    } else {
+      return false;
+    }
   }
+
+  while (pi < pattern.length && pattern[pi] === "*") {
+    pi++;
+  }
+
+  return pi === pattern.length;
 }
 
 function evaluateGroupForPath(

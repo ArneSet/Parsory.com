@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkDatabaseHealth } from "@/db";
+import { validateRuntimeEnv } from "@/lib/env";
 import { checkRedisHealth, readWorkerHeartbeat } from "@/lib/redis";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +12,18 @@ export async function GET() {
     readWorkerHeartbeat(),
   ]);
 
-  const healthy = db.ok && redis.ok;
+  const envCheck = validateRuntimeEnv();
+  const healthy = db.ok && redis.ok && envCheck.ok;
+
+  if (!db.ok && db.error) {
+    console.error("[api/health] Postgres check failed:", db.error);
+  }
+  if (!redis.ok && redis.error) {
+    console.error("[api/health] Redis check failed:", redis.error);
+  }
+  if (!envCheck.ok) {
+    console.error("[api/health] Runtime env check failed:", envCheck.errors);
+  }
 
   return NextResponse.json(
     {
@@ -19,8 +31,9 @@ export async function GET() {
       service: "parsory-web",
       timestamp: new Date().toISOString(),
       checks: {
-        postgres: db,
-        redis,
+        postgres: { ok: db.ok, latencyMs: db.latencyMs },
+        redis: { ok: redis.ok, latencyMs: redis.latencyMs },
+        env: { ok: envCheck.ok },
         worker: {
           ok: worker.alive,
           workerId: worker.workerId ?? null,

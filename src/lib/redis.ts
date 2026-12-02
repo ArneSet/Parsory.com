@@ -118,10 +118,11 @@ export async function checkRateLimit(params: {
   const redis = getRedis();
   const fullKey = `parsory:rl:${params.key}`;
   const count = await redis.incr(fullKey);
-  if (count === 1) {
+  let ttl = await redis.ttl(fullKey);
+  if (count === 1 || ttl < 0) {
     await redis.expire(fullKey, params.windowSeconds);
+    ttl = params.windowSeconds;
   }
-  const ttl = await redis.ttl(fullKey);
   const remaining = Math.max(0, params.limit - count);
   return {
     allowed: count <= params.limit,

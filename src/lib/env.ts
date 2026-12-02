@@ -1,3 +1,11 @@
+import { z } from "zod";
+
+function parseNumberEnv(raw: string | undefined, fallback: number): number {
+  if (!raw) return fallback;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
 export const env = {
   nodeEnv: process.env.NODE_ENV ?? "development",
   appEnv: process.env.APP_ENV ?? process.env.NODE_ENV ?? "development",
@@ -8,7 +16,7 @@ export const env = {
   databaseUrl: process.env.DATABASE_URL ?? "",
   redisUrl: process.env.REDIS_URL ?? "",
   redisHost: process.env.REDIS_HOST ?? "127.0.0.1",
-  redisPort: Number(process.env.REDIS_PORT ?? 6389),
+  redisPort: parseNumberEnv(process.env.REDIS_PORT, 6389),
   redisPassword: process.env.REDIS_PASSWORD ?? "",
   sessionSecret:
     process.env.SESSION_SECRET ??
@@ -19,11 +27,125 @@ export const env = {
       process.env.NODE_ENV === "production"),
   resendApiKey: process.env.RESEND_API_KEY ?? "",
   fromEmail: process.env.PARSORY_FROM_EMAIL ?? "Parsory <noreply@parsory.com>",
-  scanWorkerConcurrency: Number(process.env.SCAN_WORKER_CONCURRENCY ?? 2),
-  scanTimeoutMs: Number(process.env.SCAN_TIMEOUT_MS ?? 15_000),
-  scanCacheTtlSeconds: Number(process.env.SCAN_CACHE_TTL_SECONDS ?? 86_400),
-  scanIpRateLimitMax: Number(process.env.SCAN_IP_RATE_LIMIT_MAX ?? 15),
-  scanIpRateLimitWindowSec: Number(
-    process.env.SCAN_IP_RATE_LIMIT_WINDOW_SEC ?? 600,
+  scanWorkerConcurrency: parseNumberEnv(process.env.SCAN_WORKER_CONCURRENCY, 2),
+  scanTimeoutMs: parseNumberEnv(process.env.SCAN_TIMEOUT_MS, 15_000),
+  scanCacheTtlSeconds: parseNumberEnv(process.env.SCAN_CACHE_TTL_SECONDS, 86_400),
+  scanIpRateLimitMax: parseNumberEnv(process.env.SCAN_IP_RATE_LIMIT_MAX, 15),
+  scanIpRateLimitWindowSec: parseNumberEnv(
+    process.env.SCAN_IP_RATE_LIMIT_WINDOW_SEC,
+    600,
   ),
+  scanAuthRateLimitMax: parseNumberEnv(process.env.SCAN_AUTH_RATE_LIMIT_MAX, 40),
+  scanProRateLimitMax: parseNumberEnv(process.env.SCAN_PRO_RATE_LIMIT_MAX, 180),
+  // Stripe Direct (dynamic getters keep runtime env updates testable & safe)
+  get stripeSecretKey(): string {
+    return (process.env.STRIPE_SECRET_KEY ?? "").trim();
+  },
+  get stripePublishableKey(): string {
+    return (process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "").trim();
+  },
+  get stripeWebhookSecret(): string {
+    return (process.env.STRIPE_WEBHOOK_SECRET ?? "").trim();
+  },
+  get stripePriceAuditPass(): string {
+    return (process.env.STRIPE_PRICE_AUDIT_PASS ?? "").trim();
+  },
+  get stripePriceProMonthly(): string {
+    return (process.env.STRIPE_PRICE_PRO_MONTHLY ?? "").trim();
+  },
+  get vatId(): string | null {
+    const raw = (
+      process.env.NEXT_PUBLIC_VAT_ID ??
+      process.env.PUBLIC_VAT_ID ??
+      ""
+    ).trim();
+    return raw.length > 0 ? raw : null;
+  },
 } as const;
+
+const productionEnvSchema = z.object({
+  DATABASE_URL: z.string().url("DATABASE_URL must be a valid PostgreSQL URL"),
+  SESSION_SECRET: z
+    .string()
+    .min(32, "SESSION_SECRET must be at least 32 characters in production")
+    .refine(
+      (v) => !v.includes("local-dev") && !v.includes("change-in-staging"),
+      "SESSION_SECRET must not use a development default in production",
+    ),
+  APP_ORIGIN: z
+    .string()
+    .url("APP_ORIGIN must be a valid http(s) URL")
+    .optional(),
+  STRIPE_SECRET_KEY: z
+    .string()
+    .refine(
+      (v) => !v || v.startsWith("sk_test_") || v.startsWith("sk_live_"),
+      "STRIPE_SECRET_KEY must start with sk_test_ or sk_live_",
+    )
+    .optional(),
+  STRIPE_WEBHOOK_SECRET: z
+    .string()
+    .refine(
+      (v) => !v || v.startsWith("whsec_"),
+      "STRIPE_WEBHOOK_SECRET must start with whsec_",
+    )
+    .optional(),
+});
+
+export interface EnvValidationResult {
+  ok: boolean;
+  errors: string[];
+  warnings: string[];
+}
+
+/**
+ * Validates critical runtime environment configuration.
+ * Safe to invoke in health checks, startup hooks, and CI tests.
+ */
+export function validateRuntimeEnv(
+  source: Record<string, string | undefined> = process.env,
+): EnvValidationResult {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+
+  const isProd =
+    source.APP_ENV === "production" ||
+    source.APP_ENV === "staging" ||
+    (source.NODE_ENV === "production" && source.APP_ENV !== "development");
+
+  if (isProd) {
+    const parsed = productionEnvSchema.safeParse(source);
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        errors.push(`${issue.path.join(".") || "env"}: ${issue.message}`);
+      }
+    }
+
+    if (!source.REDIS_URL && !source.REDIS_HOST) {
+      errors.push("REDIS_URL or REDIS_HOST must be configured");
+    }
+
+    if (!source.RESEND_API_KEY) {
+      warnings.push("RESEND_API_KEY is unset; OTP & cancellation emails will fail.");
+    }
+
+    if (!source.STRIPE_SECRET_KEY) {
+      warnings.push("STRIPE_SECRET_KEY is unset; paid checkout is unavailable.");
+    } else if (
+      source.APP_ENV === "production" &&
+      source.STRIPE_SECRET_KEY.startsWith("sk_test_")
+    ) {
+      errors.push(
+        "STRIPE_SECRET_KEY uses a test key (sk_test_) in production APP_ENV",
+      );
+    }
+
+    if (source.STRIPE_SECRET_KEY && !source.STRIPE_WEBHOOK_SECRET) {
+      warnings.push(
+        "STRIPE_WEBHOOK_SECRET is unset; Stripe webhooks will be rejected.",
+      );
+    }
+  }
+
+  return { ok: errors.length === 0, errors, warnings };
+}

@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { scans } from "@/db/schema";
-import { getCurrentUser } from "@/lib/auth/session";
+import { getAnonToken, getCurrentUser } from "@/lib/auth/session";
+import { unlockScanWithEntitlement } from "@/lib/billing/entitlements";
+import { checkRateLimit } from "@/lib/redis";
 import { generateFixPackZip } from "@/lib/scanner/fix-pack";
 import { mapScanRowToResult } from "@/lib/utils/scan-mapper";
 
@@ -14,7 +16,11 @@ export async function GET(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await getCurrentUser();
+    const [user, anonToken] = await Promise.all([
+      getCurrentUser(),
+      getAnonToken(),
+    ]);
+
     if (!user) {
       return NextResponse.json(
         {
@@ -22,6 +28,24 @@ export async function GET(
           code: "AUTH_REQUIRED",
         },
         { status: 401 },
+      );
+    }
+
+    const rate = await checkRateLimit({
+      key: `fixpack:user:${user.id}`,
+      limit: 30,
+      windowSeconds: 600,
+    });
+    if (!rate.allowed) {
+      return NextResponse.json(
+        {
+          error: "Too many Fix-Pack downloads. Please wait a few minutes.",
+          retryAfterSeconds: rate.retryAfterSeconds,
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rate.retryAfterSeconds) },
+        },
       );
     }
 
@@ -38,6 +62,15 @@ export async function GET(
       return NextResponse.json({ error: "Scan not found." }, { status: 404 });
     }
 
+    // Prevent private-scan IDOR
+    if (!row.isPublic) {
+      const isOwner =
+        row.userId === user.id || (anonToken && row.anonToken === anonToken);
+      if (!isOwner) {
+        return NextResponse.json({ error: "Scan not found." }, { status: 404 });
+      }
+    }
+
     if (row.status !== "completed") {
       return NextResponse.json(
         { error: "Scan is not completed yet." },
@@ -45,7 +78,23 @@ export async function GET(
       );
     }
 
-    const scanResult = mapScanRowToResult(row);
+    // Enforce Pro Continuous or Deep Audit Pass credit entitlement
+    const entitlement = await unlockScanWithEntitlement({
+      userId: user.id,
+      scanId: row.id,
+    });
+    if (!entitlement.unlocked) {
+      return NextResponse.json(
+        {
+          error:
+            "Unlock this Fix-Pack ZIP with a Deep Audit Pass (9 € one-time, 5 credits) or Pro Continuous (19 €/month).",
+          code: "PAYMENT_REQUIRED",
+        },
+        { status: 402 },
+      );
+    }
+
+    const scanResult = mapScanRowToResult({ ...row, deepUnlocked: true });
     const { filename, buffer } = await generateFixPackZip(scanResult);
 
     return new NextResponse(new Uint8Array(buffer), {

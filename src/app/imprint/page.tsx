@@ -1,24 +1,29 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/layout/LegalPage";
+import { ImpressumDe, ImpressumEn } from "@/components/legal/LegalDocuments";
+import { getVatId } from "@/config/legal";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Imprint",
-  description: "Legal imprint for Parsory.com — An Orchspire Product.",
+  title: "Imprint / Impressum",
+  description:
+    "Statutory legal notice pursuant to § 5 DDG and § 18 Abs. 2 MStV for Parsory.com — An Orchspire Product.",
+  alternates: { canonical: "/impressum" },
 };
 
 export default function ImprintPage() {
+  const vatId = getVatId();
   return (
-    <LegalPage current="imprint" title="Imprint">
-      <p>
-        <strong>Parsory.com &mdash; An Orchspire Product</strong>
-      </p>
-      <p>
-        Responsible for content in accordance with applicable statutory
-        disclosure requirements: Orchspire / Arne Setkewitz.
-      </p>
-      <p>
-        Contact: <a href="mailto:support@parsory.com">support@parsory.com</a>
-      </p>
-    </LegalPage>
+    <LegalPage
+      current="impressum"
+      defaultLang="en"
+      titleDe="Impressum"
+      titleEn="Legal Notice (Impressum)"
+      subtitleDe="Pflichtangaben gemäß § 5 DDG, § 18 Abs. 2 MStV und § 36 VSBG."
+      subtitleEn="Statutory disclosures under § 5 DDG, § 18(2) MStV, and § 36 VSBG."
+      contentDe={<ImpressumDe vatId={vatId} />}
+      contentEn={<ImpressumEn vatId={vatId} />}
+    />
   );
 }

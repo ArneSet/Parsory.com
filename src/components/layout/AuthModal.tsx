@@ -249,6 +249,7 @@ function AuthModalInner({
 
   return (
     <div
+      data-lenis-prevent
       className={cn(
         "fixed inset-0 z-[70] flex overflow-y-auto bg-[#05050A]/75 p-4 backdrop-blur-sm",
         backdropDismisses && "cursor-pointer",

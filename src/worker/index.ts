@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { Worker, type Job } from "bullmq";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { chromium, type Browser } from "playwright";
 import { closeDb, getDb } from "@/db";
 import { projects, scans } from "@/db/schema";
@@ -36,6 +36,7 @@ async function getBrowser(): Promise<Browser> {
       "--disable-gpu",
       "--disable-extensions",
       "--disable-background-networking",
+      "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
     ],
   });
   return browserInstance;
@@ -96,10 +97,11 @@ async function processScanJob(job: Job<ScanJobData>): Promise<void> {
         completedAt,
       })
       .where(eq(scans.id, scanId))
-      .returning({ userId: scans.userId });
+      .returning({ userId: scans.userId, isPublic: scans.isPublic });
 
-    // Update any monitored project matching this domain
+    // Update monitored project matching this domain strictly for the owning user
     const ownerUserId = updatedRows[0]?.userId;
+    const isPublicScan = updatedRows[0]?.isPublic ?? true;
     if (ownerUserId) {
       await db
         .update(projects)
@@ -107,12 +109,19 @@ async function processScanJob(job: Job<ScanJobData>): Promise<void> {
           lastScanId: scanId,
           lastScore: result.agentReadabilityScore,
         })
-        .where(eq(projects.domain, normalizedDomain));
+        .where(
+          and(
+            eq(projects.domain, normalizedDomain),
+            eq(projects.userId, ownerUserId),
+          ),
+        );
     }
 
-    // Cache completed scan ID for 24h optional lookup
-    const cacheKey = `${normalizedDomain}:${filterMode}:${Buffer.from(targetUrl).toString("base64url").slice(0, 64)}`;
-    await setCachedScanId(cacheKey, scanId);
+    // Cache completed scan ID for 24h optional lookup ONLY for public scans
+    if (isPublicScan) {
+      const cacheKey = `${normalizedDomain}:${filterMode}:${Buffer.from(targetUrl).toString("base64url").slice(0, 64)}`;
+      await setCachedScanId(cacheKey, scanId);
+    }
 
     await publishScanEvent({
       scanId,

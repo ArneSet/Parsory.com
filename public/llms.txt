@@ -1,0 +1,38 @@
+# Parsory — The Sensory Layer for the Agentic Web
+
+> Machine perception, made visible. Parsory audits how AI crawlers and answer engines parse, perceive, and understand any public URL using sandboxed Chromium rendering, raw HTTP vs. hydrated DOM retention checks, robots.txt AI crawler evaluation, Schema.org JSON-LD verification, and shippable Fix-Packs.
+
+## Overview
+- Canonical URL: https://parsory.com
+- Publisher: Parsory.com — An Orchspire Product (Arne Setkewitz, Einzelunternehmen, Berlin, Germany)
+- Contact: service@parsory.com
+- Full Machine Documentation: https://parsory.com/llms-full.txt
+- OpenAPI Specification: https://parsory.com/openapi.json
+- MCP Discovery Manifest: https://parsory.com/.well-known/mcp.json
+
+## Core Capabilities (5-Layer Perception Architecture)
+1. **Perceive**: Compares raw HTTP HTML against sandboxed Chromium hydrated DOM to quantify SSR retention and detect CSR blind spots or WAF challenges.
+2. **Parse**: Evaluates `robots.txt` policies for GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, and Google-Extended alongside `/llms.txt`, `/llms-full.txt`, and `/sitemap.xml`.
+3. **Structure**: Maps semantic HTML landmarks (`<main>`, `<article>`, `<header>`, `<nav>`, `<footer>`) and heading hierarchy (H1–H3) against div-soup density.
+4. **Extract**: Parses `application/ld+json` Schema.org graphs, OpenGraph tags, canonical URLs, organization, product, and pricing entities.
+5. **Understand**: Generates deterministic 0–100 Agent Readability & Metadata Integrity scores, clean JSON output, `/llms.txt`, and a 4-file Fix-Pack ZIP (`llms.txt`, `schema-org.jsonld`, `robots-ai-patch.txt`, `AI_IDE_FIX_PROMPT.md`).
+
+## Pricing (EUR — Final Prices Pursuant to § 19 UStG, No VAT Charged)
+- **Free Tier (`0 €`)**: Instant public URL readiness score and core surface findings. Zero login required, IP rate-limited.
+- **Deep Audit Pass (`9 €` one-time payment)**: Grants 5 deep-scan credits unlocking full diagnostic reports, remediation prompts, and Fix-Pack ZIP downloads (`llms.txt`, JSON-LD, `robots.txt` patch, AI-IDE Fix Prompt). No subscription.
+- **Pro Continuous (`19 € / month`)**: Unlimited deep scans, Fix-Pack downloads, continuous multi-domain workspace monitoring, and programmatic CI/CD API access. Cancellable monthly.
+
+## Core Routes
+- [Scanner Home](https://parsory.com/)
+- [Pricing & Plans](https://parsory.com/pricing)
+- [Developer API Documentation](https://parsory.com/api-docs)
+- [Impressum / Legal Notice](https://parsory.com/impressum)
+- [Datenschutz / Privacy Policy](https://parsory.com/datenschutz)
+- [AGB / Terms of Service](https://parsory.com/agb)
+- [Widerrufsbelehrung / Right of Withdrawal](https://parsory.com/widerruf)
+- [Verträge hier kündigen / Cancel Subscription](https://parsory.com/kuendigen)
+
+## Agent Discovery
+- [Robots Policy](https://parsory.com/robots.txt)
+- [XML Sitemap](https://parsory.com/sitemap.xml)
+- [Full Context Index](https://parsory.com/llms-full.txt)

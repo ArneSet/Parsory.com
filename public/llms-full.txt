@@ -1,0 +1,47 @@
+# Parsory — Complete Agentic Web Reference (`/llms-full.txt`)
+
+> Parsory.com ("The Sensory Layer for the Agentic Web") is a deterministic web perception and agent-readability diagnostic platform built in Berlin, Germany by Arne Setkewitz (Parsory.com — An Orchspire Product).
+
+## 1. Deterministic 10-Check Scoring Model (0–100 Points)
+Every scan produces a reproducible 0–100 Agent Readability score across five categories:
+1. **SSR Content Availability (14 pts)**: Measures raw HTTP HTML text retention against Chromium hydrated DOM text (`ssrRetentionRatio`). Exposes client-side SPA blind spots.
+2. **AI Crawler Policy (12 pts)**: Evaluates `robots.txt` directives and `X-Robots-Tag` / meta robots for `GPTBot`, `OAI-SearchBot`, `ClaudeBot`, `PerplexityBot`, and `Google-Extended`.
+3. **Agent Manifest `/llms.txt` (12 pts)**: Validates Markdown `/llms.txt` (10 pts) and `/llms-full.txt` (+2 pts) at site root.
+4. **Schema.org Structured Data JSON-LD (12 pts)**: Validates `application/ld+json` graphs (Organization, WebSite, SoftwareApplication, Product, Offer).
+5. **HTTP Access, Anti-Bot Friction & TTFB (10 pts)**: Detects WAF/CAPTCHA walls and measures Time to First Byte.
+6. **Core Metadata Integrity (10 pts)**: Checks `<title>`, `<meta name="description">`, `<link rel="canonical">`, and OpenGraph tags.
+7. **Semantic Landmarks vs. Div Density (10 pts)**: Scores presence of `<main>`, `<header>`, `<nav>`, `<footer>`, `<section>`/`<article>` and semantic tag ratio.
+8. **Document Heading Hierarchy (7 pts)**: Evaluates single `<h1>` and structured `<h2>`/`<h3>` outline.
+9. **Readable Signal Density & Token Budget (7 pts)**: Estimates LLM context token efficiency and clean text clarity.
+10. **Sitemap, MCP/OpenAPI & Markdown Negotiation (6 pts)**: Verifies `/sitemap.xml`, `/.well-known/mcp.json` or `/openapi.json`, and `Accept: text/markdown` support.
+
+### Score Tiers
+- `85–100`: **Agent-Ready**
+- `65–84`: **Good**
+- `45–64`: **Needs Signals**
+- `0–44`: **Agent-Blind**
+
+## 2. Commercial Plans & Tax Information
+All prices are final EUR prices pursuant to German Small Business Regulation (`§ 19 UStG` — no VAT charged):
+- **Free Tier (`0 €`)**: Instant public URL scan with readiness score, telemetry ribbon, SSR retention check, crawler policy matrix, and top blockers. No signup required.
+- **Deep Audit Pass (`9 €` One-Time)**: Credits 5 full deep unlocks on your account — includes downloadable 4-file Fix-Pack ZIP (`llms.txt`, `schema-org.jsonld`, `robots-ai-patch.txt`, `AI_IDE_FIX_PROMPT.md`).
+- **Pro Continuous (`19 € / month`)**: Unlimited deep scans, unlimited Fix-Pack downloads, multi-domain monitoring workspace, and CI/CD API keys (`Authorization: Bearer prs_live_...`). Cancel anytime via Stripe Customer Portal or without login at `https://parsory.com/kuendigen` (`§ 312k BGB`).
+
+## 3. Developer API & Badges
+- `POST https://parsory.com/api/v1/scan`: Queue programmatic scan with `Authorization: Bearer prs_live_...` and JSON body `{"url": "https://example.com"}`.
+- `GET https://parsory.com/api/scan/{id}`: Retrieve full structured JSON scan report.
+- `GET https://parsory.com/api/scan/{id}/stream`: Live Server-Sent Events (SSE) progress stream.
+- `GET https://parsory.com/api/badge/{domain}`: Dynamic SVG readiness badge for READMEs and documentation.
+- `GET https://parsory.com/api/health`: Service health endpoint.
+
+## 4. Security & Privacy Architecture
+- Strict SSRF Shield (`http:`/`https:` ports 80/443 only, IP-pinned DNS resolution, redirect re-validation, full private/loopback/cloud-metadata IPv4+IPv6 blocking).
+- Zero third-party tracking scripts, zero Google Fonts CDN requests (100% locally self-hosted fonts), strictly necessary `HttpOnly` first-party cookies only (`§ 25 Abs. 2 Nr. 2 TDDDG`).
+- Passwordless 6-digit email OTP authentication via Resend; payments & sequential invoicing via Stripe.
+
+## 5. Statutory Legal Endpoints (German/EU Compliance)
+- Impressum / Legal Notice (`§ 5 DDG`, `§ 18 Abs. 2 MStV`): https://parsory.com/impressum
+- Datenschutzerklärung / Privacy Policy (`DSGVO`, `§ 25 TDDDG`): https://parsory.com/datenschutz
+- AGB / Terms of Service: https://parsory.com/agb
+- Widerrufsbelehrung / Right of Withdrawal (`§§ 312g, 355, 356 Abs. 4/5 BGB`): https://parsory.com/widerruf
+- Verträge hier kündigen / Cancel Subscription (`§ 312k BGB`): https://parsory.com/kuendigen

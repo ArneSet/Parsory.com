@@ -1,25 +1,25 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/layout/LegalPage";
+import { TermsDe, TermsEn } from "@/components/legal/LegalDocuments";
 
 export const metadata: Metadata = {
-  title: "Terms of Service",
-  description: "Terms of service for Parsory.com — An Orchspire Product.",
+  title: "Terms of Service (AGB)",
+  description:
+    "Terms of Service for Parsory.com — Agentic Web scanner, Deep Audit Pass, Pro Continuous, acceptable use, and German law.",
+  alternates: { canonical: "/agb" },
 };
 
 export default function TermsPage() {
   return (
-    <LegalPage current="terms" title="Terms of Service">
-      <p>
-        By using Parsory.com (&ldquo;An Orchspire Product&rdquo;), you agree
-        to scan only publicly accessible websites and never attempt to probe
-        private networks, bypass rate limits, or disrupt third-party
-        infrastructure.
-      </p>
-      <p>
-        All automated analysis scores, generated <code>llms.txt</code> files,
-        and Fix-Pack recommendations are provided as deterministic engineering
-        guidance on an &ldquo;as-is&rdquo; basis.
-      </p>
-    </LegalPage>
+    <LegalPage
+      current="agb"
+      defaultLang="en"
+      titleDe="Allgemeine Geschäftsbedingungen (AGB)"
+      titleEn="Terms of Service (AGB)"
+      subtitleDe="Vertragsbedingungen, Scanner-Nutzungsregeln, § 19 UStG und Haftungsbeschränkung."
+      subtitleEn="Contract terms, acceptable scanning policy, § 19 UStG, and liability provisions."
+      contentDe={<TermsDe />}
+      contentEn={<TermsEn />}
+    />
   );
 }

@@ -219,6 +219,7 @@ async function runPerceiveStage(
     javaScriptEnabled: true,
     ignoreHTTPSErrors: false,
     bypassCSP: false,
+    serviceWorkers: "block",
   });
 
   try {
@@ -249,7 +250,12 @@ async function runPerceiveStage(
       await assertSafeUrl(landedUrl);
     }
 
-    const renderedHtml = await page.content();
+    const rawRenderedHtml = await page.content();
+    const MAX_RENDERED_HTML_CHARS = 4 * 1024 * 1024;
+    const renderedHtml =
+      rawRenderedHtml.length > MAX_RENDERED_HTML_CHARS
+        ? rawRenderedHtml.slice(0, MAX_RENDERED_HTML_CHARS)
+        : rawRenderedHtml;
     const pageMetrics = await page.evaluate(() => {
       const nodeCount = document.querySelectorAll("*").length;
       const renderedText = (document.body?.innerText ?? "")

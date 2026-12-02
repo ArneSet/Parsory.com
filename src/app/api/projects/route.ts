@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, or } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { projects, scans } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/session";
+import { assertSafeUrl, SsrfBlockedError } from "@/lib/security/ssrf-guard";
 import { normalizeTargetUrl } from "@/lib/utils/url";
 
 const createProjectSchema = z.object({
@@ -67,7 +68,14 @@ export async function POST(request: Request) {
     let normalized: ReturnType<typeof normalizeTargetUrl>;
     try {
       normalized = normalizeTargetUrl(parsed.data.url);
+      await assertSafeUrl(normalized.targetUrl);
     } catch (err) {
+      if (err instanceof SsrfBlockedError) {
+        return NextResponse.json(
+          { error: err.message, code: err.code },
+          { status: 400 },
+        );
+      }
       return NextResponse.json(
         { error: err instanceof Error ? err.message : "Invalid URL." },
         { status: 400 },
@@ -76,7 +84,7 @@ export async function POST(request: Request) {
 
     const db = getDb();
 
-    // Find latest completed scan for this domain to pre-populate score
+    // Find latest completed scan for this domain that is public or owned by user
     let lastScanId = parsed.data.lastScanId ?? null;
     let lastScore: number | null = null;
 
@@ -87,9 +95,18 @@ export async function POST(request: Request) {
           score: scans.agentReadabilityScore,
         })
         .from(scans)
-        .where(eq(scans.id, lastScanId))
+        .where(
+          and(
+            eq(scans.id, lastScanId),
+            or(eq(scans.isPublic, true), eq(scans.userId, user.id)),
+          ),
+        )
         .limit(1);
-      lastScore = scanRows[0]?.score ?? null;
+      if (scanRows[0]) {
+        lastScore = scanRows[0].score ?? null;
+      } else {
+        lastScanId = null;
+      }
     } else {
       const scanRows = await db
         .select({
@@ -101,6 +118,7 @@ export async function POST(request: Request) {
           and(
             eq(scans.normalizedDomain, normalized.normalizedDomain),
             eq(scans.status, "completed"),
+            or(eq(scans.isPublic, true), eq(scans.userId, user.id)),
           ),
         )
         .orderBy(desc(scans.completedAt))
