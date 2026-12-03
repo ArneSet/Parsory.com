@@ -1,3 +1,7 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { validateRuntimeEnv } from "@/lib/env";
 import {
@@ -187,5 +191,101 @@ describe("Private Beta Access Gate security", () => {
     expect(verifyAccessGateCookie(arneCookie, updatedEnv)).toBe(true);
     expect(verifyAccessGateCookie(domainCookie, updatedEnv)).toBe(true);
     expect(verifyAccessGateCookie(guestCookie, updatedEnv)).toBe(false);
+  });
+
+  it("derives valid v2 email-whitelist smoke-test cookies matching verifyAccessGateCookie", () => {
+    const script = readFileSync(
+      path.join(process.cwd(), "infra/scripts/smoke-test.sh"),
+      "utf8",
+    );
+    const pyMatch = script.match(/python3 - "\$ENV_FILE" <<'PY'\n([\s\S]*?)\nPY/);
+    const pySnippet = pyMatch?.[1];
+    expect(pySnippet).toBeDefined();
+    if (!pySnippet) return;
+
+    const workDir = mkdtempSync(path.join(tmpdir(), "parsory-smoke-test-"));
+    try {
+      const exactEnvFile = path.join(workDir, ".env.exact");
+      writeFileSync(
+        exactEnvFile,
+        [
+          `SESSION_SECRET=${BASE_SECRET}`,
+          "ACCESS_GATE_ENABLED=true",
+          "ACCESS_GATE_ALLOWED_EMAILS=Tester.One@Example.com, second@example.org",
+          "ACCESS_GATE_CODES=",
+        ].join("\n") + "\n",
+        "utf8",
+      );
+
+      const [enabled = "", code = "", cookie = ""] = execFileSync(
+        "python3",
+        ["-c", pySnippet, exactEnvFile],
+        { encoding: "utf8" },
+      ).split("\n");
+
+      expect(enabled).toBe("true");
+      expect(code).toBe("");
+      expect(cookie.startsWith("v2.")).toBe(true);
+      expect(
+        verifyAccessGateCookie(cookie, {
+          SESSION_SECRET: BASE_SECRET,
+          ACCESS_GATE_ALLOWED_EMAILS: "tester.one@example.com,second@example.org",
+        }),
+      ).toBe(true);
+
+      const wildcardEnvFile = path.join(workDir, ".env.wildcard");
+      writeFileSync(
+        wildcardEnvFile,
+        [
+          `SESSION_SECRET=${BASE_SECRET}`,
+          "ACCESS_GATE_ENABLED=true",
+          "ACCESS_GATE_ALLOWED_EMAILS=*@orchspire.com",
+        ].join("\n") + "\n",
+        "utf8",
+      );
+
+      const [, , wildcardCookie = ""] = execFileSync(
+        "python3",
+        ["-c", pySnippet, wildcardEnvFile],
+        { encoding: "utf8" },
+      ).split("\n");
+
+      expect(wildcardCookie.startsWith("v2.")).toBe(true);
+      expect(
+        verifyAccessGateCookie(wildcardCookie, {
+          SESSION_SECRET: BASE_SECRET,
+          ACCESS_GATE_ALLOWED_EMAILS: "*@orchspire.com",
+        }),
+      ).toBe(true);
+    } finally {
+      rmSync(workDir, { recursive: true, force: true });
+    }
+  });
+
+  it("unsets empty CI app variables before docker compose in deploy & rollback scripts", () => {
+    const requiredUnsets = [
+      "ACCESS_GATE_ENABLED",
+      "ACCESS_GATE_ALLOWED_EMAILS",
+      "ACCESS_GATE_CODES",
+      "STRIPE_ALLOW_TEST_IN_PRIVATE_PROD",
+      "STRIPE_SECRET_KEY",
+      "STRIPE_WEBHOOK_SECRET",
+    ];
+
+    for (const relPath of [
+      "infra/scripts/deploy-production.sh",
+      "infra/scripts/deploy-staging.sh",
+      "infra/scripts/rollback.sh",
+    ]) {
+      const content = readFileSync(path.join(process.cwd(), relPath), "utf8");
+      const unsetIdx = content.indexOf("unset \\");
+      const composeIdx = content.indexOf("docker compose ");
+      expect(unsetIdx, `${relPath} must unset synced vars`).toBeGreaterThan(-1);
+      expect(composeIdx, `${relPath} must invoke docker compose`).toBeGreaterThan(unsetIdx);
+      const unsetBlock = content.slice(unsetIdx, composeIdx);
+      for (const name of requiredUnsets) {
+        expect(unsetBlock, `${relPath} must unset ${name}`).toContain(name);
+      }
+    }
   });
 });
