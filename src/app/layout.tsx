@@ -1,10 +1,20 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import localFont from "next/font/local";
+import { AccessGateModal } from "@/components/access/AccessGateModal";
 import { AuthModal } from "@/components/layout/AuthModal";
 import { Footer } from "@/components/layout/Footer";
 import { TopNavbar } from "@/components/layout/TopNavbar";
 import { LEGAL_ENTITY } from "@/config/legal";
+import { AccessGateProvider } from "@/hooks/useAccessGate";
 import { AuthModalProvider } from "@/hooks/useAuthModal";
+import {
+  ACCESS_GATE_COOKIE_NAME,
+  isAccessGateEnabled,
+  parseAccessGateAllowedEmails,
+  parseAccessGateCodes,
+  verifyAccessGateCookie,
+} from "@/lib/security/access-gate";
 import "./globals.css";
 
 const sora = localFont({
@@ -169,11 +179,21 @@ const SOFTWARE_JSON_LD = {
   ],
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const cookieStore = await cookies();
+  const gateEnabled = isAccessGateEnabled();
+  const accessCookie = cookieStore.get(ACCESS_GATE_COOKIE_NAME)?.value;
+  const accessGateInitialState = {
+    gateEnabled,
+    unlocked: !gateEnabled || verifyAccessGateCookie(accessCookie),
+    hasEmailWhitelist: gateEnabled ? parseAccessGateAllowedEmails().length > 0 : false,
+    hasInviteCodes: gateEnabled ? parseAccessGateCodes().length > 0 : false,
+  };
+
   return (
     <html
       lang="en"
@@ -194,12 +214,15 @@ export default function RootLayout({
         />
       </head>
       <body className="flex min-h-screen flex-col bg-[#06060A] text-[#E6E9F5] antialiased">
-        <AuthModalProvider>
-          <TopNavbar />
-          <main className="flex-1">{children}</main>
-          <Footer />
-          <AuthModal />
-        </AuthModalProvider>
+        <AccessGateProvider initialState={accessGateInitialState}>
+          <AuthModalProvider>
+            <TopNavbar />
+            <main className="flex-1">{children}</main>
+            <Footer />
+            <AuthModal />
+            <AccessGateModal />
+          </AuthModalProvider>
+        </AccessGateProvider>
       </body>
     </html>
   );

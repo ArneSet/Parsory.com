@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AlertTriangle, Check, ExternalLink, Lock, ShieldCheck, X } from "lucide-react";
 import { GHOST_BUTTON, PRIMARY_BUTTON } from "@/components/ui/buttons";
 import { LEGAL_ENTITY, LEGAL_POLICY_VERSION } from "@/config/legal";
+import { useAccessGate } from "@/hooks/useAccessGate";
 import { useAuthModal } from "@/hooks/useAuthModal";
 import { getPaidPlanDefinition, VAT_NOTICE_BILINGUAL } from "@/lib/billing/plans";
 import { cn } from "@/lib/utils/cn";
@@ -53,6 +54,7 @@ function PreCheckoutModalDialog({
   returnScanId,
 }: Omit<PreCheckoutModalProps, "tier"> & { tier: PaidTier }) {
   const { user, openAuthModal } = useAuthModal();
+  const { isLocked, openAccessGateModal, markLocked } = useAccessGate();
   const [waiverAccepted, setWaiverAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -89,6 +91,18 @@ function PreCheckoutModalDialog({
         code?: string;
       };
 
+      if (res.status === 401 && data.code === "PRIVATE_PREVIEW_LOCKED") {
+        setSubmitting(false);
+        markLocked();
+        openAccessGateModal({
+          reason: `Private Preview — verify your whitelisted email to complete your ${plan.name} booking.`,
+          onUnlocked: () => {
+            void executeCheckout();
+          },
+        });
+        return;
+      }
+
       if (res.status === 401 || data.code === "AUTH_REQUIRED") {
         setSubmitting(false);
         openAuthModal({
@@ -116,6 +130,16 @@ function PreCheckoutModalDialog({
       setError(
         "Bitte bestätigen Sie zunächst die ausdrückliche Zustimmung nach § 356 Abs. 4/5 BGB / Please check the mandatory digital execution waiver box first.",
       );
+      return;
+    }
+
+    if (isLocked) {
+      openAccessGateModal({
+        reason: `Private Preview — verify your whitelisted email before booking ${plan.name}.`,
+        onUnlocked: () => {
+          void executeCheckout();
+        },
+      });
       return;
     }
 

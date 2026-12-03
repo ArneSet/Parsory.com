@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { usePathname } from "next/navigation";
+import { useAccessGate } from "@/hooks/useAccessGate";
 import type { UserProfile } from "@/types/scan";
 
 export interface OpenAuthModalOptions {
@@ -34,8 +35,9 @@ const AuthModalContext = createContext<AuthModalContextValue | null>(null);
 
 export function AuthModalProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const { isLocked, openAccessGateModal } = useAccessGate();
   const [user, setUser] = useState<UserProfile | null>(null);
-  const [isLoading, setIsLoading] = useState(pathname !== "/access");
+  const [isLoading, setIsLoading] = useState(pathname !== "/access" && !isLocked);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalReason, setModalReason] = useState<string | null>(null);
   const [pendingCallback, setPendingCallback] = useState<
@@ -64,7 +66,7 @@ export function AuthModalProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (pathname === "/access") {
+    if (pathname === "/access" || isLocked) {
       return;
     }
     let active = true;
@@ -91,13 +93,38 @@ export function AuthModalProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [pathname]);
+  }, [pathname, isLocked]);
 
-  const openAuthModal = useCallback((options?: OpenAuthModalOptions) => {
+  const openAuthModalDirect = useCallback((options?: OpenAuthModalOptions) => {
     setModalReason(options?.reason ?? null);
     setPendingCallback(() => options?.onSuccess ?? null);
     setIsModalOpen(true);
   }, []);
+
+  const openAuthModal = useCallback(
+    (options?: OpenAuthModalOptions) => {
+      if (isLocked) {
+        openAccessGateModal({
+          reason:
+            options?.reason ??
+            "Private Preview — verify your whitelisted email before signing in to Parsory.",
+          onUnlocked: async () => {
+            const existing = await refreshUser();
+            if (existing) {
+              if (options?.onSuccess) {
+                await options.onSuccess(existing);
+              }
+              return;
+            }
+            openAuthModalDirect(options);
+          },
+        });
+        return;
+      }
+      openAuthModalDirect(options);
+    },
+    [isLocked, openAccessGateModal, openAuthModalDirect, refreshUser],
+  );
 
   const closeAuthModal = useCallback(() => {
     setIsModalOpen(false);

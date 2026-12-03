@@ -3,8 +3,9 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ChevronDown, LogOut } from "lucide-react";
+import { ChevronDown, Lock, LogOut } from "lucide-react";
 import { ParsoryRibbonLogo } from "@/components/brand/ParsoryRibbonLogo";
+import { useAccessGate } from "@/hooks/useAccessGate";
 import { useAuthModal } from "@/hooks/useAuthModal";
 import { cn } from "@/lib/utils/cn";
 
@@ -243,6 +244,7 @@ export function TopNavbar() {
   // First paint always shows a crisp "Sign in" (no skeleton pill); a session
   // that resolves afterwards swaps in the account controls.
   const { user, openAuthModal, logout } = useAuthModal();
+  const { isLocked, openAccessGateModal } = useAccessGate();
   const active = resolveActiveNav(pathname);
   const items = NAV_ITEMS.filter((item) => !item.signedInOnly || Boolean(user));
 
@@ -323,7 +325,17 @@ export function TopNavbar() {
 
         <div className="ml-auto flex items-center gap-2">
           {/* Desktop auth controls */}
-          <div className="hidden items-center md:flex">
+          <div className="hidden items-center gap-2 md:flex">
+            {isLocked && (
+              <button
+                type="button"
+                onClick={() => openAccessGateModal()}
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#6A5CFF]/35 bg-[#6A5CFF]/10 px-2.5 font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-[#C4BDFF] outline-none transition-colors duration-150 hover:border-[#6A5CFF]/60 hover:bg-[#6A5CFF]/15 hover:text-[#F5F6FA] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
+              >
+                <Lock aria-hidden="true" className="h-3 w-3" />
+                Private Preview
+              </button>
+            )}
             {user ? (
               <div className={SESSION_SWAP_IN}>
                 <AccountMenu email={user.email} pathname={pathname} onSignOut={() => void logout()} />
@@ -413,6 +425,19 @@ export function TopNavbar() {
           </nav>
 
           <div className="mt-2 border-t border-white/[0.06] pt-2">
+            {isLocked && (
+              <button
+                type="button"
+                onClick={() => {
+                  closeDrawer();
+                  openAccessGateModal();
+                }}
+                className="mb-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-[#6A5CFF]/35 bg-[#6A5CFF]/10 font-mono text-xs font-medium uppercase tracking-[0.1em] text-[#C4BDFF] outline-none transition-colors duration-150 hover:border-[#6A5CFF]/60 hover:bg-[#6A5CFF]/15 hover:text-[#F5F6FA] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
+              >
+                <Lock aria-hidden="true" className="h-3.5 w-3.5" />
+                Unlock Private Preview
+              </button>
+            )}
             {user ? (
               <div className={SESSION_SWAP_IN}>
                 <p className="flex min-h-11 items-center gap-2.5 truncate px-3 text-[13px] text-[#7D8597]">

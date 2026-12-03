@@ -1,12 +1,14 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useAccessGate } from "@/hooks/useAccessGate";
 import type { FilterMode, ScanResult } from "@/types/scan";
 import { useScanStream } from "./useScanStream";
 
 export function useScanLauncher(initialFilterMode: FilterMode = "full") {
   const router = useRouter();
+  const { isLocked, openAccessGateModal, markLocked } = useAccessGate();
   const [url, setUrl] = useState("");
   const [filterMode, setFilterMode] = useState<FilterMode>(initialFilterMode);
   const [activeScanId, setActiveScanId] = useState<string | null>(null);
@@ -25,20 +27,16 @@ export function useScanLauncher(initialFilterMode: FilterMode = "full") {
     onComplete: handleComplete,
   });
 
-  const launchScan = useCallback(
-    async (overrides?: {
-      url?: string;
-      filterMode?: FilterMode;
-      forceRescan?: boolean;
-    }) => {
-      const targetUrl = (overrides?.url ?? url).trim();
-      const targetFilter = overrides?.filterMode ?? filterMode;
+  const retryScanRef = useRef<
+    ((targetUrl: string, targetFilter: FilterMode, forceRescan: boolean) => Promise<string | null>) | null
+  >(null);
 
-      if (!targetUrl) {
-        setSubmitError("Enter a website URL to scan (e.g. https://example.com).");
-        return null;
-      }
-
+  const executeScanRequest = useCallback(
+    async (
+      targetUrl: string,
+      targetFilter: FilterMode,
+      forceRescan: boolean,
+    ): Promise<string | null> => {
       setSubmitError(null);
       setIsSubmitting(true);
 
@@ -50,7 +48,7 @@ export function useScanLauncher(initialFilterMode: FilterMode = "full") {
           body: JSON.stringify({
             url: targetUrl,
             filterMode: targetFilter,
-            forceRescan: overrides?.forceRescan ?? false,
+            forceRescan,
           }),
         });
 
@@ -59,7 +57,21 @@ export function useScanLauncher(initialFilterMode: FilterMode = "full") {
           cached?: boolean;
           scan?: ScanResult;
           error?: string;
+          code?: string;
         };
+
+        if (res.status === 401 && data.code === "PRIVATE_PREVIEW_LOCKED") {
+          setIsSubmitting(false);
+          markLocked();
+          openAccessGateModal({
+            reason:
+              "Private Preview — verify your whitelisted email to run live scans.",
+            onUnlocked: () => {
+              void retryScanRef.current?.(targetUrl, targetFilter, forceRescan);
+            },
+          });
+          return null;
+        }
 
         if (!res.ok || !data.scanId) {
           setSubmitError(data.error || "Unable to launch website scan.");
@@ -82,7 +94,42 @@ export function useScanLauncher(initialFilterMode: FilterMode = "full") {
         return null;
       }
     },
-    [url, filterMode, router],
+    [markLocked, openAccessGateModal, router],
+  );
+
+  const launchScan = useCallback(
+    async (overrides?: {
+      url?: string;
+      filterMode?: FilterMode;
+      forceRescan?: boolean;
+    }) => {
+      retryScanRef.current = executeScanRequest;
+      const targetUrl = (overrides?.url ?? url).trim();
+      const targetFilter = overrides?.filterMode ?? filterMode;
+      const forceRescan = overrides?.forceRescan ?? false;
+
+      if (isLocked) {
+        setSubmitError(null);
+        openAccessGateModal({
+          reason:
+            "Private Preview — verify your whitelisted email to run live scans.",
+          onUnlocked: targetUrl
+            ? () => {
+                void executeScanRequest(targetUrl, targetFilter, forceRescan);
+              }
+            : undefined,
+        });
+        return null;
+      }
+
+      if (!targetUrl) {
+        setSubmitError("Enter a website URL to scan (e.g. https://example.com).");
+        return null;
+      }
+
+      return executeScanRequest(targetUrl, targetFilter, forceRescan);
+    },
+    [url, filterMode, isLocked, openAccessGateModal, executeScanRequest],
   );
 
   const reset = useCallback(() => {
