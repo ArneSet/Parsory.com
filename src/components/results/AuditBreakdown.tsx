@@ -1,10 +1,10 @@
 "use client";
 
 import { useId, useState } from "react";
-import { AlertTriangle, CheckCircle2, ChevronDown, Wrench, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, Lock, Wrench, XCircle } from "lucide-react";
 import { PANEL_CLASS } from "@/components/ui/panel";
 import { cn } from "@/lib/utils/cn";
-import type { CheckCategory, CheckStatus, ScanCheck } from "@/types/scan";
+import type { CheckCategory, CheckStatus, PaidTier, ScanCheck } from "@/types/scan";
 import { TONE_COLORS } from "./report-model";
 
 type Filter = "all" | "fix" | "passed";
@@ -20,10 +20,20 @@ interface AuditBreakdownProps {
   /** Narrow the audit to these categories (e.g. the DOM & Structure lens). */
   categories?: readonly CheckCategory[] | null;
   title?: string;
+  freePreviewFixId?: string | null;
+  onUnlock?: (tier: PaidTier) => void;
   className?: string;
 }
 
-function CheckRow({ check }: { check: ScanCheck }) {
+function CheckRow({
+  check,
+  isSampleFix,
+  onUnlock,
+}: {
+  check: ScanCheck;
+  isSampleFix: boolean;
+  onUnlock?: (tier: PaidTier) => void;
+}) {
   const detailId = useId();
   const [open, setOpen] = useState(false);
   const meta = STATUS_META[check.status];
@@ -63,15 +73,38 @@ function CheckRow({ check }: { check: ScanCheck }) {
       </button>
       <div id={detailId} hidden={!open} className="px-4 pb-3.5 pl-11">
         <p className="break-words text-xs leading-relaxed text-[#9BA3B3]">{check.summary}</p>
-        {check.status !== "pass" && check.fixHint && (
-          <p className="mt-2 flex gap-2 break-words border-l-2 border-[#6A5CFF]/60 py-0.5 pl-2.5 text-xs leading-relaxed text-[#C9CEDB]">
-            <Wrench aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#A9A1FF]" />
-            <span className="min-w-0">
-              <span className="font-medium text-[#E6E9F5]">Fix: </span>
-              {check.fixHint}
+        {check.status !== "pass" && check.fixLocked ? (
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#0B0B12] px-3 py-2 text-xs">
+            <span className="inline-flex items-center gap-2 text-[#9BA3B3]">
+              <Lock aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#A9A1FF]" />
+              Remediation playbook &amp; drop-in patch locked in Free Tier.
             </span>
-          </p>
-        )}
+            {onUnlock && (
+              <button
+                type="button"
+                onClick={() => onUnlock("audit_pass")}
+                className="font-medium text-[#C4BDFF] underline decoration-[#6A5CFF]/50 underline-offset-4 transition hover:text-[#F5F6FA]"
+              >
+                Unlock for 8.99 €
+              </button>
+            )}
+          </div>
+        ) : check.status !== "pass" && check.fixHint ? (
+          <div className="mt-2 border-l-2 border-[#6A5CFF]/60 py-0.5 pl-2.5 text-xs leading-relaxed text-[#C9CEDB]">
+            {isSampleFix && (
+              <span className="mb-1 inline-flex items-center rounded border border-[#34D399]/30 bg-[#34D399]/10 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-[#34D399]">
+                Free sample fix &middot; Top blocker
+              </span>
+            )}
+            <p className="flex gap-2 break-words">
+              <Wrench aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#A9A1FF]" />
+              <span className="min-w-0">
+                <span className="font-medium text-[#E6E9F5]">Fix: </span>
+                {check.fixHint}
+              </span>
+            </p>
+          </div>
+        ) : null}
       </div>
     </li>
   );
@@ -82,7 +115,14 @@ function CheckRow({ check }: { check: ScanCheck }) {
  * status, check, category and points. Each row expands to its summary and
  * fix hint; filters narrow to what needs fixing.
  */
-export function AuditBreakdown({ checks, categories = null, title, className }: AuditBreakdownProps) {
+export function AuditBreakdown({
+  checks,
+  categories = null,
+  title,
+  freePreviewFixId = null,
+  onUnlock,
+  className,
+}: AuditBreakdownProps) {
   const [filter, setFilter] = useState<Filter>("all");
 
   const all = (checks ?? []).filter((check) => !categories || categories.includes(check.category));
@@ -140,7 +180,12 @@ export function AuditBreakdown({ checks, categories = null, title, className }: 
       ) : (
         <ul className="divide-y divide-white/[0.05] border-t border-white/[0.06]">
           {visible.map((check) => (
-            <CheckRow key={check.id} check={check} />
+            <CheckRow
+              key={check.id}
+              check={check}
+              isSampleFix={Boolean(freePreviewFixId && check.id === freePreviewFixId)}
+              onUnlock={onUnlock}
+            />
           ))}
         </ul>
       )}

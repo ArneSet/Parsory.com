@@ -1,18 +1,48 @@
+import { createHash } from "node:crypto";
 import JSZip from "jszip";
-import type { ScanResult } from "@/types/scan";
+import type { FixPackManifestEntry, ScanResult } from "@/types/scan";
+
+function sanitizeScrapedText(raw: string | null | undefined, maxLen = 400): string {
+  return (raw ?? "")
+    .replace(/[\u0000-\u001F\u007F]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLen);
+}
+
+/**
+ * Serializes JSON safely for inline `<script type="application/ld+json">` embedding
+ * by escaping `<`, `>`, `&`, and Unicode line separators so untrusted scraped strings
+ * can never break out of `<script>` tags.
+ */
+export function safeJsonLdStringify(value: unknown): string {
+  return JSON.stringify(value, null, 2)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029") + "\n";
+}
 
 function buildSchemaJsonLd(scan: ScanResult): string {
-  const domain = scan.normalizedDomain;
-  const orgName =
-    scan.entities?.find((e) => e.type === "Organization")?.label || domain;
-  const productName =
+  const domain = sanitizeScrapedText(scan.normalizedDomain, 128);
+  const orgName = sanitizeScrapedText(
+    scan.entities?.find((e) => e.type === "Organization")?.label || domain,
+    120,
+  );
+  const productName = sanitizeScrapedText(
     scan.entities?.find((e) => e.type === "Product")?.label ||
-    scan.machineOutputJson?.title ||
-    orgName;
-  const description =
+      scan.machineOutputJson?.title ||
+      orgName,
+    160,
+  );
+  const description = sanitizeScrapedText(
     scan.machineOutputJson?.description ||
-    scan.machineOutputJson?.summaryExcerpt ||
-    `${orgName} official website.`;
+      scan.machineOutputJson?.summaryExcerpt ||
+      `${orgName} official website.`,
+    320,
+  );
+  const targetUrl = sanitizeScrapedText(scan.targetUrl, 512);
 
   const graph = {
     "@context": "https://schema.org",
@@ -32,8 +62,8 @@ function buildSchemaJsonLd(scan: ScanResult): string {
       },
       {
         "@type": "WebPage",
-        "@id": `${scan.targetUrl}#webpage`,
-        url: scan.targetUrl,
+        "@id": `${targetUrl}#webpage`,
+        url: targetUrl,
         name: productName,
         description,
         isPartOf: { "@id": `https://${domain}/#website` },
@@ -41,13 +71,13 @@ function buildSchemaJsonLd(scan: ScanResult): string {
     ],
   };
 
-  return JSON.stringify(graph, null, 2) + "\n";
+  return safeJsonLdStringify(graph);
 }
 
 function buildRobotsAiPatch(scan: ScanResult): string {
-  const domain = scan.normalizedDomain;
+  const domain = sanitizeScrapedText(scan.normalizedDomain, 128);
   return `# Parsory AI-Agent Friendly robots.txt Patch for ${domain}
-# Append or merge into https://${domain}/robots.txt
+# Append or merge into https://${domain}/robots.txt (review existing rules before deploying)
 
 User-agent: GPTBot
 Allow: /
@@ -70,17 +100,18 @@ Sitemap: https://${domain}/sitemap.xml
 }
 
 function buildAiIdeFixPrompt(scan: ScanResult): string {
-  const domain = scan.normalizedDomain;
+  const domain = sanitizeScrapedText(scan.normalizedDomain, 128);
+  const targetUrl = sanitizeScrapedText(scan.targetUrl, 512);
   const failedOrWarn = (scan.checks ?? []).filter((c) => c.status !== "pass");
   const passed = (scan.checks ?? []).filter((c) => c.status === "pass");
 
   const lines: string[] = [
     `# Parsory AI-IDE Fix Prompt for ${domain}`,
     "",
-    `> Copy & paste this prompt directly into Cursor, Claude Code, Antigravity, or VS Code Copilot to resolve every agent-readability issue detected on **${scan.targetUrl}**.`,
+    `> Copy & paste this prompt directly into Cursor, Claude Code, Antigravity, or VS Code Copilot to resolve every agent-readability issue detected on **${targetUrl}** — without altering your existing human visual storefront.`,
     "",
     "## Current Parsory Telemetry",
-    `- **Target URL**: ${scan.targetUrl}`,
+    `- **Target URL**: ${targetUrl}`,
     `- **Agent Readability Score**: ${scan.agentReadabilityScore ?? 0}/100`,
     `- **Metadata Integrity Score**: ${scan.metadataIntegrityScore ?? 0}/100`,
     `- **DOM Node Count**: ${scan.nodeCount ?? 0}`,
@@ -97,10 +128,10 @@ function buildAiIdeFixPrompt(scan: ScanResult): string {
   } else {
     failedOrWarn.forEach((check, idx) => {
       lines.push(
-        `### ${idx + 1}. [${check.status.toUpperCase()}] ${check.label} (${check.score}/${check.maxScore} pts)`,
+        `### ${idx + 1}. [${check.status.toUpperCase()}] ${sanitizeScrapedText(check.label, 140)} (${check.score}/${check.maxScore} pts)`,
       );
-      lines.push(`- **Finding**: ${check.summary}`);
-      lines.push(`- **Required Fix**: ${check.fixHint}`);
+      lines.push(`- **Finding**: ${sanitizeScrapedText(check.summary, 400)}`);
+      lines.push(`- **Required Fix**: ${sanitizeScrapedText(check.fixHint, 400)}`);
       lines.push("");
     });
   }
@@ -117,14 +148,73 @@ function buildAiIdeFixPrompt(scan: ScanResult): string {
   lines.push(
     "3. `robots-ai-patch.txt` — Merge explicit AI crawler Allow directives into `/public/robots.txt`.",
   );
-  lines.push("");
-  lines.push("## Verification Step");
   lines.push(
-    `After deploying these changes, re-scan **${scan.targetUrl}** on https://parsory.com to confirm your Agent Readability Score reaches 90+/100.`,
+    "4. `MANIFEST.sha256` — Cryptographic SHA-256 checksums for every file in this archive.",
+  );
+  lines.push("");
+  lines.push("## Review & Verification Step");
+  lines.push(
+    `Review every generated file in staging before production rollout. Then re-scan **${targetUrl}** on https://parsory.com to confirm your Agent Readability Score reaches 90+/100.`,
   );
   lines.push("");
 
   return lines.join("\n");
+}
+
+export interface GeneratedFixPackFile {
+  filename: string;
+  purpose: string;
+  content: string;
+}
+
+export function buildFixPackFiles(scan: ScanResult): GeneratedFixPackFile[] {
+  const llmsContent =
+    scan.generatedLlmsTxt ||
+    `# ${sanitizeScrapedText(scan.normalizedDomain, 128)}\n\n> Agent index for ${sanitizeScrapedText(scan.targetUrl, 512)}\n`;
+
+  const coreFiles: GeneratedFixPackFile[] = [
+    {
+      filename: "llms.txt",
+      purpose: "Machine-readable Markdown root manifest for AI agents",
+      content: llmsContent,
+    },
+    {
+      filename: "schema-org.jsonld",
+      purpose: "Sanitized Schema.org Organization, WebSite & WebPage graph",
+      content: buildSchemaJsonLd(scan),
+    },
+    {
+      filename: "robots-ai-patch.txt",
+      purpose: "Explicit Allow rules for GPTBot, ClaudeBot & PerplexityBot",
+      content: buildRobotsAiPatch(scan),
+    },
+    {
+      filename: "AI_IDE_FIX_PROMPT.md",
+      purpose: "Drop-in remediation prompt for Cursor, Claude Code & Copilot",
+      content: buildAiIdeFixPrompt(scan),
+    },
+  ];
+
+  const manifestLines = coreFiles.map((file) => {
+    const digest = createHash("sha256").update(file.content, "utf8").digest("hex");
+    return `${digest}  ${file.filename}`;
+  });
+
+  coreFiles.push({
+    filename: "MANIFEST.sha256",
+    purpose: "SHA-256 integrity checksums for tamper verification",
+    content: manifestLines.join("\n") + "\n",
+  });
+
+  return coreFiles;
+}
+
+export function computeFixPackManifest(scan: ScanResult): FixPackManifestEntry[] {
+  return buildFixPackFiles(scan).map((file) => ({
+    filename: file.filename,
+    purpose: file.purpose,
+    bytes: Buffer.byteLength(file.content, "utf8"),
+  }));
 }
 
 export async function generateFixPackZip(scan: ScanResult): Promise<{
@@ -134,14 +224,9 @@ export async function generateFixPackZip(scan: ScanResult): Promise<{
   const safeDomain = scan.normalizedDomain.replace(/[^a-z0-9.-]/gi, "-");
   const zip = new JSZip();
 
-  zip.file(
-    "llms.txt",
-    scan.generatedLlmsTxt ||
-      `# ${scan.normalizedDomain}\n\n> Agent index for ${scan.targetUrl}\n`,
-  );
-  zip.file("schema-org.jsonld", buildSchemaJsonLd(scan));
-  zip.file("robots-ai-patch.txt", buildRobotsAiPatch(scan));
-  zip.file("AI_IDE_FIX_PROMPT.md", buildAiIdeFixPrompt(scan));
+  for (const file of buildFixPackFiles(scan)) {
+    zip.file(file.filename, file.content);
+  }
 
   const buffer = await zip.generateAsync({
     type: "nodebuffer",

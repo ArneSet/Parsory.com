@@ -43,14 +43,16 @@ const SCAN_FIELDS = [
 
 const FIX_PACK_NOTES: Record<(typeof FIX_PACK_FILES)[number], string> = {
   "llms.txt": "Agent manifest generated from the scanned page",
-  "schema-org.jsonld": "Organization / WebSite / Product JSON-LD to paste into <head>",
+  "schema-org.jsonld": "Sanitized Organization / WebSite / WebPage JSON-LD to paste into <head>",
   "robots-ai-patch.txt": "robots.txt rules for the AI crawlers that matter",
   "AI_IDE_FIX_PROMPT.md": "A prompt that walks an AI IDE through every fix",
+  "MANIFEST.sha256": "Cryptographic SHA-256 checksums for every file in the archive",
 };
 
 const ERRORS = [
   { code: "400", meaning: "Invalid payload or URL, or a target blocked by the SSRF shield (with a machine-readable code)." },
   { code: "401", meaning: "Missing, invalid or revoked API key; for the Fix-Pack, no signed-in session." },
+  { code: "402", meaning: "Plan entitlement required (Deep Audit Pass credit or Pro Continuous subscription)." },
   { code: "404", meaning: "Unknown scan id, or a private scan that belongs to someone else." },
   { code: "409", meaning: "Fix-Pack requested before the scan completed." },
   { code: "429", meaning: "Rate limit exceeded. Wait for the Retry-After header (seconds)." },

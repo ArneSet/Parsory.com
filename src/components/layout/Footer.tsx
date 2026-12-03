@@ -9,8 +9,9 @@ import { LEGAL_ENTITY } from "@/config/legal";
 const PRODUCT_LINKS = [
   { label: "Scanner", href: "/" },
   { label: "Pricing", href: "/pricing" },
-  { label: "Public Index", href: "/#public-index" },
+  { label: "Roadmap", href: "/roadmap" },
   { label: "API Docs", href: "/api-docs" },
+  { label: "System Status", href: "/status" },
 ] as const;
 
 const LEGAL_LINKS = [

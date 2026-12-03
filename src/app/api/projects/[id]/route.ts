@@ -37,6 +37,17 @@ export async function PATCH(
       );
     }
 
+    if (parsed.data.scanFrequency === "weekly" && user.plan !== "pro") {
+      return NextResponse.json(
+        {
+          error:
+            "Automated weekly monitoring requires Pro Continuous (18.95 €/month).",
+          code: "PAYMENT_REQUIRED",
+        },
+        { status: 402 },
+      );
+    }
+
     const db = getDb();
     const updated = await db
       .update(projects)
