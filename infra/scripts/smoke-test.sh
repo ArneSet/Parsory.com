@@ -99,11 +99,17 @@ curl_auth() {
 }
 
 if [ "$GATE_ENABLED" = "true" ]; then
-  echo "[smoke] Private Preview Access Gate is ENABLED — verifying outsider lockout..."
+  echo "[smoke] Private Preview Access Gate is ENABLED — verifying public showcase + interactive lockout..."
 
-  LOCKED_HTML_CODE="$(curl -s -o /dev/null -w '%{http_code}' -H 'Accept: text/html' --max-time 10 "${BASE_URL}/")"
+  PUBLIC_HOME_CODE="$(curl -s -o /dev/null -w '%{http_code}' -H 'Accept: text/html' --max-time 10 "${BASE_URL}/")"
+  if [ "$PUBLIC_HOME_CODE" != "200" ]; then
+    echo "ERROR: Expected HTTP 200 on public landing page GET /, got ${PUBLIC_HOME_CODE}" >&2
+    exit 1
+  fi
+
+  LOCKED_HTML_CODE="$(curl -s -o /dev/null -w '%{http_code}' -H 'Accept: text/html' --max-time 10 "${BASE_URL}/dashboard")"
   if [ "$LOCKED_HTML_CODE" != "307" ]; then
-    echo "ERROR: Expected HTTP 307 redirect to /access for unauthenticated HTML GET /, got ${LOCKED_HTML_CODE}" >&2
+    echo "ERROR: Expected HTTP 307 redirect to /access for unauthenticated HTML GET /dashboard, got ${LOCKED_HTML_CODE}" >&2
     exit 1
   fi
 
@@ -119,6 +125,12 @@ if [ "$GATE_ENABLED" = "true" ]; then
     exit 1
   fi
 
+  LOCKED_AUTH_CODE="$(curl -s -o /dev/null -w '%{http_code}' -X POST "${BASE_URL}/api/auth/request-otp" -H 'Content-Type: application/json' -d '{"email":"outsider@example.com"}' --max-time 10)"
+  if [ "$LOCKED_AUTH_CODE" != "401" ]; then
+    echo "ERROR: Expected HTTP 401 for unauthenticated POST /api/auth/request-otp behind access gate, got ${LOCKED_AUTH_CODE}" >&2
+    exit 1
+  fi
+
   ROBOTS_BODY="$(curl -fsS --max-time 10 "${BASE_URL}/robots.txt")"
   if ! echo "$ROBOTS_BODY" | grep -q 'Disallow: /'; then
     echo "ERROR: Expected robots.txt to Disallow: / while Private Access Gate is enabled." >&2
@@ -131,7 +143,7 @@ if [ "$GATE_ENABLED" = "true" ]; then
     exit 1
   fi
 
-  echo "[smoke] Outsider lockout, /access gate, robots Disallow, and statutory /impressum verified."
+  echo "[smoke] Public landing page, interactive lockout (/dashboard, /api/scan, /api/auth/*), /access gate, robots Disallow, and statutory /impressum verified."
 
   if [ -z "$GATE_COOKIE" ] && [ -z "$GATE_CODE" ]; then
     echo "ERROR: ACCESS_GATE_ENABLED=true but neither ACCESS_GATE_ALLOWED_EMAILS (+ SESSION_SECRET) nor ACCESS_GATE_CODES was available to run authenticated smoke checks." >&2

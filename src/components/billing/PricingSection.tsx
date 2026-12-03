@@ -3,9 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
+import { GatedLink } from "@/components/access/GatedLink";
 import { PreCheckoutModal } from "@/components/billing/PreCheckoutModal";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui/buttons";
 import { EYEBROW_CLASS } from "@/components/ui/panel";
+import { useAccessGate } from "@/hooks/useAccessGate";
 import { useAuthModal } from "@/hooks/useAuthModal";
 import { COMMERCIAL_PLANS, VAT_NOTICE_BILINGUAL } from "@/lib/billing/plans";
 import { cn } from "@/lib/utils/cn";
@@ -13,7 +15,21 @@ import type { PaidTier } from "@/types/scan";
 
 export function PricingSection({ checkoutStatus }: { checkoutStatus?: string | null }) {
   const { user } = useAuthModal();
+  const { isLocked, openAccessGateModal } = useAccessGate();
   const [selectedTier, setSelectedTier] = useState<PaidTier | null>(null);
+
+  const handleSelectPaidTier = (tier: PaidTier, planName: string) => {
+    if (isLocked) {
+      openAccessGateModal({
+        reason: `Private Preview — verify your whitelisted email to access ${planName} checkout.`,
+        onUnlocked: () => {
+          setSelectedTier(tier);
+        },
+      });
+      return;
+    }
+    setSelectedTier(tier);
+  };
 
   return (
     <section className="mx-auto w-full max-w-7xl px-4 pb-24 pt-12 sm:px-6 sm:pt-16 lg:px-8">
@@ -110,7 +126,7 @@ export function PricingSection({ checkoutStatus }: { checkoutStatus?: string | n
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setSelectedTier(plan.id as PaidTier)}
+                    onClick={() => handleSelectPaidTier(plan.id as PaidTier, plan.name)}
                     className={cn(
                       plan.highlight ? PRIMARY_BUTTON : SECONDARY_BUTTON,
                       "h-11 w-full px-4 text-sm",
@@ -133,12 +149,13 @@ export function PricingSection({ checkoutStatus }: { checkoutStatus?: string | n
           <p className="mt-1 text-[#7D8597]">
             Automatic sequential PDF invoices via Stripe Direct. Recurring Pro Continuous
             subscriptions can be canceled monthly at any time via Dashboard or{" "}
-            <Link
+            <GatedLink
               href="/kuendigen"
+              reason="Private Preview — verify your whitelisted email to open the cancellation form."
               className="text-[#C9CEDB] underline decoration-white/25 underline-offset-2 hover:text-[#F5F6FA]"
             >
               Verträge hier kündigen (/kuendigen)
-            </Link>
+            </GatedLink>
             .
           </p>
         </div>

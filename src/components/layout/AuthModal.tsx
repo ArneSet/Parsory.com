@@ -10,6 +10,7 @@ import {
 } from "react";
 import { ArrowLeft, ArrowRight, Mail, ShieldCheck, Terminal, X } from "lucide-react";
 import { INPUT_FIELD, PRIMARY_BUTTON } from "@/components/ui/buttons";
+import { useAccessGate } from "@/hooks/useAccessGate";
 import { useAuthModal } from "@/hooks/useAuthModal";
 import { cn } from "@/lib/utils/cn";
 import type { UserProfile } from "@/types/scan";
@@ -38,6 +39,7 @@ function AuthModalInner({
   closeAuthModal: () => void;
   completeLogin: (user: UserProfile) => Promise<void>;
 }) {
+  const { openAccessGateModal, markLocked } = useAccessGate();
   const [step, setStep] = useState<"email" | "otp">("email");
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState<string | null>(null);
@@ -106,7 +108,17 @@ function AuthModalInner({
         email?: string;
         deliveryMode?: "resend" | "dev-console";
         error?: string;
+        code?: string;
       };
+      if (res.status === 401 && data.code === "PRIVATE_PREVIEW_LOCKED") {
+        markLocked();
+        closeAuthModal();
+        openAccessGateModal({
+          reason:
+            "Private Preview — verify your whitelisted email before signing in to Parsory.",
+        });
+        return;
+      }
       if (!res.ok) {
         setError(data.error || "Unable to send the verification code.");
         return;
@@ -150,7 +162,17 @@ function AuthModalInner({
         ok?: boolean;
         user?: UserProfile;
         error?: string;
+        code?: string;
       };
+      if (res.status === 401 && data.code === "PRIVATE_PREVIEW_LOCKED") {
+        markLocked();
+        closeAuthModal();
+        openAccessGateModal({
+          reason:
+            "Private Preview — verify your whitelisted email before signing in to Parsory.",
+        });
+        return;
+      }
       if (!res.ok || !data.user) {
         setError(data.error || "Invalid verification code.");
         setShakeKey((key) => key + 1);

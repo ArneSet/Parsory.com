@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { GatedLink } from "@/components/access/GatedLink";
 import { CodeSwitcher } from "@/components/docs/CodeSwitcher";
 import { DocsToc, type TocItem } from "@/components/docs/DocsToc";
 import { FIX_PACK_FILES } from "@/components/results/fix-pack";
@@ -286,10 +286,14 @@ echo "Agent Readability: $SCORE/100"
               ))}
             </dl>
             <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
-              <Link href="/dashboard?tab=api-keys" className={cn(PRIMARY_BUTTON, "h-11 px-5 text-sm")}>
+              <GatedLink
+                href="/dashboard?tab=api-keys"
+                reason="Private Preview — verify your whitelisted email to manage API keys."
+                className={cn(PRIMARY_BUTTON, "h-11 px-5 text-sm")}
+              >
                 Create an API key
                 <ArrowRight aria-hidden="true" className="h-4 w-4 transition-transform duration-200 group-hover/btn:translate-x-0.5" />
-              </Link>
+              </GatedLink>
               <p className="text-xs text-[#7D8597]">Keys are shown once and stored hashed.</p>
             </div>
             <div className="mt-8 lg:hidden">
