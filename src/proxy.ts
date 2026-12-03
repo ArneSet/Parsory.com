@@ -72,8 +72,9 @@ export function proxy(request: NextRequest) {
       return attachPreviewHeaders(failRes, true);
     }
 
-    // 2. Enforce gate on all non-exempt paths
-    if (!isAccessGateExemptPath(pathname)) {
+    // 2. Enforce gate on all non-exempt paths (public showcase & legal GETs stay reachable,
+    //    while all interactive app routes, mutations, and functional APIs remain locked)
+    if (!isAccessGateExemptPath(pathname, request.method)) {
       const cookieVal = request.cookies.get(ACCESS_GATE_COOKIE_NAME)?.value;
       const headerCode = request.headers.get(ACCESS_GATE_HEADER_NAME);
       const authorized =
@@ -82,16 +83,25 @@ export function proxy(request: NextRequest) {
 
       if (!authorized) {
         const acceptHeader = (request.headers.get("accept") ?? "").toLowerCase();
+        const isRscGet =
+          !pathname.startsWith("/api/") &&
+          (request.method === "GET" || request.method === "HEAD") &&
+          (request.headers.get("rsc") === "1" ||
+            request.headers.get("next-router-prefetch") === "1" ||
+            acceptHeader.includes("text/x-component"));
         const isApiOrNonHtml =
           pathname.startsWith("/api/") ||
           (request.method !== "GET" && request.method !== "HEAD") ||
-          (acceptHeader.length > 0 && !acceptHeader.includes("text/html"));
+          (!isRscGet &&
+            acceptHeader.length > 0 &&
+            !acceptHeader.includes("text/html") &&
+            !acceptHeader.includes("*/*"));
 
         if (isApiOrNonHtml) {
           const denied = NextResponse.json(
             {
               error:
-                "Private preview access required. Authenticate with an invite code at /access.",
+                "Private preview access required. Verify your whitelisted email at /access.",
               code: "PRIVATE_PREVIEW_LOCKED",
             },
             { status: 401 },

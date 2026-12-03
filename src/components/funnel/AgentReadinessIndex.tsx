@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { Check, X } from "lucide-react";
+import { GatedLink } from "@/components/access/GatedLink";
 import { clampScore, getScoreTier, SCORE_TIERS } from "@/components/score/score-tier";
 import { RelativeTime } from "@/components/ui/RelativeTime";
 import { rankPublicIndex, type PublicIndexEntry } from "./public-index";
@@ -130,12 +130,13 @@ export function AgentReadinessIndex({ entries }: { entries: PublicIndexEntry[] }
                     {String(index + 1).padStart(2, "0")}
                   </td>
                   <td className="min-w-0 py-4 pr-4 align-middle">
-                    <Link
+                    <GatedLink
                       href={`/domain/${encodeURIComponent(entry.normalizedDomain)}`}
+                      reason={`Private Preview — verify your whitelisted email to inspect the full report for ${entry.normalizedDomain}.`}
                       className="font-mono text-[14px] font-medium text-[#E6E9F5] outline-none transition-colors after:absolute after:inset-0 after:content-[''] group-hover:text-[#F5F6FA] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-[#6A5CFF]/80"
                     >
                       {entry.normalizedDomain}
-                    </Link>
+                    </GatedLink>
                     <span className="mt-1 block text-[12px] text-[#7D8597] md:hidden">
                       SSR <span className="font-mono tabular-nums">{ssr?.text ?? "—"}</span> · crawlers{" "}
                       <span className="font-mono tabular-nums">

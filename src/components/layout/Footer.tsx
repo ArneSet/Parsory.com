@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { GatedLink } from "@/components/access/GatedLink";
 import { ParsoryRibbonLogo } from "@/components/brand/ParsoryRibbonLogo";
 import { LEGAL_ENTITY } from "@/config/legal";
 
@@ -84,12 +85,13 @@ export function Footer() {
             </ul>
             {/* Mandatory § 312k BGB 1-click Kündigungsbutton without login */}
             <div className="mt-4">
-              <Link
+              <GatedLink
                 href="/kuendigen"
+                reason="Private Preview — verify your whitelisted email to open the cancellation form."
                 className="inline-flex min-h-11 items-center rounded-lg border border-white/[0.12] bg-[#101018] px-3.5 text-[12.5px] font-medium text-[#E6E9F5] outline-none transition-colors duration-150 hover:border-white/[0.24] hover:bg-[#15151F] hover:text-[#F5F6FA] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80 sm:min-h-9"
               >
                 Verträge hier kündigen / Cancel Subscription
-              </Link>
+              </GatedLink>
             </div>
           </nav>
         </div>

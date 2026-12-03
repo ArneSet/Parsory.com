@@ -71,27 +71,45 @@ describe("Private Beta Access Gate security", () => {
     expect(verifyAccessGateCookie(guestCookie, rotatedEnv)).toBe(false);
   });
 
-  it("keeps health, Stripe webhooks, robots, and statutory DE legal notices exempt while gating app/API routes", () => {
-    // Must stay exempt
-    expect(isAccessGateExemptPath("/api/health")).toBe(true);
-    expect(isAccessGateExemptPath("/api/webhooks/stripe")).toBe(true);
-    expect(isAccessGateExemptPath("/access")).toBe(true);
-    expect(isAccessGateExemptPath("/api/access/unlock")).toBe(true);
-    expect(isAccessGateExemptPath("/api/access/request-code")).toBe(true);
-    expect(isAccessGateExemptPath("/api/access/verify-code")).toBe(true);
-    expect(isAccessGateExemptPath("/robots.txt")).toBe(true);
-    expect(isAccessGateExemptPath("/impressum")).toBe(true);
-    expect(isAccessGateExemptPath("/datenschutz")).toBe(true);
-    expect(isAccessGateExemptPath("/brand/icons/favicon-32.png")).toBe(true);
-    expect(isAccessGateExemptPath("/_next/static/chunks/app.js")).toBe(true);
+  it("keeps public showcase, legal, health, and access routes readable while hard-locking functional pages and APIs", () => {
+    // Public read-only showcase & statutory legal pages stay readable on GET/HEAD
+    expect(isAccessGateExemptPath("/", "GET")).toBe(true);
+    expect(isAccessGateExemptPath("/", "HEAD")).toBe(true);
+    expect(isAccessGateExemptPath("/pricing", "GET")).toBe(true);
+    expect(isAccessGateExemptPath("/api-docs", "GET")).toBe(true);
+    expect(isAccessGateExemptPath("/api/health", "GET")).toBe(true);
+    expect(isAccessGateExemptPath("/access", "GET")).toBe(true);
+    expect(isAccessGateExemptPath("/robots.txt", "GET")).toBe(true);
+    expect(isAccessGateExemptPath("/impressum", "GET")).toBe(true);
+    expect(isAccessGateExemptPath("/datenschutz", "GET")).toBe(true);
+    expect(isAccessGateExemptPath("/agb", "GET")).toBe(true);
+    expect(isAccessGateExemptPath("/widerruf", "GET")).toBe(true);
+    expect(isAccessGateExemptPath("/brand/icons/favicon-32.png", "GET")).toBe(true);
+    expect(isAccessGateExemptPath("/_next/static/chunks/app.js", "GET")).toBe(true);
 
-    // Must remain protected
-    expect(isAccessGateExemptPath("/")).toBe(false);
-    expect(isAccessGateExemptPath("/pricing")).toBe(false);
-    expect(isAccessGateExemptPath("/dashboard")).toBe(false);
-    expect(isAccessGateExemptPath("/api/scan")).toBe(false);
-    expect(isAccessGateExemptPath("/api/v1/scan")).toBe(false);
-    expect(isAccessGateExemptPath("/api/billing/checkout")).toBe(false);
+    // Gate unlock + Stripe webhook mutations stay exempt
+    expect(isAccessGateExemptPath("/api/webhooks/stripe", "POST")).toBe(true);
+    expect(isAccessGateExemptPath("/api/access/unlock", "POST")).toBe(true);
+    expect(isAccessGateExemptPath("/api/access/request-code", "POST")).toBe(true);
+    expect(isAccessGateExemptPath("/api/access/verify-code", "POST")).toBe(true);
+
+    // Mutations to public showcase routes must still be blocked
+    expect(isAccessGateExemptPath("/", "POST")).toBe(false);
+    expect(isAccessGateExemptPath("/pricing", "POST")).toBe(false);
+
+    // All interactive app pages & functional APIs must remain hard-locked
+    expect(isAccessGateExemptPath("/dashboard", "GET")).toBe(false);
+    expect(isAccessGateExemptPath("/scan/123", "GET")).toBe(false);
+    expect(isAccessGateExemptPath("/domain/example.com", "GET")).toBe(false);
+    expect(isAccessGateExemptPath("/report/123", "GET")).toBe(false);
+    expect(isAccessGateExemptPath("/kuendigen", "GET")).toBe(false);
+    expect(isAccessGateExemptPath("/api/scan", "POST")).toBe(false);
+    expect(isAccessGateExemptPath("/api/v1/scan", "POST")).toBe(false);
+    expect(isAccessGateExemptPath("/api/auth/request-otp", "POST")).toBe(false);
+    expect(isAccessGateExemptPath("/api/auth/verify-otp", "POST")).toBe(false);
+    expect(isAccessGateExemptPath("/api/auth/me", "GET")).toBe(false);
+    expect(isAccessGateExemptPath("/api/billing/checkout", "POST")).toBe(false);
+    expect(isAccessGateExemptPath("/api/badge/example.com", "GET")).toBe(false);
   });
 
   it("prevents open redirects and redirect loops via sanitizeAccessNextPath", () => {

@@ -8,27 +8,37 @@ export const NOINDEX_ROBOTS_HEADER = "noindex, nofollow, noarchive";
 
 type EnvSource = Record<string, string | undefined>;
 
-const EXACT_EXEMPT_PATHS = new Set<string>([
+const READ_ONLY_EXEMPT_PATHS = new Set<string>([
+  "/",
+  "/pricing",
+  "/api-docs",
   "/api/health",
-  "/api/webhooks/stripe",
   "/access",
-  "/api/access/unlock",
-  "/api/access/lock",
-  "/api/access/request-code",
-  "/api/access/verify-code",
   "/robots.txt",
-  // Statutory German § 5 DDG & DSGVO notices remain reachable even behind a preview gate
+  // Statutory German § 5 DDG, DSGVO, PAngV & BGB notices remain reachable
   "/impressum",
   "/legal-notice",
   "/imprint",
   "/datenschutz",
   "/privacy",
+  "/agb",
+  "/terms",
+  "/widerruf",
+  "/withdrawal",
   // Static icons & manifest
   "/favicon.ico",
   "/favicon.svg",
   "/apple-touch-icon.png",
   "/safari-pinned-tab.svg",
   "/site.webmanifest",
+]);
+
+const MUTATION_EXEMPT_PATHS = new Set<string>([
+  "/api/webhooks/stripe",
+  "/api/access/unlock",
+  "/api/access/lock",
+  "/api/access/request-code",
+  "/api/access/verify-code",
 ]);
 
 const PREFIX_EXEMPT_PATHS = ["/_next/static/", "/_next/image/", "/brand/"] as const;
@@ -250,13 +260,26 @@ export function verifyAccessGateCookie(
   return false;
 }
 
-export function isAccessGateExemptPath(pathname: string): boolean {
+export function isAccessGateExemptPath(
+  pathname: string,
+  method = "GET",
+): boolean {
   const normalized =
     pathname.length > 1 && pathname.endsWith("/")
       ? pathname.slice(0, -1)
       : pathname;
 
-  if (EXACT_EXEMPT_PATHS.has(normalized)) {
+  if (MUTATION_EXEMPT_PATHS.has(normalized)) {
+    return true;
+  }
+
+  const upperMethod = method.toUpperCase();
+  const isReadMethod = upperMethod === "GET" || upperMethod === "HEAD";
+  if (!isReadMethod) {
+    return false;
+  }
+
+  if (READ_ONLY_EXEMPT_PATHS.has(normalized)) {
     return true;
   }
 
