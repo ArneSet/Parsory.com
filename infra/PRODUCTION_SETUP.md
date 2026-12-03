@@ -87,7 +87,8 @@ The rollout script automatically:
 - **Add a tester**: append their email (or `*@company.com`) to `ACCESS_GATE_ALLOWED_EMAILS` in `~/.parsory/.env.prod` and restart `web` (`docker compose --env-file ~/.parsory/.env.prod -f docker-compose.prod.yml up -d web`).
 - **How they enter**: they open `https://parsory.com` → enter their whitelisted email on `/access` → receive a single-use 6-digit code via Resend (valid 10 min, max 5 attempts; non-whitelisted emails receive no email and a neutral anti-enumeration response) → signed 30-day `HttpOnly` cookie!
 - **Revoke a single tester**: remove their email from `ACCESS_GATE_ALLOWED_EMAILS` and restart `web`. Their cookie is invalidated immediately while your own cookie remains valid.
-- **Automated CI smoke-test & emergency bypass**: keep 1 internal random code in `ACCESS_GATE_CODES` so `infra/scripts/smoke-test.sh` continues verifying `/` and the SSRF Shield automatically on every deploy.
+- **Automated CI smoke-test**: `infra/scripts/smoke-test.sh` automatically authenticates via a locally signed `v2` email-whitelist cookie (derived from `ACCESS_GATE_ALLOWED_EMAILS` + `SESSION_SECRET` in `.env.prod`) or an optional `ACCESS_GATE_CODES` fallback, so email-whitelist-only private preview requires no static passcode.
+- **GitHub `production` environment**: configure `ACCESS_GATE_ENABLED=true` and `STRIPE_ALLOW_TEST_IN_PRIVATE_PROD=true` (while using Stripe Sandbox) as Environment Variables, and `ACCESS_GATE_ALLOWED_EMAILS` as an Environment Secret. Unset GitHub vars/secrets will not overwrite existing values in `~/.parsory/.env.prod`.
 
 ---
 

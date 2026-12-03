@@ -11,6 +11,22 @@ export PATH="/usr/local/bin:/opt/homebrew/bin:/Applications/Docker.app/Contents/
 ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT_DIR"
 
+# Prevent empty or stale parent shell exports from shadowing --env-file during rollback.
+unset \
+  RESEND_API_KEY \
+  PARSORY_FROM_EMAIL \
+  STRIPE_SECRET_KEY \
+  NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY \
+  STRIPE_WEBHOOK_SECRET \
+  STRIPE_PRICE_AUDIT_PASS \
+  STRIPE_PRICE_PRO_MONTHLY \
+  STRIPE_ALLOW_TEST_IN_PRIVATE_PROD \
+  NEXT_PUBLIC_VAT_ID \
+  PUBLIC_VAT_ID \
+  ACCESS_GATE_ENABLED \
+  ACCESS_GATE_ALLOWED_EMAILS \
+  ACCESS_GATE_CODES
+
 ENV_NAME="${1:-staging}"
 case "$ENV_NAME" in
   staging)

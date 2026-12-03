@@ -10,10 +10,15 @@ ENV_FILE="${2:-}"
 
 GATE_ENABLED="${ACCESS_GATE_ENABLED:-false}"
 GATE_CODE=""
+GATE_COOKIE=""
 
 if [ -n "$ENV_FILE" ] && [ -f "$ENV_FILE" ]; then
   GATE_META="$(python3 - "$ENV_FILE" <<'PY'
-import pathlib, re, sys
+import base64, hashlib, hmac, pathlib, re, sys
+
+def b64url(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
 p = pathlib.Path(sys.argv[1])
 vals = {}
 for raw in p.read_text(encoding="utf-8").splitlines():
@@ -22,15 +27,44 @@ for raw in p.read_text(encoding="utf-8").splitlines():
         continue
     k, v = line.split("=", 1)
     vals[k.strip()] = v.strip().strip('"').strip("'")
+
 enabled = vals.get("ACCESS_GATE_ENABLED", "false").lower() == "true"
 codes = [c.strip() for c in re.split(r"[,;\n\r]+", vals.get("ACCESS_GATE_CODES", "")) if len(c.strip()) >= 6]
 first_code = codes[0] if codes else ""
+
+probe_email = ""
+for part in re.split(r"[,;\n\r]+", vals.get("ACCESS_GATE_ALLOWED_EMAILS", "")):
+    entry = part.strip().lower()
+    if not entry:
+        continue
+    if re.fullmatch(r"\*@[a-z0-9.-]+\.[a-z]{2,}", entry):
+        probe_email = f"smoke@{entry[2:]}"
+        break
+    if re.fullmatch(r"[^\s@]+@[a-z0-9.-]+\.[a-z]{2,}", entry):
+        probe_email = entry
+        break
+
+session_secret = vals.get("SESSION_SECRET", "").strip()
+gate_cookie = ""
+if probe_email and session_secret:
+    encoded = b64url(probe_email.encode("utf-8"))
+    sig = b64url(
+        hmac.new(
+            session_secret.encode("utf-8"),
+            f"parsory-preview-email-v2:{probe_email}".encode("utf-8"),
+            hashlib.sha256,
+        ).digest()
+    )
+    gate_cookie = f"v2.{encoded}.{sig}"
+
 print("true" if enabled else "false")
 print(first_code)
+print(gate_cookie)
 PY
 )"
   GATE_ENABLED="$(printf '%s\n' "$GATE_META" | sed -n '1p')"
   GATE_CODE="$(printf '%s\n' "$GATE_META" | sed -n '2p')"
+  GATE_COOKIE="$(printf '%s\n' "$GATE_META" | sed -n '3p')"
 elif [ -n "${ACCESS_GATE_CODES:-}" ]; then
   GATE_CODE="$(printf '%s' "${ACCESS_GATE_CODES}" | awk -F'[,;]' '{gsub(/^[ \t]+|[ \t]+$/, "", $1); print $1}')"
 fi
@@ -55,7 +89,9 @@ if [ "$HEALTH_OK" != "true" ]; then
 fi
 
 curl_auth() {
-  if [ "$GATE_ENABLED" = "true" ] && [ -n "$GATE_CODE" ]; then
+  if [ "$GATE_ENABLED" = "true" ] && [ -n "$GATE_COOKIE" ]; then
+    curl -H "Cookie: parsory_preview_access=${GATE_COOKIE}" "$@"
+  elif [ "$GATE_ENABLED" = "true" ] && [ -n "$GATE_CODE" ]; then
     curl -H "x-parsory-access-code: ${GATE_CODE}" "$@"
   else
     curl "$@"
@@ -68,6 +104,12 @@ if [ "$GATE_ENABLED" = "true" ]; then
   LOCKED_HTML_CODE="$(curl -s -o /dev/null -w '%{http_code}' -H 'Accept: text/html' --max-time 10 "${BASE_URL}/")"
   if [ "$LOCKED_HTML_CODE" != "307" ]; then
     echo "ERROR: Expected HTTP 307 redirect to /access for unauthenticated HTML GET /, got ${LOCKED_HTML_CODE}" >&2
+    exit 1
+  fi
+
+  ACCESS_PAGE_CODE="$(curl -s -o /dev/null -w '%{http_code}' -H 'Accept: text/html' --max-time 10 "${BASE_URL}/access")"
+  if [ "$ACCESS_PAGE_CODE" != "200" ]; then
+    echo "ERROR: Expected HTTP 200 on /access gate page, got ${ACCESS_PAGE_CODE}" >&2
     exit 1
   fi
 
@@ -89,10 +131,10 @@ if [ "$GATE_ENABLED" = "true" ]; then
     exit 1
   fi
 
-  echo "[smoke] Outsider lockout, robots Disallow, and statutory /impressum verified."
+  echo "[smoke] Outsider lockout, /access gate, robots Disallow, and statutory /impressum verified."
 
-  if [ -z "$GATE_CODE" ]; then
-    echo "ERROR: ACCESS_GATE_ENABLED=true but no valid invite code was available to run authenticated smoke checks." >&2
+  if [ -z "$GATE_COOKIE" ] && [ -z "$GATE_CODE" ]; then
+    echo "ERROR: ACCESS_GATE_ENABLED=true but neither ACCESS_GATE_ALLOWED_EMAILS (+ SESSION_SECRET) nor ACCESS_GATE_CODES was available to run authenticated smoke checks." >&2
     exit 1
   fi
 fi

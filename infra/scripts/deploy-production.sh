@@ -107,7 +107,15 @@ sync_env_secret() {
   fi
   python3 - ".env.prod" "$key" "$val" <<'PY'
 import pathlib, sys
-env_path, key, val = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+env_path, key, raw_val = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+list_keys = {"ACCESS_GATE_ALLOWED_EMAILS", "ACCESS_GATE_CODES"}
+if key in list_keys:
+    parts = [p.strip() for p in raw_val.replace("\r", "\n").splitlines() if p.strip()]
+    val = ",".join(parts)
+else:
+    val = raw_val.replace("\r", "").replace("\n", "").strip()
+if not val:
+    sys.exit(0)
 lines = env_path.read_text(encoding="utf-8").splitlines()
 updated = False
 out = []
@@ -139,6 +147,24 @@ sync_env_secret "ACCESS_GATE_CODES" "${ACCESS_GATE_CODES:-}"
 
 safe_copy_env .env.prod "$PERSIST_ENV_DIR/.env.prod"
 chmod 600 .env.prod "$PERSIST_ENV_DIR/.env.prod"
+
+# Clear synced app variables from the shell environment so empty CI exports
+# (unset GitHub Actions vars/secrets exported as "") cannot shadow
+# --env-file .env.prod during Docker Compose interpolation or rollback.
+unset \
+  RESEND_API_KEY \
+  PARSORY_FROM_EMAIL \
+  STRIPE_SECRET_KEY \
+  NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY \
+  STRIPE_WEBHOOK_SECRET \
+  STRIPE_PRICE_AUDIT_PASS \
+  STRIPE_PRICE_PRO_MONTHLY \
+  STRIPE_ALLOW_TEST_IN_PRIVATE_PROD \
+  NEXT_PUBLIC_VAT_ID \
+  PUBLIC_VAT_ID \
+  ACCESS_GATE_ENABLED \
+  ACCESS_GATE_ALLOWED_EMAILS \
+  ACCESS_GATE_CODES
 
 if [ "$INIT_ONLY" = "true" ]; then
   echo "[deploy-prod] --init-only complete. Review and edit $PERSIST_ENV_DIR/.env.prod before deploying."
@@ -177,13 +203,17 @@ echo "2/4 Rolling out Production containers (Web + Playwright Worker + Postgres 
 if [ -n "${WEB_IMAGE:-}" ] && [ -n "${WORKER_IMAGE:-}" ]; then
   docker compose --env-file .env.prod -f "$COMPOSE_FILE" pull
   if ! docker compose --env-file .env.prod -f "$COMPOSE_FILE" up -d --no-build --remove-orphans; then
-    echo "ERROR: Production startup failed; triggering rollback..." >&2
+    echo "ERROR: Production startup failed; last parsory-web-prod logs:" >&2
+    docker logs --tail 40 parsory-web-prod 2>&1 || true
+    echo "ERROR: Triggering rollback..." >&2
     bash infra/scripts/rollback.sh production || true
     exit 1
   fi
 else
   if ! docker compose --env-file .env.prod -f "$COMPOSE_FILE" up -d --build --remove-orphans; then
-    echo "ERROR: Production build/startup failed; triggering rollback..." >&2
+    echo "ERROR: Production build/startup failed; last parsory-web-prod logs:" >&2
+    docker logs --tail 40 parsory-web-prod 2>&1 || true
+    echo "ERROR: Triggering rollback..." >&2
     bash infra/scripts/rollback.sh production || true
     exit 1
   fi
