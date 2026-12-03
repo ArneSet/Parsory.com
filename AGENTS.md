@@ -1,48 +1,49 @@
-# AGENTS.md — Operational Rules & Phase 2 UI Handoff Contract for Parsory.com
+# AGENTS.md — Product North Star, Operational Rules & Launch Guardrails for Parsory.com
 
-## 1. Mission & Brand Architecture
-- **Product**: **Parsory** (`https://parsory.com` — *"The Sensory Layer for the Agentic Web."* / *"Machine perception, made visible."* / *"Parse. Perceive. Understand."*)
-- **Publisher Footer**: `Parsory.com — An Orchspire Product`
-- **Core Stack**:
-  - Next.js 16 App Router (TypeScript strict, Tailwind CSS v4)
+## 1. Product North Star — The Bridge to the Agentic OS & Generative UI
+- **Core Premise:** *"If my AI agent cannot perceive, operate, and transact with your service, I don't want your service."*
+- **The Shift We Build For:** The interface of the future is ambient and agent-mediated — smart glasses (OpenAI, Meta, Google), voice assistants, and personal AI agents (Claude, ChatGPT, Microsoft Copilot) dynamically synthesize **Generative UI** tailored to each individual human in the exact moment they want to understand, compare, or buy.
+- **Parsory's Mission:** **Parsory** (`https://parsory.com` — *"The Sensory Layer for the Agentic Web."* / *"Machine perception, made visible."* / *"Parse. Perceive. Understand."*) is **not** a vanity SEO linter. Parsory acts as the **bridge layer between any website/application and the Generative UI of the future** — analyzing and transforming websites and applications into **Agent-Ready Headless Services** with ease (few clicks, transparent euros) so businesses remain visible, operable, and transactable inside the Operating System / Models of the future.
+- **Developer Credibility Standard:** We hand Parsory to real developers and founders. Every score, diagnostic, DOM diff, `llms.txt`, Schema.org blueprint, MCP/OpenAPI manifest, and Fix-Pack artifact MUST be deterministic, transparent, technically defensible, and genuinely actionable — zero AI-slop SaaS fluff, zero opaque black-box scoring.
+- **Dogfooding & Real Pilot Validation:**
+  - `Parsory.com` itself MUST operate as an exemplary headless, agent-native service (`Accept: text/markdown`, `/llms.txt`, `/llms-full.txt`, `/.well-known/mcp.json`, `/openapi.json`, valid Schema.org JSON-LD, high-contrast obsidian precision UI).
+  - **`SocialNoob.com`** (Orchspire's sibling product) serves as our first real end-to-end pilot customer to prove and refine the full *Scan → Diagnose → Transform → Agent-Operable* loop before broad public launch.
+- **Publisher Footer:** `Parsory.com — An Orchspire Product`
+
+## 2. Core Stack & Autonomous Operations
+- **Stack:**
+  - Next.js 16 App Router (`src/proxy.ts` middleware convention, TypeScript strict, Tailwind CSS v4, locally self-hosted `.woff2` fonts via `next/font/local`)
   - PostgreSQL 16 + Drizzle ORM (`src/db/schema.ts`, migrations in `drizzle/`)
   - Redis 7 + BullMQ (`src/lib/queue.ts`, `src/lib/redis.ts`)
   - Dedicated Playwright ARM64/AMD64 Worker (`src/worker/index.ts`, `Dockerfile.worker`)
-  - Passwordless 6-Digit OTP Auth via Resend (`src/lib/auth/*`, `src/app/api/auth/*`)
+  - Passwordless 6-Digit OTP Auth & Transactional Mail via Resend (`src/lib/auth/*`, `src/app/api/auth/*`)
+  - Stripe Direct Monetization (`src/lib/billing/*`, `src/app/api/billing/*`, `src/app/api/webhooks/stripe`)
+- **High-Autonomy Operations Principle:** Every customer-facing operational flow (self-serve Stripe Billing Portal, GoBD/§ 19 UStG PDF invoices, self-serve § 312k BGB cancellation, automated troubleshooting, and autonomous support handling on `service@parsory.com`) MUST maximize automation and minimize manual founder intervention.
 
-## 2. Phase 2 Handoff Contract (Claude Fable 5.2 — Sensory UI & Three.js)
-**DO NOT MODIFY** during Phase 2 UI upgrades:
-- `src/app/api/**` (all REST, SSE, Fix-Pack ZIP, Badge, Auth, Projects, API Keys routes)
-- `src/db/**` & `drizzle/**`
-- `src/lib/security/**`, `src/lib/scanner/**`, `src/lib/auth/**`, `src/lib/redis.ts`, `src/lib/queue.ts`
-- `src/worker/**`
-- `Dockerfile`, `Dockerfile.worker`, `docker-compose.*.yml`, `infra/**`, `.github/workflows/**`
+## 3. 2026 German/EU Legal, Pricing & Stripe Guardrails
+- **Statutory Citations (Late-2026 Baseline — ZERO Repealed Laws):**
+  - Cite **`§ 5 DDG`** (NEVER `§ 5 TMG`), **`§ 18 Abs. 2 MStV`** (NEVER `§ 55 RStV`), **`§ 25 TDDDG`** + **`DSGVO`** (NEVER `TTDSG`), **`§ 36 VSBG`** (NEVER include the abolished EU ODR link `ec.europa.eu/consumers/odr`), **`§ 19 UStG`**, **`§§ 312g, 355, 356 Abs. 4/5 BGB`**, **`§ 312j Abs. 3 BGB`**, and **`§ 312k BGB`**.
+  - **NEVER** publish a personal German *Steuernummer* (only optional `§ 27a UStG` VAT ID via `NEXT_PUBLIC_VAT_ID` once issued by BZSt).
+  - Product UI stays crisp English; all statutory legal pages (`/impressum`, `/datenschutz`, `/agb`, `/widerruf` + EN aliases) stay bilingual DE/EN with German marked as *rechtsverbindliche Fassung*.
+- **PAngV Exact Price Parity:** UI, `PreCheckoutModal`, legal texts, JSON-LD, `/llms*.txt`, and Stripe prices MUST match to the exact cent (`0 €` Free Tier, **`8,99 €`** Deep Audit Pass one-time / 5 credits, **`18,95 € / month`** Pro Continuous).
+- **Stripe Mode Isolation:**
+  - Staging uses **strictly** `STRIPE_*_SANDBOX` keys (`sk_test_` / `pk_test_`); `deploy-staging.sh` refuses `sk_live_` / `pk_live_`.
+  - Production allows `sk_test_` **only** when BOTH `ACCESS_GATE_ENABLED=true` AND `STRIPE_ALLOW_TEST_IN_PRIVATE_PROD=true`. Public launch (`ACCESS_GATE_ENABLED=false`) hard-blocks `sk_test_` via `/api/health` (`503`).
 
-**SAFE TO UPGRADE & REPLACE IN PHASE 2**:
-- `src/components/brand/ParsoryRibbonLogo.tsx` & `ApertureSpinner.tsx`
-- `src/components/scanner/HeroScanner.tsx` (`data-phase2-slot="hero-command-scanner"`) — backed by `useScanLauncher()`
-- `src/components/scanner/SensoryLayersStorySection.tsx` (`data-phase2-slot="sensory-scroll-story"`) — drop-in mount point for `@react-three/fiber` + GSAP ScrollTrigger 5-Layer Glass Stack (`Perceive -> Parse -> Structure -> Extract -> Understand`)
-- `src/components/results/ScanResultsView.tsx` (`data-phase2-slot="scan-results-view"`), `DomTreeExplorer.tsx`, `MachineOutputTabs.tsx`, `BadgeEmbedCard.tsx`
-- `src/components/layout/TopNavbar.tsx`, `AuthModal.tsx`, `Footer.tsx`
-- `src/components/dashboard/DashboardClient.tsx`
-
-**Shared Contracts**:
-- Types: `src/types/scan.ts`
-- Hooks: `src/hooks/useScanLauncher.ts`, `src/hooks/useScanStream.ts`, `src/hooks/useAuthModal.ts`
-- CSS Design Tokens (`src/app/globals.css`): `--bg-obsidian` (`#0B0B12`), `--bg-slate` (`#131320`), `--bg-elevated` (`#1A1A2E`), `--brand-indigo` (`#6A5CFF`), `--brand-aurora` (`#A855F7`), `--brand-ember` (`#FF8A3D`), `--signal-mint` (`#34D399`), `--signal-danger` (`#F43F5E`), `--text-mist` (`#E6E9F5`), `--text-graphite` (`#9BA3B3`).
-
-## 3. Mac mini M4 Coexistence Matrix (Strict Zero-Collision Ports)
+## 4. Mac mini M4 Coexistence Matrix (Strict Zero-Collision Ports)
 | Project | Local Dev | Staging Loopback | Tailscale HTTPS | Production Loopback | Containers |
 |---|---|---|---|---|---|
 | `CandleHarvest.com` | `:8000` / `:5173` | `127.0.0.1:8081` | `:8449` | `127.0.0.1:8080` | `candleharvest-*` |
 | `SocialNoob.com` | `:8020` / `:5174` | `127.0.0.1:8091` | `:8091` | `127.0.0.1:8090` | `socialnoob-*` |
 | `Guildshire.com` / `Servermigo.com` | `:5175` | `127.0.0.1:8101` | `:8445` | `127.0.0.1:8100` | `guildshire-*` |
-| **`Parsory.com`** | **`127.0.0.1:3010`** (PG `:5442`, Redis `:6389`) | **`127.0.0.1:8111`** (`staging.parsory.com`) | **`:8446`** | **`127.0.0.1:8110`** (`parsory.com`) | **`parsory-*`** |
+| **`Parsory.com`** | **`127.0.0.1:3010`** (PG `:5442`, Redis `:6389`) | **`127.0.0.1:8111`** (`staging.parsory.com`) | **`:8446`** | **`127.0.0.1:8110`** (`parsory.com` via Cloudflare Tunnel) | **`parsory-*`** |
 
-## 4. Security Non-Negotiables
+## 5. Security, Infrastructure & Git Non-Negotiables
 - `src/lib/security/ssrf-guard.ts` MUST stay active on every HTTP fetch, 3xx redirect hop, and Playwright sub-request (`context.route`).
 - Worker container runs strictly non-root (`pwuser`) with `no-new-privileges:true` on isolated bridge networks (`parsory-staging-net` / `parsory-prod-net`).
-- Anonymous scans ALWAYS work without login; anonymous scans automatically link via `parsory_anon_token` when the user completes 6-digit OTP verification.
+- Private Preview Access Gate (`src/lib/security/access-gate.ts`): uses Email Whitelist (`ACCESS_GATE_ALLOWED_EMAILS`) + 6-digit Resend OTP with anti-enumeration and instant per-email cookie revocation; `/api/health`, `/api/webhooks/stripe`, public showcase pages (`/` / `/pricing` / `/api-docs`), and statutory legal notices remain reachable while interactive actions/APIs stay hard-locked.
+- Anonymous scans ALWAYS work without login (when not behind private preview gate); anonymous scans link automatically via `parsory_anon_token` upon 6-digit OTP verification.
+- **Git & Script Discipline:** Never commit directly to `staging` or `main` (`feat/*` → `staging` → `main`). Never commit `.env`, secrets, or local media files. Keep `infra/scripts/*.sh` pure Unix LF and macOS Bash 3.2 compatible (avoid empty array expansion under `set -u`).
 
 <!-- BEGIN:nextjs-agent-rules -->
 
