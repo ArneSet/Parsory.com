@@ -41,6 +41,8 @@ describe("2026 German/EU Statutory Legal Compliance", () => {
     expect(legalDocs).toContain("§ 19 UStG");
     expect(legalDocs).toContain("§ 356 Abs. 4");
     expect(legalDocs).toContain("§ 312k BGB");
+    expect(legalDocs).toContain("§§ 327–327u BGB");
+    expect(legalDocs).toContain("99,0 %");
     expect(combined).toContain("Berliner Beauftragte für Datenschutz und Informationsfreiheit");
 
     // Repealed statutes & abolished EU ODR platform strictly absent

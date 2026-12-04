@@ -3,6 +3,8 @@ import { LEGAL_ENTITY } from "@/config/legal";
 import type { PaidTier } from "@/types/scan";
 
 export const AUDIT_PASS_CREDITS_GRANT = 5;
+export const FREE_MAX_MONITORED_DOMAINS = 1;
+export const PRO_MAX_MONITORED_DOMAINS = 5;
 
 export interface PlanDefinition {
   id: "free" | PaidTier;
@@ -52,9 +54,9 @@ export const COMMERCIAL_PLANS: readonly PlanDefinition[] = [
     ctaLabel: "Get Deep Audit Pass",
     features: [
       "5 full deep-scan unlocks on your account",
-      "Downloadable 4-file Fix-Pack ZIP per unlocked report",
-      "Tailored /llms.txt & Schema.org JSON-LD blueprints",
-      "Copy-paste AI-IDE remediation prompts & robots patches",
+      "Downloadable SHA-256 verified Fix-Pack ZIP per unlocked report",
+      "Full llms.txt & Raw JSON copy + Schema.org JSON-LD blueprints",
+      "All check remediation playbooks, AI-IDE prompt & robots patch",
       "Automatic GoBD / § 19 UStG PDF invoice via Stripe",
     ],
   },
@@ -72,9 +74,9 @@ export const COMMERCIAL_PLANS: readonly PlanDefinition[] = [
     ctaLabel: "Start Pro Continuous",
     features: [
       "Unlimited deep scans & Fix-Pack ZIP downloads",
-      "Multi-domain workspace & continuous tracking",
-      "Programmatic API keys (POST /api/v1/scan) for CI gates",
-      "Higher rate limits & private scan support",
+      "Up to 5 continuously monitored domains (weekly drift checks)",
+      "Programmatic API keys (POST /api/v1/scan) for CI/CD gates",
+      "Priority rate limits & private scan support",
       "1-click Stripe Billing Portal & § 312k BGB cancellation",
     ],
   },

@@ -36,6 +36,25 @@ export interface ScanCheck {
   status: CheckStatus;
   summary: string;
   fixHint: string;
+  /** True when the detailed fix playbook is redacted server-side for free viewers. */
+  fixLocked?: boolean;
+}
+
+export interface FixPackManifestEntry {
+  filename: string;
+  purpose: string;
+  bytes: number;
+}
+
+export interface ReportAccessState {
+  unlocked: boolean;
+  /** Single highest-impact check whose fixHint stays open for free as competence proof. */
+  freePreviewFixId: string | null;
+  lockedFixCount: number;
+  llmsPreviewLineCount: number;
+  llmsTotalLines: number;
+  llmsTotalBytes: number;
+  kitManifest: FixPackManifestEntry[];
 }
 
 export interface MetadataChecks {
@@ -151,6 +170,7 @@ export interface ScanResult {
   generatedLlmsTxt: string | null;
   isPublic: boolean;
   deepUnlocked?: boolean;
+  reportAccess?: ReportAccessState;
   createdAt: string;
   completedAt: string | null;
 }

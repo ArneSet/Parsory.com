@@ -19,13 +19,16 @@
 
 ## Pricing (EUR — Final Prices Pursuant to § 19 UStG, No VAT Charged)
 - **Free Tier (`0 €`)**: Instant public URL readiness score and core surface findings. Zero login required, IP rate-limited.
-- **Deep Audit Pass (`8.99 €` one-time payment)**: Grants 5 deep-scan credits unlocking full diagnostic reports, remediation prompts, and Fix-Pack ZIP downloads (`llms.txt`, JSON-LD, `robots.txt` patch, AI-IDE Fix Prompt). No subscription.
-- **Pro Continuous (`18.95 € / month`)**: Unlimited deep scans, Fix-Pack downloads, continuous multi-domain workspace monitoring, and programmatic CI/CD API access. Cancellable monthly.
+- **Deep Audit Pass (`8.99 €` one-time payment)**: Grants 5 deep-scan credits unlocking full diagnostic playbooks, copyable `llms.txt` / Raw JSON, and SHA-256 verified Fix-Pack ZIP downloads (`llms.txt`, JSON-LD, `robots.txt` patch, AI-IDE Fix Prompt, `MANIFEST.sha256`). No subscription.
+- **Pro Continuous (`18.95 € / month`)**: Unlimited deep scans & Fix-Pack downloads, up to 5 continuously monitored domains (weekly drift checks), and programmatic CI/CD API keys (`POST /api/v1/scan`). Cancellable monthly.
 
 ## Core Routes
 - [Scanner Home](https://parsory.com/)
 - [Pricing & Plans](https://parsory.com/pricing)
+- [Product Roadmap (2026–2028)](https://parsory.com/roadmap)
 - [Developer API Documentation](https://parsory.com/api-docs)
+- [Live System Status](https://parsory.com/status)
+- [Security Policy (RFC 9116)](https://parsory.com/.well-known/security.txt)
 - [Impressum / Legal Notice](https://parsory.com/impressum)
 - [Datenschutz / Privacy Policy](https://parsory.com/datenschutz)
 - [AGB / Terms of Service](https://parsory.com/agb)

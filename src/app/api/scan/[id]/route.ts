@@ -7,6 +7,10 @@ import {
   getAnonToken,
   getCurrentUser,
 } from "@/lib/auth/session";
+import {
+  hasDeepReportAccess,
+  redactScanResultForViewer,
+} from "@/lib/billing/entitlements";
 import { mapScanRowToResult } from "@/lib/utils/scan-mapper";
 
 const UUID_REGEX =
@@ -30,12 +34,14 @@ export async function GET(
       return NextResponse.json({ error: "Scan not found." }, { status: 404 });
     }
 
+    const [user, anonToken, apiAuth] = await Promise.all([
+      getCurrentUser(),
+      getAnonToken(),
+      authenticateApiKey(request),
+    ]);
+    const callerUser = user ?? apiAuth?.user ?? null;
+
     if (!row.isPublic) {
-      const [user, anonToken, apiAuth] = await Promise.all([
-        getCurrentUser(),
-        getAnonToken(),
-        authenticateApiKey(request),
-      ]);
       const isOwner =
         (user && row.userId === user.id) ||
         (apiAuth && row.userId === apiAuth.user.id) ||
@@ -45,7 +51,10 @@ export async function GET(
       }
     }
 
-    return NextResponse.json({ scan: mapScanRowToResult(row) });
+    const unlocked = hasDeepReportAccess(callerUser, row);
+    return NextResponse.json({
+      scan: redactScanResultForViewer(mapScanRowToResult(row), unlocked),
+    });
   } catch (err) {
     console.error("[api/scan/[id] GET] Error:", err);
     return NextResponse.json(

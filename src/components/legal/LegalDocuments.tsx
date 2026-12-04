@@ -522,12 +522,12 @@ export function TermsDe() {
           </li>
           <li>
             <strong>Pro Continuous (18,95 € / Monat):</strong> Monatliches Abonnement mit
-            unbegrenzten Deep-Scans, Fix-Pack-Downloads, Multi-Domain-Workspace, Monitoring und
-            programmatischem API-/CI-Zugang. Das Abonnement läuft auf unbestimmte Zeit im
-            monatlichen Abrechnungszyklus und ist jederzeit zum Ende des laufenden
-            Abrechnungszeitraums kündbar — sowohl über das Stripe-Kundenportal im Dashboard als
-            auch ohne Login über unseren gesetzlichen Kündigungsbutton unter{" "}
-            <Link href="/kuendigen">/kuendigen</Link> (§ 312k BGB).
+            unbegrenzten Deep-Scans, Fix-Pack-Downloads, bis zu <strong>5 überwachten Domains</strong>{" "}
+            (wöchentliches Drift-Monitoring) sowie programmatischem CI/CD-API-Zugang. Das
+            Abonnement läuft auf unbestimmte Zeit im monatlichen Abrechnungszyklus und ist jederzeit
+            zum Ende des laufenden Abrechnungszeitraums kündbar — sowohl über das
+            Stripe-Kundenportal im Dashboard als auch ohne Login über unseren gesetzlichen
+            Kündigungsbutton unter <Link href="/kuendigen">/kuendigen</Link> (§ 312k BGB).
           </li>
         </ul>
       </section>
@@ -574,7 +574,36 @@ export function TermsDe() {
       </section>
 
       <section className="space-y-3">
-        <h2>5. Haftungsbeschränkung und technischer Diagnose-Hinweis</h2>
+        <h2>5. Verfügbarkeit, Service-Level-Ziel &amp; Gewährleistung (§§ 327 ff. BGB)</h2>
+        <p>
+          <strong>Verfügbarkeit:</strong> Wir betreiben Parsory mit einer angestrebten
+          Verfügbarkeit von <strong>99,0 % im Jahresmittel</strong> (gemessen am Live-Status unter{" "}
+          <Link href="/status">/status</Link>). Hiervon ausgenommen sind angekündigte
+          Wartungsfenster, sicherheitskritische Updates sowie Störungen, die außerhalb unseres
+          Einflussbereichs liegen (insbesondere höhere Gewalt oder Ausfälle vorgelagerter
+          Drittanbieter wie Cloudflare, Stripe, Resend oder der jeweils gescannten Ziel-Server).
+          Eine verschuldensunabhängige Garantie oder Vertragsstrafe wird nicht vereinbart.
+        </p>
+        <p>
+          <strong>Gewährleistung (Mängelhaftung):</strong> Für Verbraucher gelten die gesetzlichen
+          Vorschriften zur Mängelhaftung und Aktualisierungspflicht für digitale Produkte (
+          <strong>§§ 327–327u BGB</strong>). Gegenüber Unternehmern (§ 14 BGB) beträgt die
+          Verjährungsfrist für Mängelansprüche 12 Monate ab Bereitstellung; wir leisten zunächst
+          Nacherfüllung nach unserer Wahl.
+        </p>
+        <p>
+          <strong>Prüfpflicht für generierte Dateien:</strong> Alle durch Parsory erzeugten
+          Fix-Pack-Artefakte (insbesondere <code>llms.txt</code>, <code>schema-org.jsonld</code>,{" "}
+          <code>robots-ai-patch.txt</code>, <code>AI_IDE_FIX_PROMPT.md</code> sowie künftige
+          Middleware-/MCP-Dateien) werden mit kryptografischen SHA-256-Prüfsummen (
+          <code>MANIFEST.sha256</code>) bereitgestellt. Sie dienen als technische
+          Implementierungsvorlagen und sind vor dem Einsatz in produktiven Kundenumgebungen
+          eigenverantwortlich in einer Test-/Staging-Umgebung zu prüfen.
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2>6. Haftungsbeschränkung und technischer Diagnose-Hinweis</h2>
         <p>
           Wir haften unbeschränkt für Schäden aus der Verletzung des Lebens, des Körpers oder der
           Gesundheit, bei Vorsatz und grober Fahrlässigkeit, bei arglistigem Verschweigen eines
@@ -598,7 +627,7 @@ export function TermsDe() {
       </section>
 
       <section className="space-y-3">
-        <h2>6. Widerrufsrecht für Verbraucher</h2>
+        <h2>7. Widerrufsrecht für Verbraucher</h2>
         <p>
           Verbrauchern steht grundsätzlich ein gesetzliches Widerrufsrecht zu. Einzelheiten sowie die
           Voraussetzungen für das vorzeitige Erlöschen bei sofortiger Bereitstellung digitaler
@@ -608,7 +637,7 @@ export function TermsDe() {
       </section>
 
       <section className="space-y-3">
-        <h2>7. Anwendbares Recht, Gerichtsstand und Streitbeilegung (§ 36 VSBG)</h2>
+        <h2>8. Anwendbares Recht, Gerichtsstand und Streitbeilegung (§ 36 VSBG)</h2>
         <p>
           Es gilt das Recht der Bundesrepublik Deutschland unter Ausschluss des UN-Kaufrechts
           (CISG). Bei Verbrauchern mit gewöhnlichem Aufenthalt in einem anderen EU-Mitgliedstaat
@@ -664,10 +693,11 @@ export function TermsEn() {
           </li>
           <li>
             <strong>Pro Continuous (18.95 € / month):</strong> Monthly recurring subscription with
-            unlimited deep scans, Fix-Pack downloads, multi-domain workspace monitoring, and API/CI
-            access. Cancellable at any time effective at the end of the current billing period via
-            the Stripe Customer Portal or without logging in at{" "}
-            <Link href="/cancel-subscription">/cancel-subscription</Link> (§ 312k BGB).
+            unlimited deep scans, Fix-Pack downloads, up to <strong>5 monitored domains</strong>{" "}
+            (weekly drift monitoring), and programmatic CI/CD API access. Cancellable at any time
+            effective at the end of the current billing period via the Stripe Customer Portal or
+            without logging in at <Link href="/cancel-subscription">/cancel-subscription</Link> (§
+            312k BGB).
           </li>
         </ul>
       </section>
@@ -692,7 +722,31 @@ export function TermsEn() {
       </section>
 
       <section className="space-y-3">
-        <h2>5. Limitation of Liability &amp; Diagnostic Disclaimer</h2>
+        <h2>5. Service Availability Target &amp; Digital Product Warranty (§§ 327 ff. BGB)</h2>
+        <p>
+          <strong>Availability:</strong> Parsory targets an annual average service availability of{" "}
+          <strong>99.0%</strong> (live telemetry at <Link href="/status">/status</Link>), excluding
+          scheduled maintenance windows, security patches, force majeure, and upstream third-party
+          outages (e.g., Cloudflare, Stripe, Resend, or scanned target hosts). No strict liquidated
+          damages SLA applies to self-serve plans.
+        </p>
+        <p>
+          <strong>Statutory Warranty:</strong> Consumers retain full statutory warranty and update
+          rights for digital products under <strong>§§ 327–327u BGB</strong>. For business customers
+          (<em>Unternehmer</em>, § 14 BGB), warranty claims expire after 12 months and follow
+          subsequent performance (<em>Nacherfüllung</em>).
+        </p>
+        <p>
+          <strong>Review Duty for Generated Artifacts:</strong> Generated Fix-Pack files (
+          <code>llms.txt</code>, <code>schema-org.jsonld</code>, <code>robots-ai-patch.txt</code>,{" "}
+          <code>AI_IDE_FIX_PROMPT.md</code>, verified via <code>MANIFEST.sha256</code>) are
+          engineering templates and must be reviewed by the customer in staging before production
+          deployment.
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2>6. Limitation of Liability &amp; Diagnostic Disclaimer</h2>
         <p>
           We are liable without limitation for intent (<em>Vorsatz</em>), gross negligence (
           <em>grobe Fahrlässigkeit</em>), injury to life, body, or health, fraudulent concealment,
@@ -709,7 +763,7 @@ export function TermsEn() {
       </section>
 
       <section className="space-y-3">
-        <h2>6. Consumer Right of Withdrawal</h2>
+        <h2>7. Consumer Right of Withdrawal</h2>
         <p>
           Consumers have a statutory 14-day right of withdrawal, subject to premature expiry upon
           immediate digital execution with express consumer consent (§ 356(4)/(5) BGB). See our{" "}
@@ -718,7 +772,7 @@ export function TermsEn() {
       </section>
 
       <section className="space-y-3">
-        <h2>7. Governing Law, Venue &amp; Dispute Resolution (§ 36 VSBG)</h2>
+        <h2>8. Governing Law, Venue &amp; Dispute Resolution (§ 36 VSBG)</h2>
         <p>
           German law applies excluding the CISG, preserving mandatory consumer protection laws of
           your EU country of residence (Art. 6 Rome I Regulation). Exclusive place of jurisdiction

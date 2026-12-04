@@ -221,6 +221,18 @@ describe("Private Beta Access Gate security", () => {
     expect(pySnippet).toBeDefined();
     if (!pySnippet) return;
 
+    const pythonBin = (() => {
+      for (const candidate of ["python3", "python"]) {
+        try {
+          execFileSync(candidate, ["--version"], { stdio: "ignore" });
+          return candidate;
+        } catch {
+          // try next candidate
+        }
+      }
+      return "python3";
+    })();
+
     const workDir = mkdtempSync(path.join(tmpdir(), "parsory-smoke-test-"));
     try {
       const exactEnvFile = path.join(workDir, ".env.exact");
@@ -236,10 +248,10 @@ describe("Private Beta Access Gate security", () => {
       );
 
       const [enabled = "", code = "", cookie = ""] = execFileSync(
-        "python3",
+        pythonBin,
         ["-c", pySnippet, exactEnvFile],
         { encoding: "utf8" },
-      ).split("\n");
+      ).split(/\r?\n/);
 
       expect(enabled).toBe("true");
       expect(code).toBe("");
@@ -263,10 +275,10 @@ describe("Private Beta Access Gate security", () => {
       );
 
       const [, , wildcardCookie = ""] = execFileSync(
-        "python3",
+        pythonBin,
         ["-c", pySnippet, wildcardEnvFile],
         { encoding: "utf8" },
-      ).split("\n");
+      ).split(/\r?\n/);
 
       expect(wildcardCookie.startsWith("v2.")).toBe(true);
       expect(

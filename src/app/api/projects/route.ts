@@ -4,6 +4,10 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { projects, scans } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/session";
+import {
+  FREE_MAX_MONITORED_DOMAINS,
+  PRO_MAX_MONITORED_DOMAINS,
+} from "@/lib/billing/plans";
 import { assertSafeUrl, SsrfBlockedError } from "@/lib/security/ssrf-guard";
 import { normalizeTargetUrl } from "@/lib/utils/url";
 
@@ -140,14 +144,18 @@ export async function POST(request: Request) {
       )
       .limit(1);
 
+    const effectiveFrequency =
+      user.plan === "pro" ? parsed.data.scanFrequency : "manual";
+
     let row = existing[0];
     if (row) {
       const updated = await db
         .update(projects)
         .set({
           rootUrl: normalized.targetUrl,
-          scanFrequency: parsed.data.scanFrequency,
-          alertEmailEnabled: parsed.data.alertEmailEnabled,
+          scanFrequency: effectiveFrequency,
+          alertEmailEnabled:
+            user.plan === "pro" ? parsed.data.alertEmailEnabled : false,
           lastScanId: lastScanId ?? row.lastScanId,
           lastScore: lastScore ?? row.lastScore,
         })
@@ -155,14 +163,38 @@ export async function POST(request: Request) {
         .returning();
       row = updated[0]!;
     } else {
+      const userProjects = await db
+        .select({ id: projects.id })
+        .from(projects)
+        .where(eq(projects.userId, user.id));
+
+      const maxDomains =
+        user.plan === "pro"
+          ? PRO_MAX_MONITORED_DOMAINS
+          : FREE_MAX_MONITORED_DOMAINS;
+
+      if (userProjects.length >= maxDomains) {
+        return NextResponse.json(
+          {
+            error:
+              user.plan === "pro"
+                ? `Pro Continuous includes up to ${PRO_MAX_MONITORED_DOMAINS} monitored domains. Remove an existing domain or contact service@parsory.com for Agency capacity.`
+                : `Free accounts can track ${FREE_MAX_MONITORED_DOMAINS} domain. Upgrade to Pro Continuous (18.95 €/month) to continuously monitor up to ${PRO_MAX_MONITORED_DOMAINS} domains.`,
+            code: user.plan === "pro" ? "PLAN_LIMIT_REACHED" : "PAYMENT_REQUIRED",
+          },
+          { status: 402 },
+        );
+      }
+
       const inserted = await db
         .insert(projects)
         .values({
           userId: user.id,
           domain: normalized.normalizedDomain,
           rootUrl: normalized.targetUrl,
-          scanFrequency: parsed.data.scanFrequency,
-          alertEmailEnabled: parsed.data.alertEmailEnabled,
+          scanFrequency: effectiveFrequency,
+          alertEmailEnabled:
+            user.plan === "pro" ? parsed.data.alertEmailEnabled : false,
           lastScanId,
           lastScore,
         })

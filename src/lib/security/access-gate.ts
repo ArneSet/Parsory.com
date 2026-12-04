@@ -11,10 +11,13 @@ type EnvSource = Record<string, string | undefined>;
 const READ_ONLY_EXEMPT_PATHS = new Set<string>([
   "/",
   "/pricing",
+  "/roadmap",
+  "/status",
   "/api-docs",
   "/api/health",
   "/access",
   "/robots.txt",
+  "/.well-known/security.txt",
   // Statutory German § 5 DDG, DSGVO, PAngV & BGB notices remain reachable
   "/impressum",
   "/legal-notice",
