@@ -527,8 +527,10 @@ export function TermsDe() {
           <li>
             <strong>Pro Continuous (18,95 € / Monat):</strong> Monatliches Abonnement mit
             unbegrenzten Deep-Scans, Headless-Kit-Downloads, bis zu <strong>5 überwachten Domains</strong>{" "}
-            (wöchentliches Drift-Monitoring), programmatischem CI/CD-API-Zugang sowie Pro Remote MCP
-            Server (<code>POST /api/mcp</code>). Das Abonnement läuft auf unbestimmte Zeit im monatlichen Abrechnungszyklus und ist jederzeit
+            (wöchentliches Drift-Monitoring inkl. gehosteter Live-MCP-Surface unter{" "}
+            <code>/api/surface/&lt;domain&gt;/mcp</code>, <code>llms.txt</code> &amp; Server Card),
+            programmatischem CI/CD-API-Zugang sowie Pro Remote MCP Server (<code>POST /api/mcp</code>).
+            Das Abonnement läuft auf unbestimmte Zeit im monatlichen Abrechnungszyklus und ist jederzeit
             zum Ende des laufenden Abrechnungszeitraums kündbar — sowohl über das
             Stripe-Kundenportal im Dashboard als auch ohne Login über unseren gesetzlichen
             Kündigungsbutton unter <Link href="/kuendigen">/kuendigen</Link> (§ 312k BGB).
@@ -698,7 +700,9 @@ export function TermsEn() {
           <li>
             <strong>Pro Continuous (18.95 € / month):</strong> Monthly recurring subscription with
             unlimited deep scans, Headless Kit downloads, up to <strong>5 monitored domains</strong>{" "}
-            (weekly drift monitoring), programmatic CI/CD API access, and Pro Remote MCP Server (
+            (weekly drift monitoring including Hosted Live MCP Surfaces at{" "}
+            <code>/api/surface/&lt;domain&gt;/mcp</code>, hosted <code>llms.txt</code> &amp; Server
+            Card), programmatic CI/CD API access, and Pro Remote MCP Server (
             <code>POST /api/mcp</code>). Cancellable at any time
             effective at the end of the current billing period via the Stripe Customer Portal or
             without logging in at <Link href="/cancel-subscription">/cancel-subscription</Link> (§

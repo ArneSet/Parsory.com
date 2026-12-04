@@ -2,9 +2,9 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/server-card.json",
   "serverInfo": {
     "name": "parsory",
-    "title": "Parsory Headless & Agentic Web Scanner",
+    "title": "Parsory Headless Surface Compiler & Hosted MCP Layer",
     "version": "1.1.0",
-    "description": "Deterministic Dual-Fetch (Raw HTTP vs. Headless Chromium) Agent-Readability scanner, Open Agent-Web Protocol auditor, and 10-file host-agnostic Headless Transformation Kit generator."
+    "description": "Compiles any public website into a live hosted MCP server (/api/surface/<domain>/mcp), Dual-Fetch Raw HTTP vs. Chromium diagnostics, Open Agent-Web Protocol checks, and a 10-file host-agnostic Headless Transformation Kit."
   },
   "transport": {
     "type": "streamable-http",

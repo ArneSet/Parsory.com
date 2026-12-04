@@ -1,11 +1,12 @@
-# Parsory — The Sensory Layer for the Agentic Web
+# Parsory — The Headless Surface Compiler & Sensory Layer
 
-> Machine perception, made visible. Parsory audits how AI crawlers and agents parse, perceive, and operate on any public URL using Dual-Fetch (Raw HTTP vs. sandboxed Headless Chromium), Open Agent-Web Protocol checks (`Content-Signal`, RFC 8288 `Link` headers, MCP Server Card, RFC 9727 API Catalog, Agent Skills), 3-pillar scoring, and host-agnostic 10-file Headless Transformation Kits.
+> Compile any website into a live, callable MCP server and host-agnostic Headless Agent Surface — without rebuilding your human storefront or locking into a CDN.
 
 ## Overview
 - Canonical URL: https://parsory.com
 - Publisher: Parsory.com — An Orchspire Product (Arne Setkewitz, Einzelunternehmen, Berlin, Germany)
 - Contact: service@parsory.com
+- Live Showcase Hosted Domain MCP Surface: https://parsory.com/api/surface/parsory.com/mcp
 - Full Machine Documentation: https://parsory.com/llms-full.txt
 - OpenAPI Specification: https://parsory.com/openapi.json
 - RFC 9727 API Catalog: https://parsory.com/.well-known/api-catalog

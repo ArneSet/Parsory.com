@@ -25,9 +25,11 @@ Every scan produces a reproducible 0–100 Agent Readability score across five c
 All prices are final EUR prices pursuant to German Small Business Regulation (`§ 19 UStG` — no VAT charged):
 - **Free Tier (`0 €`)**: Instant public URL scan with 3-pillar scores, telemetry ribbon, SSR retention check, crawler policy matrix, 1 complete top-blocker fix, and 5-line `llms.txt` teaser. No signup required.
 - **Deep Audit Pass (`8.99 €` One-Time)**: Credits 3 full report unlocks on your account — includes downloadable 10-file host-agnostic Headless Transformation Kit ZIP (`llms.txt`, `llms-full.txt`, `well-known-mcp-server-card.json`, `well-known-api-catalog.json`, `mcp-server-starter.ts`, `markdown-middleware.ts`, `schema-org.jsonld`, `robots-ai-patch.txt`, `AI_IDE_FIX_PROMPT.md`, `MANIFEST.sha256`).
-- **Pro Continuous (`18.95 € / month`)**: Up to 5 continuously monitored domains on any host (weekly drift checks), unlimited deep scans & Headless Kit downloads, CI/CD API keys (`Authorization: Bearer prs_live_...`), and Pro Native Remote MCP Server (`POST /api/mcp`). Cancel anytime via Stripe Customer Portal or without login at `https://parsory.com/kuendigen` (`§ 312k BGB`).
+- **Pro Continuous (`18.95 € / month`)**: Instant **Hosted Live MCP Server** (`/api/surface/<domain>/mcp`) and auto-synced hosted `/llms.txt`, Server Card & RFC 9727 API Catalog for up to 5 monitored domains on any host (weekly drift checks), unlimited deep scans & Headless Kit downloads, CI/CD API keys (`Authorization: Bearer prs_live_...`), and Pro Native Remote MCP Server (`POST /api/mcp`). Cancel anytime via Stripe Customer Portal or without login at `https://parsory.com/kuendigen` (`§ 312k BGB`).
 
-## 3. Developer API, Remote MCP & Badges
+## 3. Developer API, Hosted Domain Surfaces, Remote MCP & Badges
+- `POST https://parsory.com/api/surface/{domain}/mcp`: Live Hosted Domain MCP Server (4 read-only tools: `get_overview`, `get_pricing`, `list_sections`, `search_content`) for Pro-monitored domains (live showcase: `https://parsory.com/api/surface/parsory.com/mcp`).
+- `GET https://parsory.com/api/surface/{domain}/{llms.txt|llms-full.txt|server-card.json|api-catalog}`: Live hosted Headless Surface artifacts for Pro-monitored domains.
 - `POST https://parsory.com/api/mcp`: Pro Native Remote MCP Server (JSON-RPC 2.0 Streamable HTTP) exposing `parsory_audit_url`, `parsory_get_report`, and `parsory_generate_headless_kit`.
 - `POST https://parsory.com/api/v1/scan`: Queue programmatic scan with `Authorization: Bearer prs_live_...` and JSON body `{"url": "https://example.com"}`.
 - `GET https://parsory.com/api/scan/{id}`: Retrieve full structured JSON scan report.
