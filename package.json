@@ -52,7 +52,7 @@
     "@types/react-dom": "^19.1.0",
     "@types/three": "^0.187.0",
     "drizzle-kit": "^0.31.11",
-    "eslint": "^9.25.0",
+    "eslint": "^10.16.0",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.8.3",
