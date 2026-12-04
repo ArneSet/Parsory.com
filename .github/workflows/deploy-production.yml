@@ -24,7 +24,7 @@ jobs:
       commit_sha: ${{ github.sha }}
     steps:
       - name: Checkout main commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Compute lowercase GHCR image repository names
         id: meta
@@ -89,7 +89,7 @@ jobs:
       packages: read
     steps:
       - name: Checkout exact production commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ needs.build-multiarch-images.outputs.commit_sha }}
 
