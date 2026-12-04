@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Lock } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import type { ScanCheck } from "@/types/scan";
 import { FIX_PACK_FILES } from "./fix-pack";
@@ -65,11 +65,19 @@ export function PerceptionBlockers({ blockers, isAuthenticated, downloading, onG
                 </span>
               </div>
               <h3 className="mt-2 text-[13px] font-medium leading-snug text-[#E6E9F5]">{check.label}</h3>
-              {check.fixHint && (
+              {check.fixLocked ? (
+                <p className="mt-1.5 flex items-start gap-1.5 text-xs leading-relaxed text-[#7D8597]">
+                  <Lock aria-hidden="true" className="mt-0.5 h-3 w-3 shrink-0 text-[#A9A1FF]" />
+                  <span>
+                    {check.summary.slice(0, 110)}
+                    {check.summary.length > 110 ? "…" : ""}
+                  </span>
+                </p>
+              ) : check.fixHint ? (
                 <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[#9BA3B3]" title={check.fixHint}>
                   {check.fixHint}
                 </p>
-              )}
+              ) : null}
             </li>
           );
         })}

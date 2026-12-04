@@ -9,7 +9,7 @@ import { useAccessGate } from "@/hooks/useAccessGate";
 import { useAuthModal } from "@/hooks/useAuthModal";
 import { cn } from "@/lib/utils/cn";
 
-type NavKey = "scanner" | "pricing" | "index" | "api-docs" | "dashboard";
+type NavKey = "scanner" | "pricing" | "roadmap" | "index" | "api-docs" | "dashboard";
 type WorkspaceTab = "projects" | "history" | "api-keys";
 
 interface NavItem {
@@ -22,6 +22,7 @@ interface NavItem {
 const NAV_ITEMS: readonly NavItem[] = [
   { key: "scanner", label: "Scanner", href: "/" },
   { key: "pricing", label: "Pricing", href: "/pricing" },
+  { key: "roadmap", label: "Roadmap", href: "/roadmap" },
   { key: "index", label: "Public Index", href: "/#public-index" },
   { key: "api-docs", label: "API Docs", href: "/api-docs" },
   { key: "dashboard", label: "Dashboard", href: "/dashboard", signedInOnly: true },
@@ -51,6 +52,7 @@ function resolveActiveNav(pathname: string): NavKey | null {
     return "scanner";
   }
   if (pathname === "/pricing" || pathname.startsWith("/pricing/")) return "pricing";
+  if (pathname === "/roadmap" || pathname.startsWith("/roadmap/")) return "roadmap";
   if (pathname === "/dashboard" || pathname.startsWith("/dashboard/")) return "dashboard";
   if (pathname === "/api-docs" || pathname.startsWith("/api-docs/")) return "api-docs";
   return null;

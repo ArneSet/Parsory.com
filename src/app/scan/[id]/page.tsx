@@ -5,6 +5,11 @@ import { eq } from "drizzle-orm";
 import { ScanResultsView } from "@/components/results/ScanResultsView";
 import { getDb } from "@/db";
 import { scans } from "@/db/schema";
+import { getCurrentUser } from "@/lib/auth/session";
+import {
+  hasDeepReportAccess,
+  redactScanResultForViewer,
+} from "@/lib/billing/entitlements";
 import { getPublicAppOrigin } from "@/lib/utils/public-origin";
 import { mapScanRowToResult } from "@/lib/utils/scan-mapper";
 
@@ -59,12 +64,15 @@ export default async function ScanPage({
     notFound();
   }
 
-  const row = await findScan(id);
+  const [row, user] = await Promise.all([findScan(id), getCurrentUser()]);
   if (!row) {
     notFound();
   }
 
+  const unlocked = hasDeepReportAccess(user, row);
+  const scan = redactScanResultForViewer(mapScanRowToResult(row), unlocked);
+
   // Keyed by scan id: a rescan navigates here with a new id and must never
   // inherit the previous scan's client state.
-  return <ScanResultsView key={row.id} initialScan={mapScanRowToResult(row)} publicOrigin={getPublicAppOrigin()} />;
+  return <ScanResultsView key={row.id} initialScan={scan} publicOrigin={getPublicAppOrigin()} />;
 }

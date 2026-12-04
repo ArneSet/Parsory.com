@@ -123,6 +123,11 @@ export function DashboardWorkspace({ user, publicOrigin }: { user: UserProfile; 
         body: JSON.stringify({ url, scanFrequency: "weekly", alertEmailEnabled: true }),
       });
       const data = (await res.json().catch(() => ({}))) as { project?: ProjectSummary; error?: string };
+      if (res.status === 402) {
+        setError(data.error || "Upgrade to Pro Continuous to monitor up to 5 domains.");
+        setCheckoutTier("pro_monthly");
+        return false;
+      }
       if (!res.ok || !data.project) throw new Error(data.error || "Unable to add domain.");
       const saved = data.project;
       setProjects((previous) => [saved, ...previous.filter((project) => project.id !== saved.id)]);
@@ -147,6 +152,12 @@ export function DashboardWorkspace({ user, publicOrigin }: { user: UserProfile; 
         credentials: "same-origin",
         body: JSON.stringify({ scanFrequency: nextFrequency }),
       });
+      if (res.status === 402) {
+        apply(project.scanFrequency);
+        setError("Automated weekly monitoring requires Pro Continuous (18.95 €/month).");
+        setCheckoutTier("pro_monthly");
+        return;
+      }
       if (!res.ok) throw new Error();
     } catch {
       apply(project.scanFrequency);
@@ -237,6 +248,11 @@ export function DashboardWorkspace({ user, publicOrigin }: { user: UserProfile; 
         plaintextKey?: string;
         error?: string;
       };
+      if (res.status === 402) {
+        setError(data.error || "Programmatic API keys require Pro Continuous (18.95 €/month).");
+        setCheckoutTier("pro_monthly");
+        return false;
+      }
       if (!res.ok || !data.apiKey) throw new Error(data.error || "Failed to generate API key.");
       const created = data.apiKey;
       setApiKeys((previous) => [created, ...previous]);
@@ -406,17 +422,47 @@ export function DashboardWorkspace({ user, publicOrigin }: { user: UserProfile; 
           />
         )}
         {activeTab === "history" && <HistoryTab scans={scans} loaded={loaded} onDownloadFixPack={downloadFixPack} />}
-        {activeTab === "api-keys" && (
-          <ApiKeysTab
-            apiKeys={apiKeys}
-            loaded={loaded}
-            apiOrigin={publicOrigin}
-            revealedKey={revealedKey}
-            onDismissRevealed={() => setRevealedKey(null)}
-            onCreate={createApiKey}
-            onRevoke={revokeApiKey}
-          />
-        )}
+        {activeTab === "api-keys" &&
+          (user.plan === "pro" ? (
+            <ApiKeysTab
+              apiKeys={apiKeys}
+              loaded={loaded}
+              apiOrigin={publicOrigin}
+              revealedKey={revealedKey}
+              onDismissRevealed={() => setRevealedKey(null)}
+              onCreate={createApiKey}
+              onRevoke={revokeApiKey}
+            />
+          ) : (
+            <section className="rounded-2xl border border-[#6A5CFF]/30 bg-[#101018] p-6 sm:p-8">
+              <p className={EYEBROW_CLASS}>Pro Continuous &middot; CI/CD &amp; Automation</p>
+              <h2 className="mt-2 font-display text-xl font-semibold tracking-[-0.02em] text-[#F5F6FA]">
+                Programmatic API Keys &amp; Automated Gates
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#9BA3B3]">
+                Generate scoped <code className="font-mono text-xs text-[#E6E9F5]">prs_live_...</code>{" "}
+                Bearer tokens to run deterministic Agent-Readability scans inside GitHub Actions,
+                CI pipelines, and the upcoming v1.1 Remote MCP Server — plus continuously monitor
+                up to 5 domains.
+              </p>
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setCheckoutTier("pro_monthly")}
+                  className={cn(PRIMARY_BUTTON, "h-11 px-5 text-sm")}
+                >
+                  <Sparkles aria-hidden="true" className="h-4 w-4" />
+                  Upgrade to Pro Continuous &middot; 18.95 €/mo
+                </button>
+                <Link href="/api-docs" className={cn(GHOST_BUTTON, "h-11 px-4 text-sm")}>
+                  Read API Docs
+                </Link>
+              </div>
+              <p className="mt-3 text-xs text-[#7D8597]">
+                Final price pursuant to § 19 UStG (0% VAT) &middot; Cancel anytime via Billing Portal or /kuendigen.
+              </p>
+            </section>
+          ))}
       </div>
 
       <PreCheckoutModal

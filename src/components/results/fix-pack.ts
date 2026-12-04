@@ -4,6 +4,7 @@ export const FIX_PACK_FILES = [
   "schema-org.jsonld",
   "robots-ai-patch.txt",
   "AI_IDE_FIX_PROMPT.md",
+  "MANIFEST.sha256",
 ] as const;
 
 export type FixPackDownloadResult =

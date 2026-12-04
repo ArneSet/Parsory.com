@@ -5,6 +5,11 @@ import { ScanResultsView } from "@/components/results/ScanResultsView";
 import { UnscannedDomainTrigger } from "@/components/results/UnscannedDomainTrigger";
 import { getDb } from "@/db";
 import { scans } from "@/db/schema";
+import { getCurrentUser } from "@/lib/auth/session";
+import {
+  hasDeepReportAccess,
+  redactScanResultForViewer,
+} from "@/lib/billing/entitlements";
 import { getPublicAppOrigin } from "@/lib/utils/public-origin";
 import { mapScanRowToResult } from "@/lib/utils/scan-mapper";
 import { isValidDomainSlug, normalizeDomain } from "@/lib/utils/url";
@@ -78,12 +83,18 @@ export default async function DomainReportRoute({
     notFound();
   }
 
-  const latest = await findLatestDomainScan(domain);
+  const [latest, user] = await Promise.all([
+    findLatestDomainScan(domain),
+    getCurrentUser(),
+  ]);
   if (!latest) {
     return <UnscannedDomainTrigger domain={domain} />;
   }
 
+  const unlocked = hasDeepReportAccess(user, latest);
+  const scan = redactScanResultForViewer(mapScanRowToResult(latest), unlocked);
+
   return (
-    <ScanResultsView key={latest.id} initialScan={mapScanRowToResult(latest)} publicOrigin={getPublicAppOrigin()} />
+    <ScanResultsView key={latest.id} initialScan={scan} publicOrigin={getPublicAppOrigin()} />
   );
 }

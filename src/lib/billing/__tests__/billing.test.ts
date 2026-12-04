@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import Stripe from "stripe";
-import { hasDeepReportAccess } from "@/lib/billing/entitlements";
+import {
+  hasDeepReportAccess,
+  redactScanResultForViewer,
+} from "@/lib/billing/entitlements";
+import {
+  buildFixPackFiles,
+  safeJsonLdStringify,
+} from "@/lib/scanner/fix-pack";
 import {
   buildCancellationConfirmationHtml,
   buildCancellationConfirmationText,
@@ -8,6 +15,8 @@ import {
 import {
   AUDIT_PASS_CREDITS_GRANT,
   COMMERCIAL_PLANS,
+  FREE_MAX_MONITORED_DOMAINS,
+  PRO_MAX_MONITORED_DOMAINS,
   cancellationRequestSchema,
   checkoutRequestSchema,
   getPaidPlanDefinition,
@@ -287,5 +296,105 @@ describe("Entitlement helper & PAngV exact price catalog", () => {
     expect(proMonthly.priceEur).toBe(18.95);
     expect(proMonthly.priceDisplay).toBe("18.95 €");
     expect(proMonthly.priceDisplayDe).toBe("18,95 €");
+    expect(FREE_MAX_MONITORED_DOMAINS).toBe(1);
+    expect(PRO_MAX_MONITORED_DOMAINS).toBe(5);
+  });
+
+  it("enforces Trust-Then-Lock server-side redaction & SHA-256 Fix-Pack integrity + script-tag escaping", () => {
+    const sampleScan = {
+      id: "11111111-1111-4111-8111-111111111111",
+      userId: null,
+      targetUrl: "https://example.com",
+      normalizedDomain: "example.com",
+      status: "completed" as const,
+      filterMode: "full" as const,
+      agentReadabilityScore: 62,
+      metadataIntegrityScore: 70,
+      nodeCount: 120,
+      durationMs: 1400,
+      errorMessage: null,
+      checks: [
+        {
+          id: "ssr_gap",
+          label: "SSR Content Availability",
+          category: "rendering" as const,
+          score: 2,
+          maxScore: 14,
+          status: "fail" as const,
+          summary: "Only 12% raw text.",
+          fixHint: "Enable SSR for hero and pricing.",
+        },
+        {
+          id: "llms_txt",
+          label: "Agent Manifest (/llms.txt)",
+          category: "discovery" as const,
+          score: 0,
+          maxScore: 12,
+          status: "fail" as const,
+          summary: "Missing /llms.txt",
+          fixHint: "Deploy generated /llms.txt to public root.",
+        },
+        {
+          id: "ai_policy",
+          label: "AI Crawler Policy",
+          category: "discovery" as const,
+          score: 12,
+          maxScore: 12,
+          status: "pass" as const,
+          summary: "All bots allowed.",
+          fixHint: "",
+        },
+      ],
+      metadataChecks: null,
+      domTree: null,
+      entities: [
+        {
+          type: "Organization" as const,
+          label: 'Evil </script><script>alert(1)</script>',
+          verified: false,
+        },
+      ],
+      contentSignals: null,
+      machineOutputJson: null,
+      generatedLlmsTxt: [
+        "# Example",
+        "> Summary line",
+        "## Overview",
+        "- Line 4",
+        "- Line 5",
+        "- SECRET LINE 6 PAID ONLY",
+        "- SECRET LINE 7 PAID ONLY",
+      ].join("\n"),
+      isPublic: true,
+      deepUnlocked: false,
+      createdAt: "2026-12-03T18:00:00.000Z",
+      completedAt: "2026-12-03T18:00:02.000Z",
+    };
+
+    const locked = redactScanResultForViewer(sampleScan, false);
+    expect(locked.reportAccess?.unlocked).toBe(false);
+    // Both ssr_gap and llms_txt lose 12 pts; first fail wins as free sample fix
+    expect(locked.reportAccess?.freePreviewFixId).toBe("ssr_gap");
+    expect(locked.reportAccess?.lockedFixCount).toBe(1);
+    expect(locked.checks?.[0]?.fixHint).toBe("Enable SSR for hero and pricing.");
+    expect(locked.checks?.[0]?.fixLocked).toBe(false);
+    expect(locked.checks?.[1]?.fixHint).toBe("");
+    expect(locked.checks?.[1]?.fixLocked).toBe(true);
+    expect(locked.generatedLlmsTxt).not.toContain("SECRET LINE 6");
+    expect(locked.reportAccess?.kitManifest.some((f) => f.filename === "MANIFEST.sha256")).toBe(true);
+
+    const unlocked = redactScanResultForViewer(sampleScan, true);
+    expect(unlocked.reportAccess?.unlocked).toBe(true);
+    expect(unlocked.checks?.[1]?.fixHint).toBe("Deploy generated /llms.txt to public root.");
+    expect(unlocked.generatedLlmsTxt).toContain("SECRET LINE 6 PAID ONLY");
+
+    const files = buildFixPackFiles(sampleScan);
+    const jsonLd = files.find((f) => f.filename === "schema-org.jsonld")?.content ?? "";
+    const manifest = files.find((f) => f.filename === "MANIFEST.sha256")?.content ?? "";
+    expect(jsonLd).not.toContain("</script>");
+    expect(jsonLd).toContain("\\u003c/script\\u003e");
+    expect(safeJsonLdStringify({ x: "</script>" })).not.toContain("</script>");
+    expect(manifest).toContain("llms.txt");
+    expect(manifest).toContain("schema-org.jsonld");
   });
 });

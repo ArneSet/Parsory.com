@@ -47,6 +47,9 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
         run: npm ci --no-audit --no-fund
 
+      - name: Production Dependency Security Audit (High/Critical)
+        run: npm audit --omit=dev --audit-level=high
+
       - name: TypeScript Strict Check
         run: npm run typecheck
 

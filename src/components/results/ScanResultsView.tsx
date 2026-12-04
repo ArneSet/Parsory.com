@@ -346,7 +346,12 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
   const policies = output?.aiCrawlerPolicy ?? [];
 
   const machineOutput = (
-    <MachineOutputTabs machineOutputJson={output} generatedLlmsTxt={scan.generatedLlmsTxt} />
+    <MachineOutputTabs
+      machineOutputJson={output}
+      generatedLlmsTxt={scan.generatedLlmsTxt}
+      reportAccess={scan.reportAccess}
+      onUnlock={(tier) => setCheckoutTier(tier)}
+    />
   );
   const crawlerPolicy = policies.length > 0 ? <CrawlerPolicyMatrix policies={policies} /> : null;
   const badge = <BadgeEmbedCard domain={scan.normalizedDomain} origin={publicOrigin} />;
@@ -507,7 +512,11 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
                 </div>
               </div>
               {crawlerPolicy}
-              <AuditBreakdown checks={scan.checks} />
+              <AuditBreakdown
+                checks={scan.checks}
+                freePreviewFixId={scan.reportAccess?.freePreviewFixId ?? null}
+                onUnlock={(tier) => setCheckoutTier(tier)}
+              />
               {badge}
             </>
           )}
@@ -519,6 +528,8 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
                 checks={scan.checks}
                 categories={LENS_CHECK_CATEGORIES.dom}
                 title="Semantics & rendering checks"
+                freePreviewFixId={scan.reportAccess?.freePreviewFixId ?? null}
+                onUnlock={(tier) => setCheckoutTier(tier)}
                 className="lg:col-span-5"
               />
             </div>

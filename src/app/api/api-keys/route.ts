@@ -54,6 +54,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    if (user.plan !== "pro") {
+      return NextResponse.json(
+        {
+          error:
+            "Programmatic CI/CD API keys require Pro Continuous (18.95 €/month).",
+          code: "PAYMENT_REQUIRED",
+        },
+        { status: 402 },
+      );
+    }
+
     const body = (await request.json().catch(() => null)) as unknown;
     const parsed = createKeySchema.safeParse(body);
     if (!parsed.success) {
