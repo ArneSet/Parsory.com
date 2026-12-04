@@ -276,10 +276,13 @@ describe("§ 312k BGB 2-step cancellation validation & receipt email", () => {
 });
 
 describe("Entitlement helper & PAngV exact price catalog", () => {
-  it("grants access to Pro users or unlocked scans, denies locked Free scans", () => {
-    expect(hasDeepReportAccess({ plan: "pro" }, { deepUnlocked: false })).toBe(true);
-    expect(hasDeepReportAccess({ plan: "free" }, { deepUnlocked: true })).toBe(true);
-    expect(hasDeepReportAccess({ plan: "free" }, { deepUnlocked: false })).toBe(false);
+  it("grants access to Pro users or owning unlocked scans, never leaks unlocked public scans to strangers", () => {
+    expect(hasDeepReportAccess({ id: "u-pro", plan: "pro" }, { userId: "u-other", deepUnlocked: false })).toBe(true);
+    expect(hasDeepReportAccess({ id: "u-1", plan: "free" }, { userId: "u-1", deepUnlocked: true })).toBe(true);
+    // Strangers (anonymous or other free accounts) MUST NOT see another user's unlocked scan
+    expect(hasDeepReportAccess(null, { userId: "u-1", deepUnlocked: true })).toBe(false);
+    expect(hasDeepReportAccess({ id: "u-2", plan: "free" }, { userId: "u-1", deepUnlocked: true })).toBe(false);
+    expect(hasDeepReportAccess({ id: "u-1", plan: "free" }, { userId: "u-1", deepUnlocked: false })).toBe(false);
     expect(hasDeepReportAccess(null, { deepUnlocked: false })).toBe(false);
     expect(vi.fn()).toBeDefined();
   });

@@ -93,7 +93,7 @@ Allow: /
     expect(cs.aiTrain).toBe("no");
 
     const rels = extractAgentLinkRelations(
-      '</.well-known/api-catalog>; rel="api-catalog", </llms.txt>; rel="describedby", </style.css>; rel="stylesheet"',
+      '</.well-known/api-catalog>; title="API, Catalog"; rel="api-catalog", <https://example.com/a,b/llms.txt>; rel="describedby", </style.css>; rel="stylesheet"',
     );
     expect(rels).toContain("api-catalog");
     expect(rels).toContain("describedby");

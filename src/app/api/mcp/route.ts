@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, or } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { scans } from "@/db/schema";
@@ -147,6 +147,7 @@ async function sleep(ms: number): Promise<void> {
 async function runAuditUrlTool(
   rawArgs: unknown,
   userId: string,
+  signal?: AbortSignal,
 ): Promise<ReturnType<typeof toolTextResult>> {
   const parsed = auditUrlArgsSchema.safeParse(rawArgs);
   if (!parsed.success) {
@@ -172,7 +173,7 @@ async function runAuditUrlTool(
 
   const db = getDb();
 
-  // Check 15-minute fresh cache unless forceFresh
+  // Check 15-minute fresh cache (SQL-enforced visibility guard: public or caller-owned)
   if (!parsed.data.forceFresh) {
     const recentRows = await db
       .select()
@@ -181,6 +182,7 @@ async function runAuditUrlTool(
         and(
           eq(scans.targetUrl, normalized.targetUrl),
           eq(scans.status, "completed"),
+          or(eq(scans.isPublic, true), eq(scans.userId, userId)),
         ),
       )
       .orderBy(desc(scans.completedAt))
@@ -191,7 +193,7 @@ async function runAuditUrlTool(
       ? Date.now() - new Date(recent.completedAt).getTime()
       : Infinity;
 
-    if (recent && ageMs < 15 * 60 * 1000 && (recent.isPublic || recent.userId === userId)) {
+    if (recent && ageMs < 15 * 60 * 1000) {
       const mapped = mapScanRowToResult({ ...recent, deepUnlocked: true });
       return toolTextResult({
         cached: true,
@@ -234,8 +236,9 @@ async function runAuditUrlTool(
 
   if (parsed.data.waitForCompletion) {
     const deadline = Date.now() + 12_000;
-    while (Date.now() < deadline) {
+    while (Date.now() < deadline && !signal?.aborted) {
       await sleep(1_000);
+      if (signal?.aborted) break;
       const [current] = await db
         .select()
         .from(scans)
@@ -433,6 +436,10 @@ export async function POST(request: Request) {
 
     const { id, method, params } = parsed.data;
 
+    if (method.startsWith("notifications/")) {
+      return new NextResponse(null, { status: 202 });
+    }
+
     switch (method) {
       case "initialize":
         return rpcResult(id, {
@@ -449,9 +456,6 @@ export async function POST(request: Request) {
             "Use parsory_audit_url to audit any public URL with Raw HTTP vs. Chromium rendering, parsory_get_report for full telemetry, and parsory_generate_headless_kit to output host-agnostic Agent-Readiness files.",
         });
 
-      case "notifications/initialized":
-        return NextResponse.json({ ok: true }, { status: 202 });
-
       case "ping":
         return rpcResult(id, {});
 
@@ -463,7 +467,10 @@ export async function POST(request: Request) {
         const toolArgs = params?.arguments ?? {};
 
         if (toolName === "parsory_audit_url") {
-          return rpcResult(id, await runAuditUrlTool(toolArgs, auth.user.id));
+          return rpcResult(
+            id,
+            await runAuditUrlTool(toolArgs, auth.user.id, request.signal),
+          );
         }
         if (toolName === "parsory_get_report") {
           return rpcResult(id, await runGetReportTool(toolArgs, auth.user.id));

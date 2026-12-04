@@ -97,6 +97,7 @@ describe("Pro Native Remote MCP Server (POST /api/mcp)", () => {
       ),
     );
     expect(notifRes.status).toBe(202);
+    expect(await notifRes.text()).toBe("");
 
     const pingRes = await POST(
       makeRpcRequest({ jsonrpc: "2.0", id: 2, method: "ping" }, "Bearer prs_live_pro"),

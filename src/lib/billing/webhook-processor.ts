@@ -278,14 +278,25 @@ export function createDrizzleWebhookStore(): WebhookStore {
         // If user purchased directly from a locked scan report, auto-unlock it immediately (consuming 1 of the 3 credits)
         if (params.unlockScanId && creditsToAdd > 0) {
           const [scanRow] = await tx
-            .select({ id: scans.id, deepUnlocked: scans.deepUnlocked })
+            .select({
+              id: scans.id,
+              userId: scans.userId,
+              deepUnlocked: scans.deepUnlocked,
+            })
             .from(scans)
             .where(eq(scans.id, params.unlockScanId))
             .limit(1);
-          if (scanRow && !scanRow.deepUnlocked) {
+          if (
+            scanRow &&
+            !scanRow.deepUnlocked &&
+            (scanRow.userId === null || scanRow.userId === targetUserId)
+          ) {
             await tx
               .update(scans)
-              .set({ deepUnlocked: true })
+              .set({
+                deepUnlocked: true,
+                ...(scanRow.userId === null ? { userId: targetUserId } : {}),
+              })
               .where(eq(scans.id, params.unlockScanId));
             creditsToAdd -= 1;
           }

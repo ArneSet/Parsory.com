@@ -98,13 +98,17 @@ const AGENT_LINK_REL_PATTERN =
   /^(?:api-catalog|service-doc|service-desc|describedby|llms|mcp|agent-skills|oauth-protected-resource|https:\/\/modelcontextprotocol\.io\/rel\/server-card)$/i;
 
 /**
- * Extracts RFC 8288 agent-relevant `rel` types from the HTTP `Link` header.
+ * Extracts RFC 8288 agent-relevant `rel` types from the HTTP `Link` header,
+ * safely handling commas inside `<uri>` targets and quoted parameter values.
  */
 export function extractAgentLinkRelations(linkHeader: string | undefined): string[] {
   if (!linkHeader || !linkHeader.trim()) return [];
   const found = new Set<string>();
 
-  for (const segment of linkHeader.split(",")) {
+  const entryPattern = /<[^>]+>(?:\s*;\s*(?:[^,"']+|"[^"]*")*)*/g;
+  const entries = linkHeader.match(entryPattern) ?? [];
+
+  for (const segment of entries) {
     const relMatch = /;\s*rel\s*=\s*(?:"([^"]+)"|([^\s;,]+))/i.exec(segment);
     if (!relMatch) continue;
     const rawRels = (relMatch[1] ?? relMatch[2] ?? "").trim();
