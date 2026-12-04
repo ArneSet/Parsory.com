@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import JSZip from "jszip";
-import { analyzeScannedDocument } from "../analyzer";
+import { analyzeScannedDocument, detectStack } from "../analyzer";
 import { renderParsoryBadgeSvg } from "../badge";
 import { buildSemanticDomTree } from "../dom-tree";
-import { generateFixPackZip } from "../fix-pack";
-import { evaluateRobotsAiPolicies } from "../robots-parser";
+import { extractAgentLinkRelations } from "../engine";
+import { buildHeadlessKitFiles, generateFixPackZip } from "../fix-pack";
+import {
+  evaluateRobotsAiPolicies,
+  parseContentSignalPolicy,
+} from "../robots-parser";
 import type { ParseStageOutput, PerceiveStageOutput } from "../types";
 import type { ScanResult } from "@/types/scan";
 
@@ -77,6 +81,23 @@ Allow: /
     expect(gpt?.allowed).toBe(false);
     expect(claude?.allowed).toBe(true);
     expect(perplexity?.allowed).toBe(true);
+  });
+
+  it("parses Content-Signal policies and RFC 8288 agent Link headers deterministically", () => {
+    const cs = parseContentSignalPolicy(
+      "User-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=no\nAllow: /\n",
+    );
+    expect(cs.present).toBe(true);
+    expect(cs.search).toBe("yes");
+    expect(cs.aiInput).toBe("yes");
+    expect(cs.aiTrain).toBe("no");
+
+    const rels = extractAgentLinkRelations(
+      '</.well-known/api-catalog>; rel="api-catalog", </llms.txt>; rel="describedby", </style.css>; rel="stylesheet"',
+    );
+    expect(rels).toContain("api-catalog");
+    expect(rels).toContain("describedby");
+    expect(rels).not.toContain("stylesheet");
   });
 });
 
@@ -169,13 +190,147 @@ describe("Deterministic Analyzer, Fix-Pack ZIP & Badge SVG", () => {
     };
 
     const { filename, buffer } = await generateFixPackZip(fakeScan);
-    expect(filename).toBe("parsory-fix-pack-example.com.zip");
+    expect(filename).toBe("parsory-headless-kit-example.com.zip");
 
     const loaded = await JSZip.loadAsync(buffer);
-    expect(loaded.file("llms.txt")).toBeTruthy();
-    expect(loaded.file("schema-org.jsonld")).toBeTruthy();
-    expect(loaded.file("robots-ai-patch.txt")).toBeTruthy();
-    expect(loaded.file("AI_IDE_FIX_PROMPT.md")).toBeTruthy();
+    const expectedFiles = [
+      "llms.txt",
+      "llms-full.txt",
+      "well-known-mcp-server-card.json",
+      "well-known-api-catalog.json",
+      "mcp-server-starter.ts",
+      "markdown-middleware.ts",
+      "schema-org.jsonld",
+      "robots-ai-patch.txt",
+      "AI_IDE_FIX_PROMPT.md",
+      "MANIFEST.sha256",
+    ];
+    for (const f of expectedFiles) {
+      expect(loaded.file(f), `missing ${f}`).toBeTruthy();
+    }
+
+    // Verify 3-pillar scores, open protocols & generativeUiPreview
+    expect(output.machineOutputJson.pillars?.perception).toBeGreaterThanOrEqual(85);
+    expect(output.machineOutputJson.pillars?.structure).toBeGreaterThanOrEqual(85);
+    expect(output.machineOutputJson.pillars?.operability).toBeGreaterThanOrEqual(65);
+    expect(output.machineOutputJson.generativeUiPreview?.after.suggestedTools.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("prevents code injection in generated MCP TypeScript & JSON-LD from hostile scraped strings", () => {
+    const hostilePayload = 'Evil "; process.exit(1); // </script><script>alert(1)</script>';
+    const fakeHostileScan: ScanResult = {
+      id: "00000000-0000-0000-0000-000000000099",
+      userId: null,
+      targetUrl: "https://hostile.example.com/",
+      normalizedDomain: "hostile.example.com",
+      status: "completed",
+      filterMode: "full",
+      agentReadabilityScore: 40,
+      metadataIntegrityScore: 40,
+      nodeCount: 25,
+      durationMs: 500,
+      errorMessage: null,
+      checks: [],
+      metadataChecks: null,
+      domTree: null,
+      entities: [{ type: "Organization", label: hostilePayload, verified: false }],
+      contentSignals: null,
+      machineOutputJson: {
+        parsoryVersion: "1.1.0",
+        scannedAt: new Date().toISOString(),
+        url: "https://hostile.example.com/",
+        domain: "hostile.example.com",
+        title: hostilePayload,
+        description: hostilePayload,
+        canonicalUrl: null,
+        language: "en",
+        scores: { agentReadability: 40, metadataIntegrity: 40 },
+        detectedStack: "nextjs",
+        signals: { textClarity: 50, structure: 50, semanticDensity: 50, actionability: 50 },
+        telemetry: {
+          ttfbMs: 200,
+          httpStatus: 200,
+          nodeCount: 25,
+          tokenEstimate: 100,
+          rawTextLength: 400,
+          renderedTextLength: 400,
+          ssrRetentionRatio: 1,
+          wafOrChallengeDetected: false,
+          supportsMarkdownAccept: false,
+          hasLlmsTxt: false,
+          hasLlmsFullTxt: false,
+          hasSitemapXml: false,
+          hasAgentManifest: false,
+        },
+        aiCrawlerPolicy: [],
+        entities: [],
+        schemaTypes: [],
+        headings: [{ level: 1, text: hostilePayload }],
+        keyLinks: [],
+        summaryExcerpt: hostilePayload,
+      },
+      generatedLlmsTxt: "# Hostile\n",
+      isPublic: true,
+      createdAt: new Date().toISOString(),
+      completedAt: new Date().toISOString(),
+    };
+
+    const files = buildHeadlessKitFiles(fakeHostileScan);
+    expect(files).toHaveLength(10);
+
+    const mcpTs = files.find((f) => f.filename === "mcp-server-starter.ts")?.content ?? "";
+    const middlewareTs = files.find((f) => f.filename === "markdown-middleware.ts")?.content ?? "";
+    const jsonLd = files.find((f) => f.filename === "schema-org.jsonld")?.content ?? "";
+
+    // Quotes inside hostile string MUST be JSON-escaped so it cannot break out of SITE_DATA literal
+    expect(mcpTs).toContain('\\"');
+    expect(mcpTs).not.toContain('\nprocess.exit(1)');
+    expect(middlewareTs).toContain("NextResponse");
+    expect(jsonLd).not.toContain("</script>");
+    expect(jsonLd).toContain("\\u003c/script\\u003e");
+  });
+
+  it("removes artificial Check #9 score inflation and detects stacks deterministically", () => {
+    expect(detectStack('<html><body><div id="__NEXT_DATA__"></div></body></html>', "", 0.9)).toBe("nextjs");
+    expect(detectStack('<html><body><div id="root"></div></body></html>', "<main>Loaded</main>", 0.05)).toBe("react-spa");
+    expect(detectStack('<script src="https://cdn.shopify.com/app.js"></script>', "", 0.9)).toBe("shopify");
+
+    const { domTree, totalNodes } = buildSemanticDomTree(RICH_HTML);
+    const sitemapOnlyParse: ParseStageOutput = {
+      requestedUrl: "https://plain.example.com/",
+      finalUrl: "https://plain.example.com/",
+      normalizedDomain: "plain.example.com",
+      httpStatus: 200,
+      ttfbMs: 150,
+      responseHeaders: {},
+      rawHtml: RICH_HTML,
+      rawTextLength: 420,
+      wafOrChallengeDetected: false,
+      supportsMarkdownAccept: false,
+      xRobotsTag: null,
+      robotsTxt: "User-agent: *\nAllow: /\n",
+      robotsPolicies: evaluateRobotsAiPolicies("User-agent: *\nAllow: /\n", "/"),
+      llmsTxt: null,
+      hasLlmsFullTxt: false,
+      hasSitemapXml: true,
+      hasMcpManifest: false,
+      hasOpenApiSpec: false,
+    };
+    const perceiveData: PerceiveStageOutput = {
+      renderedHtml: RICH_HTML,
+      renderedText: "Hydrated content.",
+      renderedTextLength: 420,
+      nodeCount: totalNodes,
+      domTree,
+      playwrightFallbackUsed: false,
+      blockedSubrequests: 0,
+    };
+
+    const output = analyzeScannedDocument(sitemapOnlyParse, perceiveData);
+    const check9 = output.checks.find((c) => c.id === "agent_discovery_files");
+    // Only sitemap.xml present -> strictly 2/6 (fail), no artificial +1 bonus!
+    expect(check9?.score).toBe(2);
+    expect(check9?.status).toBe("fail");
   });
 
   it("detects CSR empty-root traps when raw HTTP has near-zero text compared to hydrated DOM", () => {

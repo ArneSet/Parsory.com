@@ -292,6 +292,7 @@ describe("Entitlement helper & PAngV exact price catalog", () => {
     expect(auditPass.priceEur).toBe(8.99);
     expect(auditPass.priceDisplay).toBe("8.99 €");
     expect(auditPass.priceDisplayDe).toBe("8,99 €");
+    expect(AUDIT_PASS_CREDITS_GRANT).toBe(3);
 
     expect(proMonthly.priceEur).toBe(18.95);
     expect(proMonthly.priceDisplay).toBe("18.95 €");
@@ -381,7 +382,10 @@ describe("Entitlement helper & PAngV exact price catalog", () => {
     expect(locked.checks?.[1]?.fixHint).toBe("");
     expect(locked.checks?.[1]?.fixLocked).toBe(true);
     expect(locked.generatedLlmsTxt).not.toContain("SECRET LINE 6");
+    expect(locked.reportAccess?.kitManifest).toHaveLength(10);
     expect(locked.reportAccess?.kitManifest.some((f) => f.filename === "MANIFEST.sha256")).toBe(true);
+    expect(locked.reportAccess?.kitManifest.some((f) => f.filename === "mcp-server-starter.ts")).toBe(true);
+    expect(locked.reportAccess?.kitManifest.some((f) => f.filename === "well-known-mcp-server-card.json")).toBe(true);
 
     const unlocked = redactScanResultForViewer(sampleScan, true);
     expect(unlocked.reportAccess?.unlocked).toBe(true);

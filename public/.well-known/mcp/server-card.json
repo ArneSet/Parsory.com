@@ -1,0 +1,40 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/server-card.json",
+  "serverInfo": {
+    "name": "parsory",
+    "title": "Parsory Headless & Agentic Web Scanner",
+    "version": "1.1.0",
+    "description": "Deterministic Dual-Fetch (Raw HTTP vs. Headless Chromium) Agent-Readability scanner, Open Agent-Web Protocol auditor, and 10-file host-agnostic Headless Transformation Kit generator."
+  },
+  "transport": {
+    "type": "streamable-http",
+    "endpoint": "https://parsory.com/api/mcp"
+  },
+  "authentication": {
+    "required": true,
+    "schemes": ["bearer"],
+    "documentationUrl": "https://parsory.com/api-docs"
+  },
+  "capabilities": {
+    "tools": {
+      "listChanged": false
+    }
+  },
+  "tools": [
+    {
+      "name": "parsory_audit_url",
+      "description": "Queue and optionally wait for a deterministic Raw HTTP vs. Chromium Agent-Readability & Open-Protocol audit on any public URL."
+    },
+    {
+      "name": "parsory_get_report",
+      "description": "Retrieve full unlocked Parsory telemetry, 3-pillar scores, Open-Protocol matrix, and Generative-UI preview by scanId or domain."
+    },
+    {
+      "name": "parsory_generate_headless_kit",
+      "description": "Generate the complete 10-file host-agnostic Headless Transformation Kit (llms.txt, llms-full.txt, MCP Server Card, RFC 9727 API Catalog, MCP starter, Markdown/Link middleware, Schema.org JSON-LD, robots Content-Signal patch, AI-IDE prompt & SHA-256 manifest)."
+    }
+  ],
+  "documentationUrl": "https://parsory.com/api-docs",
+  "apiCatalogUrl": "https://parsory.com/.well-known/api-catalog",
+  "llmsTxtUrl": "https://parsory.com/llms.txt"
+}

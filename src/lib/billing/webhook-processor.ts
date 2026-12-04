@@ -275,7 +275,7 @@ export function createDrizzleWebhookStore(): WebhookStore {
       await db.transaction(async (tx) => {
         let creditsToAdd = params.credits;
 
-        // If user purchased directly from a locked scan report, auto-unlock it immediately (consuming 1 of the 5 credits)
+        // If user purchased directly from a locked scan report, auto-unlock it immediately (consuming 1 of the 3 credits)
         if (params.unlockScanId && creditsToAdd > 0) {
           const [scanRow] = await tx
             .select({ id: scans.id, deepUnlocked: scans.deepUnlocked })

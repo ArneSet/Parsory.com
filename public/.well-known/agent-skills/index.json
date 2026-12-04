@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schemas.agentskills.io/discovery/0.2.0/schema.json",
+  "skills": [
+    {
+      "name": "parsory-audit",
+      "type": "skill-md",
+      "description": "Audit any public website with Parsory's Dual-Fetch (Raw HTTP vs. Headless Chromium) perception engine and generate a host-agnostic 10-file Headless Transformation Kit.",
+      "url": "https://parsory.com/.well-known/agent-skills/parsory-audit/SKILL.md",
+      "digest": "sha256:9c7e928dd0b5d0ca4889fc9871b2f3d73d5760d9f1774eefaef57597aab7b258"
+    }
+  ]
+}

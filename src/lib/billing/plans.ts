@@ -2,7 +2,7 @@ import { z } from "zod";
 import { LEGAL_ENTITY } from "@/config/legal";
 import type { PaidTier } from "@/types/scan";
 
-export const AUDIT_PASS_CREDITS_GRANT = 5;
+export const AUDIT_PASS_CREDITS_GRANT = 3;
 export const FREE_MAX_MONITORED_DOMAINS = 1;
 export const PRO_MAX_MONITORED_DOMAINS = 5;
 
@@ -44,26 +44,26 @@ export const COMMERCIAL_PLANS: readonly PlanDefinition[] = [
   {
     id: "audit_pass",
     name: "Deep Audit Pass",
-    tagline: "One-time pack of 5 deep-scan credits. Zero recurring subscription.",
+    tagline: "One-time pack of 3 full Headless Transformation Kits. Zero subscription.",
     priceEur: 8.99,
     priceDisplay: "8.99 €",
     priceDisplayDe: "8,99 €",
-    billingLabel: "One-time payment · 5 credits",
-    billingLabelDe: "Einmalzahlung · 5 Deep-Scan-Credits",
+    billingLabel: "One-time payment · 3 unlocks",
+    billingLabelDe: "Einmalzahlung · 3 Deep-Scan-Credits",
     stripeMode: "payment",
     ctaLabel: "Get Deep Audit Pass",
     features: [
-      "5 full deep-scan unlocks on your account",
-      "Downloadable SHA-256 verified Fix-Pack ZIP per unlocked report",
-      "Full llms.txt & Raw JSON copy + Schema.org JSON-LD blueprints",
-      "All check remediation playbooks, AI-IDE prompt & robots patch",
+      "3 full report unlocks on your account (2.99 € / domain)",
+      "10-file host-agnostic Headless Transformation Kit ZIP (SHA-256 verified)",
+      "MCP Server Card, RFC 9727 API Catalog, Markdown/Link middleware & MCP starter",
+      "Full llms.txt, llms-full.txt, Raw JSON copy & all remediation playbooks",
       "Automatic GoBD / § 19 UStG PDF invoice via Stripe",
     ],
   },
   {
     id: "pro_monthly",
     name: "Pro Continuous",
-    tagline: "Unlimited deep audits, workspace monitoring, and CI/CD API access.",
+    tagline: "Multi-domain drift governance, CI/CD gates & Remote MCP — host-agnostic.",
     priceEur: 18.95,
     priceDisplay: "18.95 €",
     priceDisplayDe: "18,95 €",
@@ -73,10 +73,10 @@ export const COMMERCIAL_PLANS: readonly PlanDefinition[] = [
     highlight: true,
     ctaLabel: "Start Pro Continuous",
     features: [
-      "Unlimited deep scans & Fix-Pack ZIP downloads",
-      "Up to 5 continuously monitored domains (weekly drift checks)",
-      "Programmatic API keys (POST /api/v1/scan) for CI/CD gates",
-      "Priority rate limits & private scan support",
+      "Up to 5 continuously monitored domains on any host (weekly drift checks)",
+      "Unlimited deep scans & 10-file Headless Transformation Kit ZIP downloads",
+      "Pro Native Remote MCP Server (POST /api/mcp) for Claude, Cursor & Copilot",
+      "Programmatic CI/CD API keys (POST /api/v1/scan) & private scans",
       "1-click Stripe Billing Portal & § 312k BGB cancellation",
     ],
   },

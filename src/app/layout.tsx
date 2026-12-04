@@ -135,7 +135,12 @@ const ORGANIZATION_JSON_LD = {
       url: LEGAL_ENTITY.websiteUrl,
       publisher: { "@id": "https://parsory.com/#organization" },
       description:
-        "The Sensory Layer for the Agentic Web. Deterministic Playwright agent-readability audits, DOM perception maps, and shippable Fix-Packs.",
+        "The Sensory Layer for the Agentic Web. Deterministic Playwright agent-readability audits, DOM perception maps, and host-agnostic 10-file Headless Transformation Kits.",
+      potentialAction: {
+        "@type": "SearchAction",
+        target: "https://parsory.com/domain/{search_term_string}",
+        "query-input": "required name=search_term_string",
+      },
     },
   ],
 };
@@ -162,7 +167,7 @@ const SOFTWARE_JSON_LD = {
     },
     {
       "@type": "Offer",
-      name: "Deep Audit Pass (5 Credits)",
+      name: "Deep Audit Pass (3 Unlocks)",
       price: "8.99",
       priceCurrency: "EUR",
       availability: "https://schema.org/InStock",

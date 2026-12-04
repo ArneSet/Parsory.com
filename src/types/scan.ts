@@ -102,6 +102,89 @@ export interface AiBotPolicy {
   rule: string;
 }
 
+export interface PillarScores {
+  /** 0-100: Raw HTTP vs. Chromium SSR retention, AI crawler policy & WAF/TTFB access */
+  perception: number;
+  /** 0-100: Schema.org JSON-LD, core metadata, semantic landmarks, headings & token density */
+  structure: number;
+  /** 0-100: /llms.txt, MCP Server Card, API Catalog, Markdown negotiation, Content-Signal & callable actions */
+  operability: number;
+}
+
+export type DetectedStack =
+  | "nextjs"
+  | "react-spa"
+  | "astro"
+  | "shopify"
+  | "wordpress"
+  | "static-html"
+  | "unknown";
+
+export interface ContentSignalPolicy {
+  present: boolean;
+  raw: string | null;
+  search?: "yes" | "no";
+  aiInput?: "yes" | "no";
+  aiTrain?: "yes" | "no";
+}
+
+export interface OpenProtocolSignals {
+  hasMcpServerCard: boolean;
+  hasLegacyMcpJson: boolean;
+  hasAgentCard: boolean;
+  hasApiCatalog: boolean;
+  hasAgentSkills: boolean;
+  hasOpenApiSpec: boolean;
+  hasAgentLinkHeaders: boolean;
+  agentLinkRelations: string[];
+  contentSignal: ContentSignalPolicy;
+  hasWebMcp: boolean;
+  hasPotentialActions: boolean;
+  commerceProtocols: string[];
+}
+
+export interface DiscoveredRouteSummary {
+  path: string;
+  kind: "pricing" | "docs";
+  status: number;
+  title: string | null;
+  hasPricingSignal: boolean;
+  detectedPrice: string | null;
+}
+
+export interface DetectedCapability {
+  kind:
+    | "search"
+    | "pricing"
+    | "checkout"
+    | "booking"
+    | "contact"
+    | "auth"
+    | "docs"
+    | "api";
+  label: string;
+  endpointOrHref?: string;
+  /** True when backed by Schema.org PotentialAction, OpenAPI, MCP, WebMCP, or labeled semantic form. */
+  machineCallable: boolean;
+}
+
+export interface GenerativeUiPreview {
+  detectedStack: DetectedStack;
+  before: {
+    agentConfidence: "low" | "medium" | "high";
+    visibleSummary: string;
+    detectedPrice: string | null;
+    callableActionsCount: number;
+    blindSpots: string[];
+  };
+  after: {
+    headline: string;
+    verifiedPrice: string | null;
+    suggestedTools: string[];
+    bridgeSummary: string;
+  };
+}
+
 export interface MachineOutputJson {
   parsoryVersion: string;
   scannedAt: string;
@@ -115,6 +198,12 @@ export interface MachineOutputJson {
     agentReadability: number;
     metadataIntegrity: number;
   };
+  pillars?: PillarScores;
+  detectedStack?: DetectedStack;
+  openProtocols?: OpenProtocolSignals;
+  discoveredRoutes?: DiscoveredRouteSummary[];
+  capabilities?: DetectedCapability[];
+  generativeUiPreview?: GenerativeUiPreview;
   signals: ContentSignals;
   telemetry: {
     ttfbMs: number;
@@ -130,6 +219,14 @@ export interface MachineOutputJson {
     hasLlmsFullTxt: boolean;
     hasSitemapXml: boolean;
     hasAgentManifest: boolean;
+    hasMcpServerCard?: boolean;
+    hasAgentCard?: boolean;
+    hasApiCatalog?: boolean;
+    hasAgentSkills?: boolean;
+    hasAgentLinkHeaders?: boolean;
+    hasContentSignal?: boolean;
+    hasPotentialActions?: boolean;
+    hasWebMcp?: boolean;
   };
   aiCrawlerPolicy: AiBotPolicy[];
   entities: EntityItem[];

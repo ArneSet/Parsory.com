@@ -1,6 +1,6 @@
 # Parsory — The Sensory Layer for the Agentic Web
 
-> Machine perception, made visible. Parsory audits how AI crawlers and answer engines parse, perceive, and understand any public URL using sandboxed Chromium rendering, raw HTTP vs. hydrated DOM retention checks, robots.txt AI crawler evaluation, Schema.org JSON-LD verification, and shippable Fix-Packs.
+> Machine perception, made visible. Parsory audits how AI crawlers and agents parse, perceive, and operate on any public URL using Dual-Fetch (Raw HTTP vs. sandboxed Headless Chromium), Open Agent-Web Protocol checks (`Content-Signal`, RFC 8288 `Link` headers, MCP Server Card, RFC 9727 API Catalog, Agent Skills), 3-pillar scoring, and host-agnostic 10-file Headless Transformation Kits.
 
 ## Overview
 - Canonical URL: https://parsory.com
@@ -8,25 +8,26 @@
 - Contact: service@parsory.com
 - Full Machine Documentation: https://parsory.com/llms-full.txt
 - OpenAPI Specification: https://parsory.com/openapi.json
-- MCP Discovery Manifest: https://parsory.com/.well-known/mcp.json
+- RFC 9727 API Catalog: https://parsory.com/.well-known/api-catalog
+- MCP Server Card: https://parsory.com/.well-known/mcp/server-card.json
+- Pro Remote MCP Endpoint: https://parsory.com/api/mcp
+- Agent Skills Index: https://parsory.com/.well-known/agent-skills/index.json
 
-## Core Capabilities (5-Layer Perception Architecture)
-1. **Perceive**: Compares raw HTTP HTML against sandboxed Chromium hydrated DOM to quantify SSR retention and detect CSR blind spots or WAF challenges.
-2. **Parse**: Evaluates `robots.txt` policies for GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, and Google-Extended alongside `/llms.txt`, `/llms-full.txt`, and `/sitemap.xml`.
-3. **Structure**: Maps semantic HTML landmarks (`<main>`, `<article>`, `<header>`, `<nav>`, `<footer>`) and heading hierarchy (H1–H3) against div-soup density.
-4. **Extract**: Parses `application/ld+json` Schema.org graphs, OpenGraph tags, canonical URLs, organization, product, and pricing entities.
-5. **Understand**: Generates deterministic 0–100 Agent Readability & Metadata Integrity scores, clean JSON output, `/llms.txt`, and a 4-file Fix-Pack ZIP (`llms.txt`, `schema-org.jsonld`, `robots-ai-patch.txt`, `AI_IDE_FIX_PROMPT.md`).
+## Core Capabilities (3-Pillar Deterministic Architecture)
+1. **Perception**: Dual-Fetch Raw HTTP vs. Sandboxed Chromium SSR retention diagnostics, AI crawler policy matrix (`GPTBot`, `OAI-SearchBot`, `ClaudeBot`, `PerplexityBot`, `Google-Extended`), `Content-Signal`, and WAF/TTFB access.
+2. **Structure**: Schema.org JSON-LD `@graph` + `PotentialAction` verification, core metadata integrity, semantic HTML landmarks vs. div density, heading outline (H1–H3), and LLM token efficiency.
+3. **Operability**: `/llms.txt` & `/llms-full.txt`, MCP Server Cards, RFC 9727 API Catalog, RFC 8288 `Link` headers, `Accept: text/markdown`, `WebMCP` & commerce signals (`x402`, `UCP`, `ACP`), stack fingerprinting, and SHA-256 verified 10-file host-agnostic Headless Transformation Kits.
 
 ## Pricing (EUR — Final Prices Pursuant to § 19 UStG, No VAT Charged)
-- **Free Tier (`0 €`)**: Instant public URL readiness score and core surface findings. Zero login required, IP rate-limited.
-- **Deep Audit Pass (`8.99 €` one-time payment)**: Grants 5 deep-scan credits unlocking full diagnostic playbooks, copyable `llms.txt` / Raw JSON, and SHA-256 verified Fix-Pack ZIP downloads (`llms.txt`, JSON-LD, `robots.txt` patch, AI-IDE Fix Prompt, `MANIFEST.sha256`). No subscription.
-- **Pro Continuous (`18.95 € / month`)**: Unlimited deep scans & Fix-Pack downloads, up to 5 continuously monitored domains (weekly drift checks), and programmatic CI/CD API keys (`POST /api/v1/scan`). Cancellable monthly.
+- **Free Tier (`0 €`)**: Instant Dual-Fetch public URL audit, 3-pillar scores, SSR gap telemetry, crawler matrix, Generative-UI "Today" blind-spot preview, 1 complete top-blocker fix, and 5-line `llms.txt` teaser. Zero login required.
+- **Deep Audit Pass (`8.99 €` one-time payment)**: Grants 3 full report unlocks (`2.99 € / domain`) including the complete 10-file host-agnostic Headless Transformation Kit ZIP (`llms.txt`, `llms-full.txt`, `well-known-mcp-server-card.json`, `well-known-api-catalog.json`, `mcp-server-starter.ts`, `markdown-middleware.ts`, `schema-org.jsonld`, `robots-ai-patch.txt`, `AI_IDE_FIX_PROMPT.md`, `MANIFEST.sha256`). No subscription.
+- **Pro Continuous (`18.95 € / month`)**: Up to 5 continuously monitored domains on any host (weekly drift checks), unlimited deep scans & Headless Kit ZIP downloads, programmatic CI/CD API keys (`POST /api/v1/scan`), and Pro Native Remote MCP Server (`POST /api/mcp`). Cancellable monthly.
 
 ## Core Routes
 - [Scanner Home](https://parsory.com/)
 - [Pricing & Plans](https://parsory.com/pricing)
 - [Product Roadmap (2026–2028)](https://parsory.com/roadmap)
-- [Developer API Documentation](https://parsory.com/api-docs)
+- [Developer API & Remote MCP Docs](https://parsory.com/api-docs)
 - [Live System Status](https://parsory.com/status)
 - [Security Policy (RFC 9116)](https://parsory.com/.well-known/security.txt)
 - [Impressum / Legal Notice](https://parsory.com/impressum)
@@ -36,6 +37,6 @@
 - [Verträge hier kündigen / Cancel Subscription](https://parsory.com/kuendigen)
 
 ## Agent Discovery
-- [Robots Policy](https://parsory.com/robots.txt)
+- [Robots & Content-Signal Policy](https://parsory.com/robots.txt)
 - [XML Sitemap](https://parsory.com/sitemap.xml)
 - [Full Context Index](https://parsory.com/llms-full.txt)

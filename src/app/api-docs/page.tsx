@@ -42,10 +42,15 @@ const SCAN_FIELDS = [
 ] as const;
 
 const FIX_PACK_NOTES: Record<(typeof FIX_PACK_FILES)[number], string> = {
-  "llms.txt": "Agent manifest generated from the scanned page",
-  "schema-org.jsonld": "Sanitized Organization / WebSite / WebPage JSON-LD to paste into <head>",
-  "robots-ai-patch.txt": "robots.txt rules for the AI crawlers that matter",
-  "AI_IDE_FIX_PROMPT.md": "A prompt that walks an AI IDE through every fix",
+  "llms.txt": "Root Markdown agent manifest generated from the scanned page",
+  "llms-full.txt": "Full structured Markdown reference including outline, entities & routes",
+  "well-known-mcp-server-card.json": "SEP-1649 /.well-known/mcp/server-card.json discovery manifest",
+  "well-known-api-catalog.json": "RFC 9727 /.well-known/api-catalog linkset+json document",
+  "mcp-server-starter.ts": "Host-agnostic TypeScript starter exposing read-only MCP tools",
+  "markdown-middleware.ts": "Stack-aware Accept: text/markdown + RFC 8288 Link header middleware",
+  "schema-org.jsonld": "Sanitized Organization / WebSite / WebPage / Offer JSON-LD for <head>",
+  "robots-ai-patch.txt": "Explicit AI crawler Allow rules + Content-Signal policy",
+  "AI_IDE_FIX_PROMPT.md": "Stack-specific architect prompt walking Cursor / Claude Code through every fix",
   "MANIFEST.sha256": "Cryptographic SHA-256 checksums for every file in the archive",
 };
 

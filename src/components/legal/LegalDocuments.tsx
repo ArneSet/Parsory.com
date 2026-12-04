@@ -514,17 +514,21 @@ export function TermsDe() {
             Erst-Scan erforderlich).
           </li>
           <li>
-            <strong>Deep Audit Pass (8,99 € Einmalzahlung):</strong> Schaltet <strong>5 Deep-Scan-Credits</strong>{" "}
+            <strong>Deep Audit Pass (8,99 € Einmalzahlung):</strong> Schaltet <strong>3 Deep-Scan-Credits</strong>{" "}
             auf Ihrem Konto frei. Jeder Credit schaltet einen vollständigen Diagnosebericht samt
-            Fix-Pack-ZIP-Download (<code>llms.txt</code>, <code>schema-org.jsonld</code>,{" "}
-            <code>robots-ai-patch.txt</code>, <code>AI_IDE_FIX_PROMPT.md</code>) dauerhaft frei.
-            Kein Abonnement, keine automatische Verlängerung.
+            host-agnostischem 10-Datei Headless Transformation Kit ZIP (<code>llms.txt</code>,{" "}
+            <code>llms-full.txt</code>, <code>well-known-mcp-server-card.json</code>,{" "}
+            <code>well-known-api-catalog.json</code>, <code>mcp-server-starter.ts</code>,{" "}
+            <code>markdown-middleware.ts</code>, <code>schema-org.jsonld</code>,{" "}
+            <code>robots-ai-patch.txt</code>, <code>AI_IDE_FIX_PROMPT.md</code>,{" "}
+            <code>MANIFEST.sha256</code>) dauerhaft frei. Kein Abonnement, keine automatische
+            Verlängerung.
           </li>
           <li>
             <strong>Pro Continuous (18,95 € / Monat):</strong> Monatliches Abonnement mit
-            unbegrenzten Deep-Scans, Fix-Pack-Downloads, bis zu <strong>5 überwachten Domains</strong>{" "}
-            (wöchentliches Drift-Monitoring) sowie programmatischem CI/CD-API-Zugang. Das
-            Abonnement läuft auf unbestimmte Zeit im monatlichen Abrechnungszyklus und ist jederzeit
+            unbegrenzten Deep-Scans, Headless-Kit-Downloads, bis zu <strong>5 überwachten Domains</strong>{" "}
+            (wöchentliches Drift-Monitoring), programmatischem CI/CD-API-Zugang sowie Pro Remote MCP
+            Server (<code>POST /api/mcp</code>). Das Abonnement läuft auf unbestimmte Zeit im monatlichen Abrechnungszyklus und ist jederzeit
             zum Ende des laufenden Abrechnungszeitraums kündbar — sowohl über das
             Stripe-Kundenportal im Dashboard als auch ohne Login über unseren gesetzlichen
             Kündigungsbutton unter <Link href="/kuendigen">/kuendigen</Link> (§ 312k BGB).
@@ -687,14 +691,15 @@ export function TermsEn() {
           </li>
           <li>
             <strong>Deep Audit Pass (8.99 € one-time payment):</strong> Grants{" "}
-            <strong>5 deep-scan credits</strong> on your account to unlock full diagnostic reports,
-            remediation prompts, and Fix-Pack ZIP downloads. One-time purchase; no recurring
-            subscription.
+            <strong>3 deep-scan credits</strong> on your account to unlock full diagnostic reports,
+            remediation prompts, and 10-file host-agnostic Headless Transformation Kit ZIP downloads.
+            One-time purchase; no recurring subscription.
           </li>
           <li>
             <strong>Pro Continuous (18.95 € / month):</strong> Monthly recurring subscription with
-            unlimited deep scans, Fix-Pack downloads, up to <strong>5 monitored domains</strong>{" "}
-            (weekly drift monitoring), and programmatic CI/CD API access. Cancellable at any time
+            unlimited deep scans, Headless Kit downloads, up to <strong>5 monitored domains</strong>{" "}
+            (weekly drift monitoring), programmatic CI/CD API access, and Pro Remote MCP Server (
+            <code>POST /api/mcp</code>). Cancellable at any time
             effective at the end of the current billing period via the Stripe Customer Portal or
             without logging in at <Link href="/cancel-subscription">/cancel-subscription</Link> (§
             312k BGB).

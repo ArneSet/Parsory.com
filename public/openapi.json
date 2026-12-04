@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Parsory Agentic Web Scanner API",
-    "version": "1.0.0",
-    "description": "Programmatic Agentic Web readiness auditing API for CI/CD gates, SSR retention checks, robots.txt AI crawler evaluation, and machine-readable JSON/llms.txt synthesis.",
+    "version": "1.1.0",
+    "description": "Programmatic Agentic Web readiness auditing API and Pro Remote MCP server for CI/CD gates, Dual-Fetch Raw HTTP vs. Chromium SSR checks, Open Agent-Web Protocol detection, and host-agnostic 10-file Headless Transformation Kits.",
     "contact": {
       "name": "Parsory Support",
       "email": "service@parsory.com",
@@ -88,6 +88,18 @@
         ],
         "responses": {
           "200": { "description": "SVG badge" }
+        }
+      }
+    },
+    "/api/mcp": {
+      "post": {
+        "summary": "Pro Remote MCP Server (JSON-RPC 2.0 Streamable HTTP)",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "JSON-RPC 2.0 MCP response" },
+          "401": { "description": "Unauthorized" },
+          "402": { "description": "Pro Continuous plan required" },
+          "429": { "description": "Rate limit exceeded" }
         }
       }
     },

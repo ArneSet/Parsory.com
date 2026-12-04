@@ -191,7 +191,7 @@ export function MachineOutputTabs({
                     onClick={() => onUnlock("audit_pass")}
                     className={cn(PRIMARY_BUTTON, "h-10 px-4 text-xs")}
                   >
-                    Unlock Kit &middot; 8.99 € (5 credits)
+                    Unlock Kit &middot; 8.99 € (3 unlocks)
                   </button>
                   <button
                     type="button"

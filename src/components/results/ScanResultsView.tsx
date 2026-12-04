@@ -409,7 +409,7 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
                 onClick={() => setCheckoutTier("audit_pass")}
                 className={cn(PRIMARY_BUTTON, "h-10 px-4 text-xs")}
               >
-                Deep Audit Pass &middot; 8.99 € (5 credits)
+                Deep Audit Pass &middot; 8.99 € (3 unlocks)
               </button>
               <button
                 type="button"
