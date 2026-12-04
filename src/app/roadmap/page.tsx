@@ -32,10 +32,10 @@ const ROADMAP_PHASES: readonly RoadmapPhase[] = [
     thesis:
       "Prove deterministic machine perception with zero guesswork — revealing SSR gaps, AI crawler blocks, semantic structure, and shipping SHA-256 verified Fix-Packs without touching your human storefront.",
     deliverables: [
-      "Dual-Fetch Engine: Raw HTTP vs. Sandboxed Headless Chromium SSR retention diagnostics",
+      "Dual-Fetch Engine: Raw HTTP vs. Sandboxed Headless Chromium SSR retention diagnostics (catches JS blind spots header checkers miss)",
       "10-check deterministic Agent-Readability & Metadata Integrity audit (zero black-box scoring)",
       "AI Crawler Policy Matrix (GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, Google-Extended)",
-      "SHA-256 verified Fix-Pack ZIP (llms.txt, Schema.org JSON-LD, robots.txt patch, AI-IDE Fix Prompt)",
+      "Host-agnostic, SHA-256 verified Fix-Pack ZIP (llms.txt, Schema.org JSON-LD, robots.txt patch, AI-IDE Fix Prompt — works on any stack)",
       "CI/CD API (POST /api/v1/scan), 5-domain Pro monitoring, Stripe Direct & DE/EU 2026 legal compliance",
     ],
   },
@@ -44,14 +44,14 @@ const ROADMAP_PHASES: readonly RoadmapPhase[] = [
     horizon: "Q1 2027",
     status: "next",
     statusLabel: "In Development",
-    title: "Headless Bridge & Native Remote MCP",
+    title: "Headless Bridge, Open Protocol Suite & Native Remote MCP",
     thesis:
-      "Move from passive readability to active agent operability — letting Claude, ChatGPT, Cursor, and Microsoft Copilot call your service directly.",
+      "Move any site from passive HTML to full Agent-Readiness compliance without CDN or vendor lock-in — pairing browser-verified perception with host-agnostic protocol kits and direct MCP access.",
     deliverables: [
-      "3-Pillar Scoring: Perception (SSR/Access) · Structure (Schema/Entities) · Operability (MCP/Actions)",
-      "9-File Headless Transformation Kit: tailored mcp-server-starter.ts, /.well-known/mcp.json & Accept: text/markdown middleware",
-      "Parsory Native Remote MCP Server (POST /api/mcp) for Pro accounts — run audits & generate kits inside Claude & Cursor",
-      "Stack fingerprinting (Next.js, Shopify, WordPress, React SPA) + bounded /pricing & /docs discovery",
+      "3-Pillar Scoring: Perception (Chromium vs. Raw HTTP) · Structure (Schema/Entities) · Operability (MCP/Actions/Protocols)",
+      "Open Agent-Web Protocol Suite: detect & generate Content-Signal policies, /.well-known/mcp/server-card.json, /.well-known/api-catalog, /.well-known/agent-skills & Accept: text/markdown middleware",
+      "Host-agnostic Headless Transformation Kit: tailored mcp-server-starter.ts & stack middleware for Next.js/Vercel, Shopify, WordPress, AWS & self-hosted apps",
+      "Parsory Native Remote MCP Server (POST /api/mcp) for Pro accounts — run audits & generate kits inside Claude, Cursor & Copilot",
     ],
   },
   {
@@ -59,14 +59,14 @@ const ROADMAP_PHASES: readonly RoadmapPhase[] = [
     horizon: "Q2 2027",
     status: "planned",
     statusLabel: "Planned",
-    title: "Generative-UI & Smart-Glasses Buyer Lens",
+    title: "Generative-UI Buyer Lens, Benchmarks & Drift Governance",
     thesis:
-      "Show founders and developers exactly how ambient AI operating systems render their product to a human buyer — before and after opening the Headless Door.",
+      "Turn one-off audits into continuous competitive intelligence — showing founders how ambient AI presents their product vs. competitors and catching regressions before deploys hit production.",
     deliverables: [
       "Live Before → After Generative-UI Buyer Card simulator inside every Parsory report",
-      "Capability & PotentialAction verification (SearchAction, BuyAction, ReserveAction, WebMCP signals)",
-      "Published real-world transformation benchmarks starting with SocialNoob.com",
-      "Expanded framework playbooks and automated regression diffs across deploys",
+      "Capability, Schema.org PotentialAction & WebMCP verification (SearchAction, BuyAction, ReserveAction)",
+      "Multi-domain Competitor Benchmarking, historical score curves & automated deploy-drift alerts",
+      "Published cross-host transformation case studies starting with SocialNoob.com",
     ],
   },
   {
@@ -74,13 +74,13 @@ const ROADMAP_PHASES: readonly RoadmapPhase[] = [
     horizon: "H2 2027",
     status: "planned",
     statusLabel: "Planned",
-    title: "Managed Headless Edge & Agency Tier",
+    title: "Managed Headless Edge & Agency Governance Tier",
     thesis:
-      "Turn one-time fixes into zero-maintenance agent infrastructure that stays synchronized automatically whenever your site, catalog, or pricing changes.",
+      "Turn one-time fixes into zero-maintenance, cross-host agent infrastructure that stays synchronized automatically whenever your site, catalog, or pricing changes.",
     deliverables: [
-      "Managed Headless Edge: optional CNAME/rewrite auto-syncing live /llms.txt, Markdown mirror & MCP manifest",
+      "Managed Headless Edge: optional CNAME/rewrite auto-syncing live /llms.txt, Markdown mirror & MCP Server Cards across any origin",
       "Agent Citation & Retrieval Telemetry: see when ClaudeBot, GPTBot, Perplexity & MCP clients read your data",
-      "Business & Agency Tier (25+ domains, team API keys, white-label compliance reports, dedicated SLA)",
+      "Business & Agency Tier (25+ domains, team API keys, shareable white-label benchmark reports, dedicated SLA)",
       "Dedicated multi-region European production cluster for high-throughput continuous auditing",
     ],
   },
@@ -91,11 +91,11 @@ const ROADMAP_PHASES: readonly RoadmapPhase[] = [
     statusLabel: "North Star",
     title: "The Ambient OS & Agentic Commerce Bridge",
     thesis:
-      "\"If my AI agent cannot perceive, operate, and transact with your service, I don't want your service.\" Parsory becomes the universal bridge between existing web applications and smart-glasses / personal-AI commerce.",
+      "\"If my AI agent cannot perceive, operate, and transact with your service, I don't want your service.\" Parsory becomes the independent cross-host bridge between existing web applications and agentic commerce.",
     deliverables: [
-      "Verified Agent-to-Checkout & Booking action descriptors with cryptographic merchant trust proofs",
+      "Agentic Commerce & Checkout verification (x402, UCP, ACP & cryptographic merchant trust descriptors)",
       "Cross-ecosystem compatibility packs for OpenAI, Anthropic, Meta, Google & Microsoft ambient interfaces",
-      "Open deterministic conformance standard for Agent-Ready Headless Services",
+      "Independent cross-host conformance benchmark & open standard for Agent-Ready Headless Services",
     ],
   },
 ] as const;
@@ -142,21 +142,21 @@ export default function RoadmapPage() {
         <div className="bg-[#101018] p-5">
           <div className="flex items-center gap-2 text-xs font-medium text-[#E6E9F5]">
             <ShieldCheck aria-hidden="true" className="h-4 w-4 text-[#34D399]" />
-            100% Deterministic
+            Browser-Verified &amp; Deterministic
           </div>
           <p className="mt-1.5 text-xs leading-relaxed text-[#9BA3B3]">
-            Zero opaque AI guesswork. Every score, DOM diff, SSR gap, and SHA-256 verified artifact
-            is reproducible and developer-auditable.
+            Beyond surface header checks: Dual-Fetch Raw HTTP vs. Headless Chromium exposes real JS
+            hydration gaps with SHA-256 verified artifacts.
           </p>
         </div>
         <div className="bg-[#101018] p-5">
           <div className="flex items-center gap-2 text-xs font-medium text-[#E6E9F5]">
             <Radio aria-hidden="true" className="h-4 w-4 text-[#FFB27A]" />
-            Shipped in Transparent Stages
+            Host-Agnostic, Zero Lock-In
           </div>
           <p className="mt-1.5 text-xs leading-relaxed text-[#9BA3B3]">
-            Public milestones, continuous dogfooding on parsory.com, and real pilot transformations
-            starting with SocialNoob.com.
+            Works across Vercel, Shopify, WordPress, AWS, Cloudflare, or bare metal — shipped in
+            public stages starting with SocialNoob.com.
           </p>
         </div>
       </section>
