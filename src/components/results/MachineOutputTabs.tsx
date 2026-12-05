@@ -11,6 +11,7 @@ import { tokenize } from "@/components/ui/syntax";
 import { cn } from "@/lib/utils/cn";
 import type { MachineOutputJson, PaidTier, ReportAccessState } from "@/types/scan";
 import { AgentDigest } from "./AgentDigest";
+import { FIX_PACK_FILES } from "./fix-pack";
 import { digestOutline, digestToMarkdown } from "./report-model";
 
 type OutputTab = "digest" | "llms" | "json";
@@ -38,8 +39,8 @@ function formatBytes(bytes: number): string {
  * What Parsory hands to agents, three ways: a readable Agent Digest (what an
  * LLM actually reads), the generated llms.txt and the raw JSON.
  * Respects server-side Trust-Then-Lock redaction: locked reports show a real
- * 5-line llms.txt preview + Fix-Pack manifest without exposing full copyable
- * transformation artifacts until unlocked.
+ * 5-line llms.txt preview + the Headless Kit file manifest, with no copy
+ * action anywhere, until the report is unlocked.
  */
 export function MachineOutputTabs({
   machineOutputJson,
@@ -79,6 +80,7 @@ export function MachineOutputTabs({
   const label = TABS.find((item) => item.id === tab)?.label ?? "Output";
   const outline = digestOutline(machineOutputJson?.headings);
   const manifest = reportAccess?.kitManifest ?? [];
+  const kitFileCount = manifest.length || FIX_PACK_FILES.length;
 
   return (
     <section aria-labelledby="machine-output-title" className={cn(PANEL_CLASS, "flex min-w-0 flex-col p-5", className)}>
@@ -144,10 +146,10 @@ export function MachineOutputTabs({
             <div className="rounded-xl border border-[#6A5CFF]/30 bg-[#0B0B12] p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-[#C4BDFF]">
-                  <FileArchive aria-hidden="true" className="h-3.5 w-3.5" />
+                  <FileArchive aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
                   {tab === "json"
-                    ? `Full Raw JSON (${formatBytes(bytes.json)}) + Fix-Pack Ready`
-                    : `${manifest.length || 5}-File Fix-Pack ZIP Compiled & Ready`}
+                    ? `Full Raw JSON (${formatBytes(bytes.json)}) + Headless Kit`
+                    : `${kitFileCount}-file Headless Kit ZIP compiled`}
                 </p>
                 <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#34D399]">
                   <ShieldCheck aria-hidden="true" className="h-3 w-3" />
@@ -164,19 +166,22 @@ export function MachineOutputTabs({
               </p>
 
               {manifest.length > 0 && (
-                <ul className="mt-3 divide-y divide-white/[0.05] rounded-lg border border-white/[0.06] bg-[#101018]/70">
+                <ul
+                  aria-label="Headless Kit file manifest"
+                  className="mt-3 grid gap-px overflow-hidden rounded-lg border border-white/[0.06] bg-white/[0.05] sm:grid-cols-2"
+                >
                   {manifest.map((file) => (
-                    <li
-                      key={file.filename}
-                      className="flex items-center justify-between gap-3 px-3 py-2 text-xs"
-                    >
-                      <span className="min-w-0 truncate">
-                        <code className="font-mono text-[#E6E9F5]">{file.filename}</code>
-                        <span className="ml-2 hidden text-[#7D8597] sm:inline">
-                          &mdash; {file.purpose}
+                    <li key={file.filename} className="flex min-w-0 items-center gap-2.5 bg-[#101018] px-3 py-2">
+                      <Lock aria-hidden="true" className="h-3 w-3 shrink-0 text-[#7D8597]" />
+                      <span className="min-w-0 flex-1">
+                        <code className="block truncate font-mono text-[11.5px] text-[#E6E9F5]" title={file.filename}>
+                          {file.filename}
+                        </code>
+                        <span className="block truncate text-[11px] text-[#7D8597]" title={file.purpose}>
+                          {file.purpose}
                         </span>
                       </span>
-                      <span className="parsory-tabular shrink-0 font-mono text-[11px] text-[#7D8597]">
+                      <span className="parsory-tabular shrink-0 font-mono text-[10.5px] text-[#7D8597]">
                         {formatBytes(file.bytes)}
                       </span>
                     </li>
@@ -191,7 +196,7 @@ export function MachineOutputTabs({
                     onClick={() => onUnlock("audit_pass")}
                     className={cn(PRIMARY_BUTTON, "h-10 px-4 text-xs")}
                   >
-                    Unlock Kit &middot; 8.99 € (3 unlocks)
+                    Headless Kit Pass &middot; 8.99 € (3 unlocks)
                   </button>
                   <button
                     type="button"

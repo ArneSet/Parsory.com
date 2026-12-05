@@ -2,14 +2,19 @@ import { SensoryScrollStory } from "@/components/story/SensoryScrollStory";
 
 /**
  * ============================================================================
- * PHASE 2 SLOT — 5-Layer Sensory Scroll-Story
+ * PHASE 2 SLOT — The compiler story: two movements, eight acts
  * ============================================================================
- * Perceive -> Parse -> Structure -> Extract -> Understand.
+ * Movement I · Audit (five glass plates):
+ *   Perceive -> Protocols -> Structure -> Extract -> Diagnose.
+ * Movement II · Deploy (the open stage below the stack, no plates):
+ *   Compile -> Deploy -> Ambient.
  *
- * A full-bleed sticky stage on a 550vh runway (src/components/story):
- * Lenis smooth scrolling on desktop, one scrubbed GSAP ScrollTrigger driving
- * a frameless editorial overlay and the scene mounted through
- * PerceptionWebGLScene (contract: src/components/story/types.ts).
+ * A full-bleed sticky stage on an 820vh runway (src/components/story,
+ * SensoryScrollStory): Lenis smooth scrolling on desktop, one GSAP
+ * ScrollTrigger feeding a scrubbed scene clock and an un-scrubbed reader
+ * clock, a frameless editorial overlay and the scene mounted through
+ * PerceptionWebGLScene (contract: src/components/story/types.ts; act copy in
+ * acts.ts). Reduced motion gets a static stage.
  *
  * Directive-free so SENSORY_STORY_LAYERS stays importable from server
  * components. Zero backend/API coupling.
