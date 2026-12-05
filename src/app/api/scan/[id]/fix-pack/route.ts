@@ -87,7 +87,7 @@ export async function GET(
       return NextResponse.json(
         {
           error:
-            "Unlock this 10-file Headless Transformation Kit ZIP with a Deep Audit Pass (8.99 € one-time, 3 credits) or Pro Continuous (18.95 €/month).",
+            "Unlock this 10-file Headless Transformation Kit ZIP with a Headless Kit Pass (8.99 € one-time, 3 unlocks) or Pro Continuous (18.95 €/month).",
           code: "PAYMENT_REQUIRED",
         },
         { status: 402 },

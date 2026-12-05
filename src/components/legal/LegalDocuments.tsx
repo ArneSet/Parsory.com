@@ -290,7 +290,7 @@ export function PrivacyDe() {
       <section className="space-y-3">
         <h2>5. Zahlungsabwicklung, Rechnungsstellung &amp; Abonnement-Verwaltung (Stripe)</h2>
         <p>
-          Für kostenpflichtige Pakete (<em>Deep Audit Pass</em> sowie <em>Pro Continuous</em>)
+          Für kostenpflichtige Pakete (<em>Headless Kit Pass</em> sowie <em>Pro Continuous</em>)
           nutzen wir den Zahlungsdienstleister <strong>Stripe</strong> (Stripe Payments Europe,
           Ltd., 1 Grand Canal Street Lower, Grand Canal Dock, Dublin, D02 H210, Irland; bzw. Stripe,
           Inc., USA). Im Rahmen von Stripe Checkout und dem Kundenportal werden Zahlungs-,
@@ -432,7 +432,7 @@ export function PrivacyEn() {
       <section className="space-y-3">
         <h2>5. Payment Processing &amp; Invoicing (Stripe)</h2>
         <p>
-          Paid purchases (<em>Deep Audit Pass</em> and <em>Pro Continuous</em>) are processed via{" "}
+          Paid purchases (<em>Headless Kit Pass</em> and <em>Pro Continuous</em>) are processed via{" "}
           <strong>Stripe</strong> (Stripe Payments Europe, Ltd., Dublin, Ireland / Stripe, Inc.,
           USA). We never store full payment card numbers; we retain only Stripe customer/subscription
           IDs, credit balances, subscription status, and the statutory digital-execution withdrawal
@@ -514,7 +514,7 @@ export function TermsDe() {
             Erst-Scan erforderlich).
           </li>
           <li>
-            <strong>Deep Audit Pass (8,99 € Einmalzahlung):</strong> Schaltet <strong>3 Deep-Scan-Credits</strong>{" "}
+            <strong>Headless Kit Pass (8,99 € Einmalzahlung):</strong> Schaltet <strong>3 Deep-Scan-Credits</strong>{" "}
             auf Ihrem Konto frei. Jeder Credit schaltet einen vollständigen Diagnosebericht samt
             host-agnostischem 10-Datei Headless Transformation Kit ZIP (<code>llms.txt</code>,{" "}
             <code>llms-full.txt</code>, <code>well-known-mcp-server-card.json</code>,{" "}
@@ -692,7 +692,7 @@ export function TermsEn() {
             findings (IP rate-limited, no login required for initial teaser scan).
           </li>
           <li>
-            <strong>Deep Audit Pass (8.99 € one-time payment):</strong> Grants{" "}
+            <strong>Headless Kit Pass (8.99 € one-time payment):</strong> Grants{" "}
             <strong>3 deep-scan credits</strong> on your account to unlock full diagnostic reports,
             remediation prompts, and 10-file host-agnostic Headless Transformation Kit ZIP downloads.
             One-time purchase; no recurring subscription.

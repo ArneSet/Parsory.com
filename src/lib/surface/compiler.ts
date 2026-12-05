@@ -493,7 +493,7 @@ export function buildParsoryFallbackDemoScan(): ScanResult {
           path: "/pricing",
           kind: "pricing",
           status: 200,
-          title: "Pricing — Free, Deep Audit Pass (8.99 €) & Pro Continuous (18.95 €/mo)",
+          title: "Pricing — Free, Headless Kit Pass (8.99 €) & Pro Continuous (18.95 €/mo)",
           hasPricingSignal: true,
           detectedPrice: "EUR 8.99",
         },

@@ -167,7 +167,7 @@ const SOFTWARE_JSON_LD = {
     },
     {
       "@type": "Offer",
-      name: "Deep Audit Pass (3 Unlocks)",
+      name: "Headless Kit Pass (3 Unlocks)",
       price: "8.99",
       priceCurrency: "EUR",
       availability: "https://schema.org/InStock",

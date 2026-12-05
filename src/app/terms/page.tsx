@@ -5,7 +5,7 @@ import { TermsDe, TermsEn } from "@/components/legal/LegalDocuments";
 export const metadata: Metadata = {
   title: "Terms of Service (AGB)",
   description:
-    "Terms of Service for Parsory.com — Agentic Web scanner, Deep Audit Pass, Pro Continuous, acceptable use, and German law.",
+    "Terms of Service for Parsory.com — Headless Surface Compiler, Headless Kit Pass, Pro Continuous, acceptable use, and German law.",
   alternates: { canonical: "/agb" },
 };
 

@@ -38,7 +38,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "A Deep Audit Pass credit (8.99 €) or Pro Continuous subscription (18.95 €/month) is required to unlock full Fix-Pack downloads.",
+            "A Headless Kit Pass unlock (8.99 €) or Pro Continuous subscription (18.95 €/month) is required to unlock full 10-file Headless Kit downloads.",
           code: "PAYMENT_REQUIRED",
         },
         { status: 402 },
