@@ -2,15 +2,20 @@ import { PerspectiveCamera, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { DESKTOP_FOV, MOBILE_FOV, sampleCameraPose } from "../cameraChoreography";
 import {
+  ACT_FOCUS_PROGRESS,
+  ACT_STARTS,
   focusPositionFromProgress,
-  LAYER_STARTS,
   layerEnergyFromFocus,
   layerReliefFromEnergy,
-  stackSpacingFromProgress,
+  stackCollapseFromProgress,
+  stackGatherFromProgress,
+  stackLayerY,
+  STORY_ACT_COUNT,
   STORY_LAYER_COUNT,
 } from "../choreography";
 import {
   answeringPort,
+  calloutActFromProgress,
   CEILING_GAP_PX,
   createLabelLayouts,
   floorOver,
@@ -39,28 +44,56 @@ function overlap(a: ScreenRect, b: ScreenRect): boolean {
 
 describe("stepVisibility", () => {
   it("never shows two acts at once, however fast the acts change", () => {
-    const visibility = [0, 0, 0, 0, 0];
+    const visibility = Array.from({ length: STORY_ACT_COUNT }, () => 0);
     let seed = 7;
     const random = () => {
       seed = (seed * 1103515245 + 12345) % 2147483648;
       return seed / 2147483648;
     };
     let act = 0;
-    for (let frame = 0; frame < 5000; frame++) {
-      if (random() < 0.08) act = Math.floor(random() * 5);
+    for (let frame = 0; frame < 8000; frame++) {
+      // -1: between set pieces, nothing may show.
+      if (random() < 0.08) act = Math.floor(random() * (STORY_ACT_COUNT + 1)) - 1;
       stepVisibility(visibility, act, 1 / 60);
       expect(visibility.filter((value) => value > 0).length).toBeLessThanOrEqual(1);
     }
   });
 
   it("hands over to the new act once the old one has faded out", () => {
-    const visibility = [1, 0, 0, 0, 0];
+    const visibility = [1, 0, 0, 0, 0, 0, 0, 0];
     stepVisibility(visibility, 1, 0.1);
     expect(visibility[0]).toBeGreaterThan(0);
     expect(visibility[1]).toBe(0);
     for (let i = 0; i < 30; i++) stepVisibility(visibility, 1, 1 / 60);
     expect(visibility[0]).toBe(0);
     expect(visibility[1]).toBeGreaterThan(0);
+  });
+
+  it("clears the stage while no act's callouts are due", () => {
+    const visibility = [0, 0, 0, 0, 0, 1, 0, 0];
+    for (let i = 0; i < 30; i++) stepVisibility(visibility, -1, 1 / 60);
+    expect(visibility.every((value) => value === 0)).toBe(true);
+  });
+});
+
+describe("calloutActFromProgress", () => {
+  it("shows an audit act's callouts for the whole act, and the verdict until the stack folds", () => {
+    for (const act of [0, 1, 2, 3]) {
+      expect(calloutActFromProgress(ACT_STARTS[act] ?? 0)).toBe(act);
+      expect(calloutActFromProgress((ACT_STARTS[act + 1] ?? 1) - 1e-6)).toBe(act);
+    }
+    expect(calloutActFromProgress(ACT_FOCUS_PROGRESS[4])).toBe(4);
+    for (let progress = ACT_STARTS[4]; progress < ACT_STARTS[5]; progress += 0.001) {
+      if (stackCollapseFromProgress(progress) > 0) expect(calloutActFromProgress(progress)).toBe(-1);
+    }
+  });
+
+  it("holds the stage callouts back until their set piece is in place", () => {
+    expect(calloutActFromProgress(ACT_STARTS[5])).toBe(-1);
+    expect(calloutActFromProgress(ACT_FOCUS_PROGRESS[5])).toBe(5);
+    expect(calloutActFromProgress(ACT_STARTS[6])).toBe(-1);
+    expect(calloutActFromProgress(ACT_FOCUS_PROGRESS[6])).toBe(6);
+    expect(calloutActFromProgress(ACT_FOCUS_PROGRESS[7])).toBe(7);
   });
 });
 
@@ -138,7 +171,7 @@ const UP = new Vector3(0, 1, 0);
 const RIGHT = new Vector3(1, 0, 0);
 
 /** The stage's camera for a scroll progress, with the pointer parallax of PerceptionWebGLScene. */
-function frameAt(progress: number, viewport: Viewport, pointerX = 0, pointerY = 0): LabelFrame {
+function frameAt(progress: number, viewport: Viewport, pointerX = 0, pointerY = 0, time = 0): LabelFrame {
   const aspect = viewport.width / viewport.height;
   const camera = new PerspectiveCamera(viewport.mobile ? MOBILE_FOV : DESKTOP_FOV, aspect, 0.1, 100);
   const position = new Vector3();
@@ -150,10 +183,12 @@ function frameAt(progress: number, viewport: Viewport, pointerX = 0, pointerY = 
   camera.updateMatrixWorld();
   camera.updateProjectionMatrix();
   const focus = focusPositionFromProgress(progress);
+  const plates = Array.from({ length: STORY_LAYER_COUNT }, (_, index) => index);
   return {
     camera,
-    spacing: stackSpacingFromProgress(progress),
-    relief: Array.from({ length: STORY_LAYER_COUNT }, (_, index) => layerReliefFromEnergy(layerEnergyFromFocus(index, focus))),
+    layerY: plates.map((index) => stackLayerY(index, progress)),
+    relief: plates.map((index) => layerReliefFromEnergy(layerEnergyFromFocus(index, focus)) * (1 - stackCollapseFromProgress(progress))),
+    time,
     width: viewport.width,
     height: viewport.height,
   };
@@ -190,24 +225,37 @@ function separation(label: LabelLayout, polygon: readonly ScreenPoint[]): number
   return gap;
 }
 
-/** Acts whose callouts are read through the gap under the plate above. */
-const CEILING_ACTS = [1, 2] as const;
+/** Acts whose callouts are read through the gap under the plate above: Protocols, Structure and the verdict. */
+const CEILING_ACTS = [1, 2, 4] as const;
 const POINTERS = [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
 
-function progressSamples(act: number, inset: number, step = 0.004): number[] {
-  const from = (LAYER_STARTS[act] ?? 0) + inset;
-  const to = (LAYER_STARTS[act + 1] ?? 1) - inset;
+/** Scroll positions at which `act`'s callouts may show (every 0.0025 of the runway). */
+function progressSamples(act: number, inset: number, step = 0.0025): number[] {
+  const from = (ACT_STARTS[act] ?? 0) + inset;
+  const to = (ACT_STARTS[act + 1] ?? 1) - inset;
   const samples: number[] = [];
-  for (let progress = from; progress <= to + 1e-9; progress += step) samples.push(progress);
+  for (let progress = from; progress <= to + 1e-9; progress += step) {
+    if (calloutActFromProgress(progress) === act) samples.push(progress);
+  }
   return samples;
 }
 
-describe("callouts under the plate above (acts 02 and 03)", () => {
-  it("declares every act 02 and 03 callout as ceiling-bound, on both layouts", () => {
+describe("callouts under the plate above (acts 02, 03 and 05)", () => {
+  it("declares every act 02, 03 and 05 callout as ceiling-bound, on both layouts", () => {
     for (const mobile of [false, true]) {
-      const defs = labelDefs(mobile).filter((def) => CEILING_ACTS.includes(def.act as 1 | 2));
-      expect(defs.length).toBeGreaterThanOrEqual(4);
+      const defs = labelDefs(mobile).filter((def) => CEILING_ACTS.includes(def.act as 1 | 2 | 4));
+      expect(defs.length).toBeGreaterThanOrEqual(8);
       expect(defs.every((def) => def.ceiling && def.layer === def.act)).toBe(true);
+    }
+  });
+
+  it("stands the three landmark callouts on the Structure plate, and the verdict over its pillars", () => {
+    const names = (mobile: boolean, act: number) => labelDefs(mobile).filter((def) => def.act === act).map((def) => def.spec.text);
+    expect(names(false, 2)).toEqual(["<nav>", "<main>", "<article>"]);
+    expect(names(true, 2)).toEqual(["<main>", "<article>"]);
+    for (const mobile of [false, true]) {
+      expect(names(mobile, 4)).toEqual(["Perception", "Structure", "Operability", "34/100"]);
+      expect(labelDefs(mobile).filter((def) => def.act === 4).every((def) => def.facing)).toBe(true);
     }
   });
 
@@ -251,6 +299,8 @@ describe("callouts under the plate above (acts 02 and 03)", () => {
       for (const act of CEILING_ACTS) {
         const group = layouts.filter((layout) => layout.def.act === act);
         for (const progress of progressSamples(act, 0.004)) {
+          // The verdict's hall is still opening while the deck gathers: the ceiling may hold a callout back there.
+          if (act === 4 && stackGatherFromProgress(progress) < 1) continue;
           layoutActLabels(group, frameAt(progress, viewport), 1);
           for (const label of group) {
             const where = `${label.def.spec.text} @ p=${progress.toFixed(3)} ${viewport.width}x${viewport.height}`;

@@ -37,8 +37,9 @@ export function createParticleGeometry(isMobile: boolean): BufferGeometry {
     layers[offset + 1] = 2 - layer; // In units of the animated layer spacing.
     layers[offset + 2] = i % 3 === 0 ? Math.round(z * 5) / 5 : z;
 
-    // Finale updraft: turn, orbit radius, climb phase, speed. Four draws, in
-    // the same slots as before, so every chaos and plane position is unchanged.
+    // Four draws for the break and the open stage (dust height, tint and
+    // size, a spare, ember sparks), in the same slots as before, so every
+    // chaos and plane position is unchanged.
     rise[i * 4] = random();
     rise[i * 4 + 1] = random();
     rise[i * 4 + 2] = random();
@@ -85,18 +86,21 @@ export const particleVertex = /* glsl */ `
   attribute vec4 aRise;
   attribute float aRandom;
   attribute float aLayerIndex;
-  uniform float uTime, uProgress, uFocus, uSpacing, uPointScale;
+  uniform float uTime, uProgress, uFocus, uPointScale, uBreak, uStationY;
+  uniform float uLayerY[5];
   varying vec3 vTint;
-  varying float vLight, vRise;
+  varying float vLight, vHeat;
   #include <fog_pars_vertex>
   ${palette}
+
+  // Height of the endless dust field that travels with the station in view.
+  const float DUST_SPAN = 18.0;
 
   void main() {
     float r = aRandom;
     float phase = r * 6.2831853;
     float pull = smoothstep(0.0, 0.28, uProgress);
     float lock = smoothstep(0.28 + 0.07 * r, 0.63 + 0.09 * r, uProgress);
-    float converge = smoothstep(0.72 + 0.035 * r, 0.985, uProgress);
     float focus = 1.0 - smoothstep(0.0, 1.0, abs(uFocus - aLayerIndex));
 
     vec3 cloud = aPosChaos;
@@ -104,42 +108,42 @@ export const particleVertex = /* glsl */ `
     float c = cos(spin), s = sin(spin);
     cloud.xz = mat2(c, s, -s, c) * cloud.xz * (1.0 - 0.50 * pull);
     cloud.y += 0.13 * sin(0.37 * uTime + phase + cloud.x);
-    vec3 plane = vec3(aPosLayers.x, aPosLayers.y * uSpacing + 0.067, aPosLayers.z);
+    vec3 plane = vec3(aPosLayers.x, uLayerY[int(aLayerIndex + 0.5)] + 0.067, aPosLayers.z);
     plane.xyz += vec3(
       0.025 * sin(uTime * 0.55 + phase),
       0.013 + 0.016 * cos(uTime * 0.76 + phase),
       0.018 * sin(uTime * 0.67 + 2.0 * phase)
     );
     vec3 pos = mix(cloud, plane, lock);
-    // Finale: light runs inward along the glass, then lifts into a fine golden
-    // updraft around the beam, rising from the ember base plate past the code
-    // cards. Both endpoints of the helical displacement are zero.
-    float climb = fract(aRise.z + uTime * (0.035 + 0.04 * aRise.w));
-    float swirl = aRise.x * 6.2831853 + uTime * (0.16 + 0.12 * aRise.w) + climb * 2.4;
-    float orbit = 0.22 + 1.55 * aRise.y * aRise.y;
-    vec3 updraft = vec3(cos(swirl) * orbit, mix(-2.0, 2.3, climb) * uSpacing + 0.067, sin(swirl) * orbit);
-    pos.xz = mix(pos.xz, updraft.xz, smoothstep(0.0, 0.78, converge));
-    pos.y = mix(pos.y, updraft.y, smoothstep(0.18, 1.0, converge));
-    float arc = sin(converge * 3.14159265);
-    pos.xz += 0.21 * arc * vec2(cos(phase + converge * 4.0), sin(phase + converge * 4.0));
+
+    // The break: every plate's light drains into the beam, rides it down and
+    // re-emerges as slow dust on the open stage. The dust is world-fixed and
+    // wraps around the station in view, so there is always depth to move
+    // through and nothing ever travels with the camera.
+    float leave = smoothstep(0.42 * r, 0.52 + 0.48 * r, uBreak);
+    float funnel = sin(leave * 3.14159265);
+    vec3 dust = vec3(aPosChaos.x, 0.0, aPosChaos.z) * 2.5;
+    dust.xz += 0.35 * vec2(sin(0.11 * uTime + phase), cos(0.09 * uTime + 1.7 * phase));
+    float dustY = uStationY + mod(aRise.x * DUST_SPAN - uStationY + 0.5 * DUST_SPAN, DUST_SPAN) - 0.5 * DUST_SPAN;
+    dust.y = dustY + 0.2 * sin(0.21 * uTime + phase);
+    float wrap = 1.0 - smoothstep(0.36 * DUST_SPAN, 0.5 * DUST_SPAN, abs(dustY - uStationY));
+    pos = mix(pos, dust, leave);
+    pos.xz *= 1.0 - 0.88 * funnel;
 
     vec3 planeColor = mix(indigo, aurora, smoothstep(1.0, 2.0, aLayerIndex));
     planeColor = mix(planeColor, ember, step(3.5, aLayerIndex));
     if (aLayerIndex == 1.0 && r > 0.86) planeColor = mint;
     vec3 ambient = mix(slate, indigo, r * 0.85);
-    vTint = mix(mix(ambient, planeColor, lock), mix(ember, gold, 0.3 + 0.5 * aRise.y), converge);
-    vRise = converge;
-    vTint += vec3(0.21, 0.07, 0.018) * converge * step(0.91, r);
+    vec3 dustColor = mix(ambient, mix(ember, gold, aRise.y), step(0.9, aRise.w));
+    vTint = mix(mix(ambient, planeColor, lock), dustColor, leave);
+    vTint = mix(vTint, mix(ember, gold, 0.3 + 0.5 * aRise.y), funnel * 0.85);
+    vHeat = funnel;
     float twinkle = 0.85 + 0.15 * sin(uTime * (0.75 + r) + phase * 7.0);
     vLight = mix(0.33 + 0.36 * r, 0.36 + focus * 0.60, lock) * twinkle;
-    // A finer dose for the finale: part of the field fades out and the rest
-    // softens at both ends of its climb, so the code on the cards stays crisp.
-    float dose = 1.0 - smoothstep(0.5, 0.78, r);
-    float ends = smoothstep(0.0, 0.1, climb) * (1.0 - smoothstep(0.82, 1.0, climb));
-    vLight = mix(vLight, (0.3 + 0.2 * r) * dose * ends, converge);
+    vLight = mix(vLight, (0.14 + 0.30 * r) * wrap * twinkle, leave) + 0.34 * funnel;
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * mvPosition;
-    float diameter = (0.71 + 1.14 * r * r + 0.24 * focus * lock) * (1.0 - 0.3 * converge);
+    float diameter = 0.71 + 1.14 * r * r + 0.24 * focus * lock * (1.0 - leave) + 0.5 * leave * aRise.y;
     gl_PointSize = clamp(uPointScale * diameter / max(0.5, -mvPosition.z), 1.25, 10.0);
     #include <fog_vertex>
   }
@@ -147,7 +151,7 @@ export const particleVertex = /* glsl */ `
 
 export const particleFragment = /* glsl */ `
   varying vec3 vTint;
-  varying float vLight, vRise;
+  varying float vLight, vHeat;
   #include <fog_pars_fragment>
   void main() {
     vec2 p = (gl_PointCoord - 0.5) * 2.0;
@@ -155,7 +159,7 @@ export const particleFragment = /* glsl */ `
     if (r2 >= 1.0) discard;
     float core = exp(-7.0 * r2);
     float halo = (1.0 - smoothstep(0.0, 1.0, r2)) * 0.28;
-    vec3 incandescent = mix(vec3(0.13), vec3(0.27, 0.07, 0.015), vRise);
+    vec3 incandescent = mix(vec3(0.13), vec3(0.27, 0.07, 0.015), vHeat);
     gl_FragColor = vec4(vTint + incandescent * core, vLight * (core + halo));
     ${finishFragment}
   }
@@ -177,7 +181,7 @@ export const glassVertex = /* glsl */ `
 `;
 
 export const glassFragment = /* glsl */ `
-  uniform float uTime, uProgress, uFocus, uLayer;
+  uniform float uTime, uProgress, uFocus, uLayer, uPresence;
   uniform vec3 uTint;
   varying vec3 vLocal, vNormal, vEye;
   varying float vFace;
@@ -246,20 +250,19 @@ export const glassFragment = /* glsl */ `
     glass += scanTint * (wave * focusAmount * face * 0.92);
     glass += vec3(0.31, 0.35, 0.55) * shaftReflection * rim;
     float coverage = clamp(0.34 + 0.26 * fresnel + 0.34 * engraving + 0.55 * rim + 0.36 * wave * face, 0.0, 1.0);
-    gl_FragColor = vec4(glass, mix(0.20, coverage, focusAmount));
+    gl_FragColor = vec4(glass, mix(0.20, coverage, focusAmount) * uPresence);
     ${finishFragment}
   }
 `;
 
 export const beamVertex = /* glsl */ `
   varying vec2 vRadial, vEyeXZ;
-  varying float vHeight, vWorldY;
+  varying float vWorldY;
   #include <fog_pars_vertex>
   void main() {
     vec4 world = modelMatrix * vec4(position, 1.0);
     vRadial = normal.xz;
     vEyeXZ = cameraPosition.xz - world.xz;
-    vHeight = uv.y;
     vWorldY = world.y;
     vec4 mvPosition = viewMatrix * world;
     gl_Position = projectionMatrix * mvPosition;
@@ -268,9 +271,9 @@ export const beamVertex = /* glsl */ `
 `;
 
 export const beamFragment = /* glsl */ `
-  uniform float uTime, uProgress, uFocus, uSpacing;
+  uniform float uTime, uProgress, uTop, uBottom, uLensY, uTip, uGain;
   varying vec2 vRadial, vEyeXZ;
-  varying float vHeight, vWorldY;
+  varying float vWorldY;
   #include <fog_pars_fragment>
   ${palette}
   void main() {
@@ -280,13 +283,17 @@ export const beamFragment = /* glsl */ `
     float offset2 = max(0.0, 1.0 - chord * chord);
     float shaft = exp(-offset2 * 5.0) * chord;
     float thread = exp(-offset2 * 86.0);
-    float envelope = smoothstep(0.0, 0.105, min(vHeight, 1.0 - vHeight));
-    float lens = exp(-abs(vWorldY - (2.0 - uFocus) * uSpacing) * 4.4);
+    // The column fades over a fixed distance at both ends, however long it has grown.
+    float envelope = smoothstep(0.0, 0.5, uTop - vWorldY) * smoothstep(0.0, 0.5, vWorldY - uBottom);
+    // Brightest where the story is: the plate in focus, then the station in view.
+    float lens = exp(-abs(vWorldY - uLensY) * 4.4);
     float ignition = smoothstep(0.76, 0.98, uProgress);
+    // The head of the beam while it fires down to the stage floor.
+    float tip = uTip * exp(-(vWorldY - uBottom) * 0.9);
     float pulse = 0.84 + 0.16 * sin(uTime * 1.65 - vWorldY * 4.5);
-    float alpha = (0.20 * shaft + 0.61 * thread) * (0.61 + 0.39 * ignition + 0.27 * lens);
+    float alpha = (0.20 * shaft + 0.61 * thread) * (0.61 + 0.39 * ignition + 0.27 * lens + 0.9 * tip);
     vec3 filament = mix(vec3(0.23, 0.18, 0.11), vec3(0.33, 0.09, 0.02), ignition);
-    gl_FragColor = vec4(ember + filament * thread, alpha * envelope * pulse);
+    gl_FragColor = vec4(ember + filament * thread + gold * 0.35 * tip, alpha * envelope * pulse * uGain);
     ${finishFragment}
   }
 `;
@@ -300,7 +307,7 @@ export const hazeVertex = /* glsl */ `
 `;
 
 export const hazeFragment = /* glsl */ `
-  uniform float uProgress;
+  uniform float uProgress, uStage, uWarmth;
   varying vec2 vUV;
   ${palette}
   void main() {
@@ -308,9 +315,12 @@ export const hazeFragment = /* glsl */ `
     vec2 rimLight = (p - vec2(0.16, 0.10)) * vec2(1.8, 1.5);
     vec2 bounce = (p + vec2(0.10, 0.27)) * vec2(2.4, 3.7);
     float cool = exp(-2.6 * dot(rimLight, rimLight));
-    float warm = exp(-2.8 * dot(bounce, bounce)) * smoothstep(0.56, 1.0, uProgress);
+    // On the open stage the same quad backlights the station in view: cool
+    // behind the kit, warm where the hosted surface is live.
+    float bounceLight = mix(smoothstep(0.56, 1.0, uProgress), uWarmth, uStage);
+    float warm = exp(-2.8 * dot(bounce, bounce)) * bounceLight;
     float edgeFade = 1.0 - smoothstep(0.68, 0.99, max(abs(p.x), abs(p.y)));
-    vec3 tint = mix(indigo, aurora, smoothstep(0.22, 0.75, uProgress));
+    vec3 tint = mix(indigo, aurora, smoothstep(0.22, 0.75, uProgress) * (1.0 - 0.6 * uStage));
     tint = mix(tint, ember, warm / max(0.01, warm + cool));
     gl_FragColor = vec4(tint, edgeFade * (0.12 * cool + 0.13 * warm));
     #include <tonemapping_fragment>

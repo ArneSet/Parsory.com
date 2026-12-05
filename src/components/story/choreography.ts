@@ -1,43 +1,57 @@
 /**
  * Scroll choreography shared by the DOM narrative, the scrubber rail and the
- * WebGL stack. Pure math with no three.js import, so it is safe for the main
+ * WebGL scene. Pure math with no three.js import, so it is safe for the main
  * bundle and for server components.
  *
- *   0.00 -> 0.04  compact website slab (a breath, then it opens)
- *   0.04 -> 0.20  the slab explodes along Y into five glass strata
- *   0.00 -> 1.00  chapters 01 -> 05 (chapter 01 also owns the explosion)
+ * One pinned runway, two movements, eight acts:
  *
- * Each chapter gets ~20% of the pinned scroll distance; the camera holds its
- * framing around the chapter's focus point and travels between them.
+ *   Movement I   Audit    acts 01-05   the five glass plates, one act each
+ *   Movement II  Deploy   acts 06-08   the open stage below the stack
+ *
+ *   0.0000 -> 0.1563   the compact website slab opens into five strata (act 01)
+ *   0.4875 -> 0.5475   plates 01-04 gather into a deck and clear the
+ *                      baseplate, which reads the verdict (act 05)
+ *   0.5850 -> 0.6750   the break: the beam fires down, the stack folds back
+ *                      into its slab and the camera follows the beam out
+ *   0.6375 -> 1.0000   acts 06-08 at two stations along the beam: the kit,
+ *                      then the hosted surface on the stage floor
+ *
+ * Plates and acts are separate counts on purpose: the stack stays five
+ * layers (STORY_LAYER_COUNT, LAYER_*) however many acts the story has
+ * (STORY_ACT_COUNT, ACT_*). Each act gets 12.5% of the pinned scroll
+ * distance, the first a little more; the camera settles at an act's focus
+ * point and travels between them.
  */
 
+/** Glass plates in the audit stack. */
 export const STORY_LAYER_COUNT = 5;
-export const COMPACT_END = 0.04;
-export const EXPLODE_END = 0.2;
+/** Narrative acts in the story: five on the plates, three on the open stage. */
+export const STORY_ACT_COUNT = 8;
 
-/** Progress at which each chapter takes over the narrative. */
-export const LAYER_STARTS = [0, 0.22, 0.42, 0.62, 0.82] as const;
+/** Progress at which each act takes over the narrative. */
+export const ACT_STARTS = [0, 0.1375, 0.2625, 0.3875, 0.5125, 0.6375, 0.7625, 0.8875] as const;
 
-/** Where a chapter click scrolls to: the chapter's settled camera framing. */
-export const LAYER_FOCUS_PROGRESS = [0.16, 0.32, 0.52, 0.72, 0.92] as const;
+/** Where an act click scrolls to: the act's settled camera framing. */
+export const ACT_FOCUS_PROGRESS = [0.1, 0.2, 0.325, 0.45, 0.575, 0.7, 0.825, 0.95] as const;
+
+/** The plates' share of the timeline: acts 01-05, one plate each. */
+export const LAYER_STARTS = [0, 0.1375, 0.2625, 0.3875, 0.5125] as const;
+export const LAYER_FOCUS_PROGRESS = [0.1, 0.2, 0.325, 0.45, 0.575] as const;
+
+/** Progress at which Movement II (act 06) takes over from the audit. */
+export const MOVEMENT_BREAK = ACT_STARTS[STORY_LAYER_COUNT];
+
+/** The compact slab holds until COMPACT_END and is fully open by EXPLODE_END. */
+export const COMPACT_END = 0.025;
+export const EXPLODE_END = 0.125;
 
 export function clamp01(value: number): number {
   return value < 0 ? 0 : value > 1 ? 1 : value;
 }
 
-export function layerIndexFromProgress(progress: number): number {
-  let index = 0;
-  for (let i = 1; i < LAYER_STARTS.length; i++) {
-    if (progress >= (LAYER_STARTS[i] ?? 1)) index = i;
-  }
-  return index;
-}
-
-/** 0..1 fill of chapter `index` on the scrubber rail. */
-export function chapterFillFromProgress(progress: number, index: number): number {
-  const start = LAYER_STARTS[index] ?? 1;
-  const end = LAYER_STARTS[index + 1] ?? 1;
-  return clamp01((progress - start) / Math.max(end - start, 1e-6));
+function smoothstep01(t: number): number {
+  const x = clamp01(t);
+  return x * x * (3 - 2 * x);
 }
 
 /** Smootherstep: zero velocity *and* acceleration at both ends. */
@@ -46,22 +60,65 @@ function smootherstep(t: number): number {
   return x * x * x * (x * (x * 6 - 15) + 10);
 }
 
+/** Smooth 0..1 ramp while `progress` crosses from `from` to `to`. */
+function ramp(progress: number, from: number, to: number): number {
+  return smoothstep01((progress - from) / (to - from));
+}
+
+function indexFromStarts(starts: readonly number[], progress: number): number {
+  let index = 0;
+  for (let i = 1; i < starts.length; i++) {
+    if (progress >= (starts[i] ?? 1)) index = i;
+  }
+  return index;
+}
+
 /**
- * Continuous camera position 0..4 keyed to the chapter focus points: it
- * eases out of one framing and settles into the next, so the camera is at
- * rest exactly where a reader stops — and never snaps at chapter borders.
+ * Continuous position along a list of focus points: it eases out of one
+ * framing and settles into the next, so it is at rest exactly where a reader
+ * stops and never snaps at a border.
  */
-export function focusPositionFromProgress(progress: number): number {
-  const first = LAYER_FOCUS_PROGRESS[0];
-  const last = LAYER_FOCUS_PROGRESS[LAYER_FOCUS_PROGRESS.length - 1] ?? 1;
-  if (progress <= first) return 0;
-  if (progress >= last) return STORY_LAYER_COUNT - 1;
-  for (let i = 0; i < STORY_LAYER_COUNT - 1; i++) {
-    const from = LAYER_FOCUS_PROGRESS[i] ?? 0;
-    const to = LAYER_FOCUS_PROGRESS[i + 1] ?? 1;
+function positionFromFocusPoints(points: readonly number[], progress: number): number {
+  const last = points.length - 1;
+  if (progress <= (points[0] ?? 0)) return 0;
+  if (progress >= (points[last] ?? 1)) return last;
+  for (let i = 0; i < last; i++) {
+    const from = points[i] ?? 0;
+    const to = points[i + 1] ?? 1;
     if (progress <= to) return i + smootherstep((progress - from) / (to - from));
   }
-  return STORY_LAYER_COUNT - 1;
+  return last;
+}
+
+/* --------------------------------- Acts ---------------------------------- */
+
+/** Act (0..7) that owns the narrative at `progress`. */
+export function actIndexFromProgress(progress: number): number {
+  return indexFromStarts(ACT_STARTS, progress);
+}
+
+/** Continuous act position 0..7 keyed to the act focus points (the rail fill). */
+export function actPositionFromProgress(progress: number): number {
+  return positionFromFocusPoints(ACT_FOCUS_PROGRESS, progress);
+}
+
+/** 0..1 fill of act `index` on a segmented scrubber. */
+export function chapterFillFromProgress(progress: number, index: number): number {
+  const start = ACT_STARTS[index] ?? 1;
+  const end = ACT_STARTS[index + 1] ?? 1;
+  return clamp01((progress - start) / Math.max(end - start, 1e-6));
+}
+
+/* ------------------------------ Glass plates ------------------------------ */
+
+/** Plate (0..4) in focus at `progress`; the baseplate keeps it through Movement II. */
+export function layerIndexFromProgress(progress: number): number {
+  return indexFromStarts(LAYER_STARTS, progress);
+}
+
+/** Continuous plate focus 0..4 keyed to the plates' focus points. */
+export function focusPositionFromProgress(progress: number): number {
+  return positionFromFocusPoints(LAYER_FOCUS_PROGRESS, progress);
 }
 
 /** Eased 0..1 explosion amount (cubic in-out). */
@@ -70,14 +127,13 @@ export function explodeFromProgress(progress: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
-function smoothstep01(t: number): number {
-  const x = clamp01(t);
-  return x * x * (3 - 2 * x);
-}
+/** Vertical gap of the compact website slab, and of the open stack. */
+const SLAB_SPACING = 0.25;
+const OPEN_SPACING = 0.97;
 
-/** Vertical gap between neighbouring glass plates of the live stack, in world units. */
+/** Vertical gap between neighbouring glass plates of the open stack, in world units. */
 export function stackSpacingFromProgress(progress: number): number {
-  return 0.25 + 0.72 * smoothstep01(progress / 0.25);
+  return SLAB_SPACING + (OPEN_SPACING - SLAB_SPACING) * smoothstep01(progress / 0.15625);
 }
 
 /** 0..1 focus energy of plate `index` for a continuous focus position (1 = in focus). */
@@ -88,4 +144,159 @@ export function layerEnergyFromFocus(index: number, focusPosition: number): numb
 /** Vertical scale of a plate's relief artifacts: flat while dormant, full height in focus. */
 export function layerReliefFromEnergy(energy: number): number {
   return 0.12 + 0.88 * energy;
+}
+
+/**
+ * The audit's own 0..1 clock, for everything that plays across Movement I as
+ * a whole (particle lock-on, beam ignition, the stack's haze). It reaches 1
+ * as the break begins and holds there.
+ */
+export const AUDIT_CLOCK_SPAN = 0.625;
+
+export function auditClockFromProgress(progress: number): number {
+  return clamp01(progress / AUDIT_CLOCK_SPAN);
+}
+
+/* ------------------------- The verdict and the break ----------------------- */
+
+/** Centre of the gathered deck, and the gap between its four plates. */
+const DECK_CENTER_Y = 1.42;
+const DECK_SPACING = 0.3;
+
+/**
+ * 0..1: plates 01-04 lift into a tight deck for act 05, leaving the
+ * baseplate a clear hall in which the verdict stands.
+ */
+export function stackGatherFromProgress(progress: number): number {
+  return ramp(progress, 0.4875, 0.5475);
+}
+
+/** 0..1: the whole stack folds back into the compact slab it opened from. */
+export function stackCollapseFromProgress(progress: number): number {
+  return ramp(progress, 0.602, 0.665);
+}
+
+/** World y of plate `index` (0 = top, 4 = baseplate). */
+export function stackLayerY(index: number, progress: number): number {
+  const open = (2 - index) * stackSpacingFromProgress(progress);
+  const deck = DECK_CENTER_Y + (1.5 - index) * DECK_SPACING;
+  const gathered = index < STORY_LAYER_COUNT - 1 ? open + (deck - open) * stackGatherFromProgress(progress) : open;
+  const slab = (2 - index) * SLAB_SPACING;
+  return gathered + (slab - gathered) * stackCollapseFromProgress(progress);
+}
+
+/** 1 while the stack is on stage, 0 once the camera has left it behind. */
+export function stackPresenceFromProgress(progress: number): number {
+  return 1 - ramp(progress, 0.655, 0.7);
+}
+
+/** 0..1: how far the beam has fired from the baseplate down to the stage floor. */
+export function beamReachFromProgress(progress: number): number {
+  return ramp(progress, 0.585, 0.632);
+}
+
+/** 0..1 across the whole break: the stack's light drains into the beam and out onto the stage. */
+export function breakthroughFromProgress(progress: number): number {
+  return clamp01((progress - 0.585) / (0.675 - 0.585));
+}
+
+/** 0..1 bloom as the camera passes through the beam's light, peaking mid-break. */
+export function flareFromProgress(progress: number): number {
+  const t = (progress - 0.632) / 0.021;
+  return Math.exp(-t * t);
+}
+
+/** 0..1 presence of the open stage (its horizon, floor and dust). */
+export function stageFromProgress(progress: number): number {
+  return ramp(progress, 0.616, 0.68);
+}
+
+/* -------------------------------- Stations -------------------------------- */
+
+/** Where the kit array floats, where the hosted surface stands, and the floor under it. */
+export const KIT_STATION_Y = -10;
+export const DEPLOY_STATION_Y = -20;
+export const STAGE_FLOOR_Y = DEPLOY_STATION_Y - 1.9;
+
+/**
+ * World y of the station the camera is framing: the stack at 0, then down
+ * the beam to the kit and on to the hosted surface. Each descent eases in
+ * and out, so the camera is at rest on every station.
+ */
+export function stationYFromProgress(progress: number): number {
+  const toKit = smootherstep((progress - 0.602) / 0.07);
+  const toDeploy = smootherstep((progress - 0.745) / 0.06);
+  return KIT_STATION_Y * toKit + (DEPLOY_STATION_Y - KIT_STATION_Y) * toDeploy;
+}
+
+/**
+ * 0..1: the ten kit files materialise around the beam. They wait for the
+ * camera to arrive, so the array prints where it will hang instead of
+ * sweeping past the copy on the way down.
+ */
+export function kitPrintFromProgress(progress: number): number {
+  return ramp(progress, 0.656, 0.69);
+}
+
+/** Progress at which the first verified file leaves the kit. */
+export const KIT_DROP_START = 0.738;
+
+/**
+ * 0..1: the verified files fold into the beam and ride it down toward the
+ * hosted surface. They leave just ahead of the camera, which follows them.
+ */
+export function kitDropFromProgress(progress: number): number {
+  return ramp(progress, KIT_DROP_START, 0.776);
+}
+
+/**
+ * 0..1: the checksum pass plays in time (STAGE_CUES.kitVerify), but scrolling
+ * on completes it, so no file leaves the kit unverified however fast the
+ * reader moves.
+ */
+export function kitVerifiedFromProgress(progress: number): number {
+  return ramp(progress, 0.712, KIT_DROP_START);
+}
+
+/**
+ * 0..1: the hosted core, still dormant, shows at the foot of the beam as the
+ * camera starts down toward it. The rest of the set arrives around it.
+ */
+export function coreWakeFromProgress(progress: number): number {
+  return ramp(progress, 0.756, 0.78);
+}
+
+/**
+ * 0..1: the hosted surface's set (storefront, second door, agents) comes
+ * into view. It waits until the camera has all but landed on the stage
+ * floor, for the same reason the kit does.
+ */
+export function surfaceArriveFromProgress(progress: number): number {
+  return ramp(progress, 0.788, 0.812);
+}
+
+/**
+ * 0..1: the horizon line of the stage floor. The kit hangs in open space
+ * without one; it rises with the hosted surface, once the camera is low
+ * enough for it to sit above the copy.
+ */
+export function horizonFromProgress(progress: number): number {
+  return ramp(progress, 0.79, 0.82);
+}
+
+/**
+ * Timed performances: each one starts when the scrubbed progress enters its
+ * window and resets when it leaves, so it replays on every visit.
+ */
+export const STAGE_CUES = {
+  /** The SHA-256 pass runs across the kit once every file has printed; the files stay verified as they leave. */
+  kitVerify: [0.686, 0.81],
+  /** One click: the hosted MCP core ignites and stays live. */
+  ignite: [0.8, 1.01],
+  /** The optical HUD comes into focus as act 08 takes over. */
+  ambient: [0.8875, 1.01],
+} as const satisfies Record<string, readonly [from: number, to: number]>;
+
+export function inCue(progress: number, cue: readonly [from: number, to: number]): boolean {
+  return progress >= cue[0] && progress < cue[1];
 }

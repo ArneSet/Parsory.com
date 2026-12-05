@@ -1,16 +1,17 @@
 import * as THREE from "three";
 
 /*
- * Act-05 finale textures, painted procedurally into HiDPI canvases with the
- * site's own self-hosted fonts: no image assets, no model downloads, no
- * runtime font fetch. Both are repainted once the webfonts are ready.
+ * Textures of the story's last two acts, painted procedurally into HiDPI
+ * canvases with the site's own self-hosted fonts: no image assets, no model
+ * downloads, no runtime font fetch. Both are repainted once the webfonts are
+ * ready.
  *
- *   Optical HUD      the Generative-UI buyer card an ambient assistant (or a
- *                    pair of smart glasses) projects for one product, served
- *                    live from the hosted MCP surface. Painted on a
- *                    transparent canvas: the optical-glass body, rim and
- *                    dispersion belong to shaders/opticalGlass.ts.
- *   Surface plaque   the endpoint the card is served from:
+ *   Optical HUD      act 08: the Generative-UI buyer card an ambient
+ *                    assistant (or a pair of smart glasses) projects for one
+ *                    product, served live from the hosted MCP surface.
+ *                    Painted on a transparent canvas: the optical-glass body,
+ *                    rim and dispersion belong to shaders/opticalGlass.ts.
+ *   Surface plaque   acts 07 and 08: the endpoint the card is served from,
  *                    POST /api/surface/<domain>/mcp, live, four tools.
  */
 

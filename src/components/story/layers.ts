@@ -1,12 +1,15 @@
 import type { BrandIconName } from "@/components/brand/BrandIcon";
 
 /**
- * The five layers of the headless surface compiler, top of the glass stack
- * (01) to the ember baseplate (05): one uninterrupted path from the raw HTTP
- * response to a live hosted MCP surface. Directive-free on purpose:
- * importable from server components, client components and the WebGL scene
- * alike. In `summary`, backticks mark inline code (rendered in JetBrains
- * Mono, see acts.ts).
+ * The five glass plates of the audit stack, top (01) to the ember baseplate
+ * (05): what Parsory measures about a website before it compiles anything.
+ * They are Movement I of the scroll story; Movement II (Compile, Deploy,
+ * Ambient) plays in the open space below the stack and has no plates of its
+ * own, see acts.ts.
+ *
+ * Directive-free on purpose: importable from server components, client
+ * components and the WebGL scene alike. In `summary`, backticks mark inline
+ * code (rendered in JetBrains Mono, see acts.ts).
  */
 export const SENSORY_STORY_LAYERS = [
   {
@@ -37,32 +40,32 @@ export const SENSORY_STORY_LAYERS = [
     name: "Structure",
     accent: "#A855F7",
     icon: "structure",
-    tagline: "Landmarks, @graph and verified offers",
+    tagline: "Semantic landmarks instead of div soup",
     summary:
-      "Semantic DOM landmarks, a Schema.org `@graph` and verified Offer prices turn layout markup into entities an agent can quote.",
-    signal: "Landmarks · @graph · Offer prices",
+      "Semantic DOM landmarks such as `<main>`, `<nav>` and `<article>` turn layout markup into a structure a machine can navigate.",
+    signal: "Landmarks · headings · token efficiency",
   },
   {
     index: "04",
-    id: "compile",
-    name: "Compile",
-    accent: "#D96B96",
-    icon: "layers",
-    tagline: "A 10-file Headless Kit for any host",
+    id: "extract",
+    name: "Extract",
+    accent: "#C060D8",
+    icon: "database",
+    tagline: "A Schema.org @graph of verified facts",
     summary:
-      "Ten SHA-256 verified drop-in files, from `llms.txt` and `mcp-server-starter.ts` to `markdown-middleware.ts` and `MANIFEST.sha256`, with zero CDN lock-in.",
-    signal: "10 files · SHA-256 · host-agnostic",
+      "A Schema.org `@graph` links Organization, WebSite, Product and a verified Offer price, so agents quote facts instead of guessing them.",
+    signal: "@graph · entities · Offer prices",
   },
   {
     index: "05",
-    id: "deploy",
-    name: "Deploy",
+    id: "diagnose",
+    name: "Diagnose",
     accent: "#FF8A3D",
     icon: "spark",
-    tagline: "A live hosted MCP surface",
+    tagline: "A deterministic 3-pillar verdict",
     summary:
-      "One click publishes `/api/surface/<domain>/mcp`: four live tools that Claude, ChatGPT, Copilot and ambient optical HUDs call without touching your storefront.",
-    signal: "Hosted MCP · 4 tools · Generative UI",
+      "Perception, Structure and Operability are scored by deterministic checks, so every blind spot that makes agents skip or misquote a site is traceable.",
+    signal: "Perception · Structure · Operability",
   },
 ] as const satisfies ReadonlyArray<{
   index: string;

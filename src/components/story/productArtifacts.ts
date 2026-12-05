@@ -1,46 +1,31 @@
 import * as THREE from "three";
-import {
-  createHudTexture,
-  createPlaqueTexture,
-  finaleFontLoads,
-  HUD_ASPECT,
-  paintHud,
-  paintPlaque,
-  PLAQUE_ASPECT,
-  resolveCanvasFonts,
-} from "@/components/three/sensory/outputCardTexture";
-import {
-  createOpticalGlassUniforms,
-  createProjectionUniforms,
-  OPTICAL_GLASS_FRAGMENT,
-  OPTICAL_GLASS_PAD,
-  OPTICAL_GLASS_VERTEX,
-  PROJECTION_FRAGMENT,
-  PROJECTION_VERTEX,
-} from "@/components/three/shaders/opticalGlass";
-import { actFromProgress } from "./acts";
+import { resolveCanvasFonts } from "@/components/three/sensory/outputCardTexture";
 import { createPillTexture, paintPill, pillAspect, type PillSpec } from "./artifactTextures";
+import { actIndexFromProgress, KIT_DROP_START, STAGE_CUES, STORY_ACT_COUNT } from "./choreography";
+import { AGENT_NODE_RADIUS, agentNodePosition, kitFloatY, stageLabelDefs, STATION_Y, type StationId } from "./stageLayout";
 
 /*
- * Parsory product artifacts on the glass stack, one act each:
+ * Parsory's audit artifacts on the glass stack, one plate each (Movement I),
+ * and the world-space callouts of the whole story:
  *   01 Perceive    browser wireframe and the optical scan bar on the top plate
  *   02 Protocols   six open-protocol ports on the plate (one answers) and their callouts
- *   03 Structure   four verified entities standing on the semantic landmark relief
- *   04 Compile     the ten-file Headless Kit rack with its SHA-256 sweep
- *   05 Deploy      the live MCP surface plaque, its projection light and the optical HUD
+ *   03 Structure   the semantic landmark relief and its landmark callouts
+ *   04 Extract     the Schema.org @graph: four entities hovering over the plate
+ *   05 Diagnose    the 3-pillar verdict standing on the ember baseplate
+ * Movement II's set pieces (kit array, hosted surface, optical pane) live in
+ * deploymentStage.ts; their callouts are laid out here with all the others.
  *
- * Labels and the finale belong to exactly one act and only show while it is
- * the active one: the outgoing act's artifacts are gone before the next
- * appear, like the editorial overlay. Floating artifacts are world-sized, so
- * they scale with the stack on every viewport. A screen-space pass keeps the
- * callouts of one act apart, inside the canvas, and clear of the glass plate
- * that hangs above the one they describe.
+ * Callouts belong to exactly one act and only show while it is the active
+ * one: the outgoing act's callouts are gone before the next appear, like the
+ * editorial overlay. They are world-sized, so they scale with their subject
+ * on every viewport. A screen-space pass keeps the callouts of one act
+ * apart, inside the canvas, and clear of the glass plate that hangs above
+ * the one they describe.
  */
 
 const MIST = "#E6E9F5";
 const INDIGO = "#6A5CFF";
 const AURORA = "#A855F7";
-const KIT = "#D96B96";
 const EMBER = "#FF8A3D";
 const GOLD = "#FFC871";
 const MINT = "#34D399";
@@ -63,9 +48,10 @@ export const SURFACE_Y = 0.082;
 
 /**
  * Raised page cells on the Structure plate: [x, z, width, depth, height]. A
- * header row, a left column, the main column and a right rail. The cells
- * that carry an entity or a landmark callout stay low, so the callout has
- * room under the plate above.
+ * header and an article card along the far edge, the navigation column on
+ * the left, the main column and a rail of cards on the right. The cells
+ * that carry a landmark callout stay low, so the callout has room under the
+ * plate above.
  */
 export const SEMANTIC_CELLS = [
   [-0.95, -0.93, 2.35, 0.35, 0.18], [1.32, -0.93, 1.52, 0.35, 0.13],
@@ -75,6 +61,10 @@ export const SEMANTIC_CELLS = [
 ] as const;
 
 const cellAt = (index: number) => SEMANTIC_CELLS[index] ?? SEMANTIC_CELLS[0];
+/** Cells that carry a landmark callout. */
+const NAV_CELL = 2;
+const MAIN_CELL = 3;
+const ARTICLE_CELL = 1;
 
 /**
  * Six open-protocol ports in a diagonal row across the front of the
@@ -93,39 +83,49 @@ export function protocolPort(index: number, isMobile: boolean): readonly [x: num
   return [PORT_FROM[0] + (to[0] - PORT_FROM[0]) * t, PORT_FROM[1] + (to[1] - PORT_FROM[1]) * t];
 }
 
-/** The verified entities of the example @graph and the landmark cell each stands on. */
-const ENTITIES = [
-  { name: "Organization", cell: 0, tint: AURORA },
-  { name: "WebSite", cell: 5, tint: AURORA },
-  { name: "Product", cell: 2, tint: AURORA },
-  { name: "Offer", cell: 1, tint: MINT },
+/**
+ * The verified entities of the example @graph, hovering over the Extract
+ * plate: where each one floats (plate-local x, z), and how high. They keep
+ * clear of the beam at the plate's centre.
+ */
+export const ENTITIES = [
+  { name: "Organization", at: [-1.42, -0.52], hover: 0.5, tint: AURORA },
+  { name: "WebSite", at: [-0.52, 0.78], hover: 0.36, tint: AURORA },
+  { name: "Product", at: [0.66, -0.42], hover: 0.6, tint: AURORA },
+  { name: "Offer", at: [1.6, 0.58], hover: 0.42, tint: MINT },
 ] as const;
 const ENTITY_LINKS = [[0, 1], [0, 2], [2, 3]] as const;
-const GEM_HOVER = 0.05;
-const GEM_SIZE = 0.05;
+const GEM_SIZE = 0.085;
 
-function entityPoint(index: number): readonly [x: number, y: number, z: number] {
-  const [x, z, , , height] = cellAt(ENTITIES[index]?.cell ?? 0);
-  return [x, height + GEM_HOVER + GEM_SIZE, z];
+/**
+ * The verdict of the example audit: three deterministic pillar scores and
+ * the readability score they add up to, with the score the compiled surface
+ * reaches. All on Parsory's own 0-100 scale.
+ */
+export const PILLARS = [
+  { name: "Perception", score: 42 },
+  { name: "Structure", score: 28 },
+  { name: "Operability", score: 20 },
+] as const;
+export const DIAGNOSIS = { score: 34, potential: 96, tier: "Agent-Blind" } as const;
+
+/** Height of a pillar at 100 points, its footprint, and where the row stands (camera-facing frame). */
+const PILLAR_HEIGHT = 1.5;
+const PILLAR_WIDTH = 0.44;
+const PILLAR_FRONT = 0.5;
+const pillarPitch = (isMobile: boolean) => (isMobile ? 1.5 : 1.3);
+const pillarX = (index: number, isMobile: boolean) => (index - (PILLARS.length - 1) / 2) * pillarPitch(isMobile);
+
+/** Turn of the verdict instrument: it faces the camera around the beam. */
+export function facingYaw(camera: THREE.Camera): number {
+  return Math.atan2(camera.position.x, camera.position.z);
 }
 
-/** The ten files of the Headless Kit, as a fanned rack across the Compile plate. */
-const KIT_TAB_COUNT = 10;
-const KIT_TAB_SPACING = 0.46;
-const KIT_TAB_WIDTH = 0.38;
-const KIT_TAB_HEIGHT = 0.56;
-const KIT_RACK_Z = 0.5;
-const KIT_TURN = Math.PI / 4;
+/* ------------------------------- Line art -------------------------------- */
 
-function kitTabX(index: number): number {
-  return (index - (KIT_TAB_COUNT - 1) / 2) * KIT_TAB_SPACING;
-}
+export type Point = readonly [x: number, z: number];
 
-/* ------------------------- 01 Perceive: the page ------------------------- */
-
-type Point = readonly [x: number, z: number];
-
-function roundRect(cx: number, cz: number, hx: number, hz: number, r: number): Point[] {
+export function roundRect(cx: number, cz: number, hx: number, hz: number, r: number): Point[] {
   const points: Point[] = [];
   const corners: ReadonlyArray<readonly [number, number, number]> = [
     [cx + hx - r, cz + hz - r, 0],
@@ -142,14 +142,14 @@ function roundRect(cx: number, cz: number, hx: number, hz: number, r: number): P
   return points;
 }
 
-function circle(cx: number, cz: number, r: number, steps = 28): Point[] {
+export function circle(cx: number, cz: number, r: number, steps = 28): Point[] {
   return Array.from({ length: steps }, (_, i) => {
     const angle = (i / steps) * Math.PI * 2;
     return [cx + Math.cos(angle) * r, cz + Math.sin(angle) * r] as const;
   });
 }
 
-interface VertexBuffers {
+export interface VertexBuffers {
   position: number[];
   color: number[];
   hydrate: number[];
@@ -157,22 +157,33 @@ interface VertexBuffers {
 
 const scratchColor = new THREE.Color();
 
-function pushVertex(buffers: VertexBuffers, x: number, y: number, z: number, hex: string, hydrate: number) {
+export function pushVertex(buffers: VertexBuffers, x: number, y: number, z: number, hex: string, hydrate = 0) {
   scratchColor.set(hex);
   buffers.position.push(x, y, z);
   buffers.color.push(scratchColor.r, scratchColor.g, scratchColor.b);
   buffers.hydrate.push(hydrate);
 }
 
-function pushPath(buffers: VertexBuffers, points: readonly Point[], hex: string, closed: boolean, y = 0.004) {
+/** A path on a horizontal plane (plate-local x, z) at height `y`. */
+export function pushPath(buffers: VertexBuffers, points: readonly Point[], hex: string, closed: boolean, y = 0.004) {
   const count = closed ? points.length : points.length - 1;
   for (let i = 0; i < count; i++) {
     const a = points[i];
     const b = points[(i + 1) % points.length];
     if (!a || !b) continue;
-    pushVertex(buffers, a[0], y, a[1], hex, 0);
-    pushVertex(buffers, b[0], y, b[1], hex, 0);
+    pushVertex(buffers, a[0], y, a[1], hex);
+    pushVertex(buffers, b[0], y, b[1], hex);
   }
+}
+
+function pushSegment(
+  buffers: VertexBuffers,
+  a: readonly [number, number, number],
+  b: readonly [number, number, number],
+  hex: string,
+) {
+  pushVertex(buffers, a[0], a[1], a[2], hex);
+  pushVertex(buffers, b[0], b[1], b[2], hex);
 }
 
 function pushTriangle(buffers: VertexBuffers, a: Point, b: Point, c: Point, hex: string, hydrate: number, y = 0.003) {
@@ -193,7 +204,7 @@ function pushBar(buffers: VertexBuffers, x0: number, x1: number, z: number, thic
   pushDisc(buffers, x1, z, h, hex, hydrate);
 }
 
-function geometryFrom(buffers: VertexBuffers, withHydrate: boolean): THREE.BufferGeometry {
+export function geometryFrom(buffers: VertexBuffers, withHydrate = false): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(buffers.position, 3));
   geometry.setAttribute(withHydrate ? "aColor" : "color", new THREE.Float32BufferAttribute(buffers.color, 3));
@@ -201,21 +212,24 @@ function geometryFrom(buffers: VertexBuffers, withHydrate: boolean): THREE.Buffe
   return geometry;
 }
 
-const emptyBuffers = (): VertexBuffers => ({ position: [], color: [], hydrate: [] });
+export const emptyBuffers = (): VertexBuffers => ({ position: [], color: [], hydrate: [] });
 
-/** Additive hairlines with per-vertex colour: the stack's line-art material. */
-function hairlineMaterial(opacity = 0): THREE.LineBasicMaterial {
+/** Additive hairlines with per-vertex colour: the scene's line-art material. */
+export function hairlineMaterial(opacity = 0): THREE.LineBasicMaterial {
   return new THREE.LineBasicMaterial({
     vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity,
   });
 }
 
+/* ------------------------- 01 Perceive: the page ------------------------- */
+
 /*
- * The stylized page lies on the top plate with its top edge away from the
- * camera (-z): window chrome with three dots and an address bar, a hero with
- * an image (ridge + sun), a side column with a call to action, and copy.
+ * The stylized page, lying flat with its top edge away from the camera (-z):
+ * window chrome with three dots and an address bar, a hero with an image
+ * (ridge + sun), a side column with a call to action, and copy. The same
+ * drawing stands upright as the human storefront in act 07.
  */
-function createPageWireframe() {
+export function createPageBuffers(): { lines: VertexBuffers; fills: VertexBuffers } {
   const lines = emptyBuffers();
   pushPath(lines, roundRect(0, 0, 2.22, 1.3, 0.12), MIST, true);
   pushPath(lines, [[-2.22, -0.96], [2.22, -0.96]], MIST, false);
@@ -235,7 +249,11 @@ function createPageWireframe() {
   pushBar(fills, -1.96, 1.6, 0.42, 0.07, MIST, 1);
   pushBar(fills, -1.96, 1.08, 0.64, 0.07, MIST, 1);
   pushBar(fills, -1.96, 0.34, 0.86, 0.07, MIST, 1);
+  return { lines, fills };
+}
 
+function createPageWireframe() {
+  const { lines, fills } = createPageBuffers();
   const lineMaterial = hairlineMaterial();
   const fillMaterial = new THREE.ShaderMaterial({
     vertexShader: FILL_VERTEX,
@@ -250,7 +268,7 @@ function createPageWireframe() {
   });
 
   const surface = new THREE.Group();
-  surface.add(new THREE.LineSegments(geometryFrom(lines, false), lineMaterial), new THREE.Mesh(geometryFrom(fills, true), fillMaterial));
+  surface.add(new THREE.LineSegments(geometryFrom(lines), lineMaterial), new THREE.Mesh(geometryFrom(fills, true), fillMaterial));
 
   // The optical scan bar: a light curtain across the full page width, standing
   // on the plate and reading the page top to bottom (toward the camera).
@@ -355,189 +373,152 @@ function createProtocolPorts(isMobile: boolean) {
   const ringMaterial = hairlineMaterial();
   const group = new THREE.Group();
   group.position.y = SURFACE_Y + 0.006;
-  group.add(new THREE.Mesh(geometryFrom(dots, false), dotMaterial), new THREE.LineSegments(geometryFrom(rings, false), ringMaterial));
+  group.add(new THREE.Mesh(geometryFrom(dots), dotMaterial), new THREE.LineSegments(geometryFrom(rings), ringMaterial));
   return { group, dotMaterial, ringMaterial };
 }
 
-/* --------------------- 03 Structure: the entity graph -------------------- */
+/* ---------------------- 04 Extract: the entity graph --------------------- */
 
-/** Four gems hovering over their landmark cells, joined by the @graph's edges. */
+/**
+ * Four octahedra hovering over the Extract plate, joined by the @graph's
+ * edges; each stands over its own footprint on a hairline stem. Lives on the
+ * plate's relief-scaled surface, so the constellation lifts off the glass as
+ * the act comes into focus.
+ */
 function createEntityGraph() {
-  const links = emptyBuffers();
+  const lines = emptyBuffers();
+  ENTITIES.forEach(({ at: [x, z], hover, tint }) => {
+    pushPath(lines, circle(x, z, 0.13, 30), tint, true, 0.004);
+    pushPath(lines, circle(x, z, 0.035, 12), tint, true, 0.004);
+    pushSegment(lines, [x, 0.004, z], [x, hover - GEM_SIZE * 1.1, z], tint);
+  });
   for (const [from, to] of ENTITY_LINKS) {
-    const a = entityPoint(from);
-    const b = entityPoint(to);
-    pushVertex(links, a[0], a[1], a[2], AURORA, 0);
-    pushVertex(links, b[0], b[1], b[2], AURORA, 0);
+    const a = ENTITIES[from];
+    const b = ENTITIES[to];
+    pushSegment(lines, [a.at[0], a.hover, a.at[1]], [b.at[0], b.hover, b.at[1]], b.tint === MINT ? MINT : AURORA);
   }
-  const linkMaterial = hairlineMaterial();
+  const lineMaterial = hairlineMaterial();
   const gemMaterial = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, opacity: 0 });
   const gems = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1), gemMaterial, ENTITIES.length);
   const marker = new THREE.Object3D();
   const tint = new THREE.Color();
-  ENTITIES.forEach((entity, index) => {
-    const [x, y, z] = entityPoint(index);
-    marker.position.set(x, y, z);
-    marker.scale.setScalar(GEM_SIZE);
-    marker.updateMatrix();
-    gems.setMatrixAt(index, marker.matrix);
-    gems.setColorAt(index, tint.set(entity.tint));
-  });
+  ENTITIES.forEach((entity, index) => gems.setColorAt(index, tint.set(entity.tint)));
+  // The gems turn slowly in place; their stems and edges stay put.
+  const turn = (time: number) => {
+    ENTITIES.forEach(({ at: [x, z], hover }, index) => {
+      marker.position.set(x, hover, z);
+      marker.rotation.set(0, time * 0.45 + index * 1.3, 0);
+      marker.scale.setScalar(GEM_SIZE);
+      marker.updateMatrix();
+      gems.setMatrixAt(index, marker.matrix);
+    });
+    gems.instanceMatrix.needsUpdate = true;
+  };
+  turn(0);
   const group = new THREE.Group();
-  group.add(new THREE.LineSegments(geometryFrom(links, false), linkMaterial), gems);
-  return { group, gemMaterial, linkMaterial };
+  group.add(new THREE.LineSegments(geometryFrom(lines), lineMaterial), gems);
+  return { group, gemMaterial, lineMaterial, turn };
 }
 
-/* ----------------------- 04 Compile: the kit rack ------------------------ */
-
-function glslColor(hex: string): string {
-  const { r, g, b } = scratchColor.set(hex);
-  return `vec3(${r.toFixed(6)}, ${g.toFixed(6)}, ${b.toFixed(6)})`;
-}
-
-const KIT_VERTEX = /* glsl */ `
-  attribute vec3 aColor;
-  attribute float aTab, aMark;
-  uniform float uTime, uVerify;
-  varying vec3 vColor;
-  #include <fog_pars_vertex>
-  const vec3 verifiedTint = ${glslColor(MINT)};
-  void main() {
-    // The checksum pass walks the rack once; each file's mark turns Signal
-    // Mint as its digest matches. A slow highlight keeps reading the row.
-    float verified = clamp(uVerify * float(${KIT_TAB_COUNT + 1}) - aTab, 0.0, 1.0);
-    float reading = exp(-pow(aTab - (fract(uTime * 0.19) * 15.0 - 2.5), 2.0) * 1.1);
-    vColor = mix(aColor, verifiedTint, aMark * verified) * (0.5 + 0.34 * verified + 0.46 * reading * verified);
-    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-    gl_Position = projectionMatrix * mvPosition;
-    #include <fog_vertex>
-  }
-`;
-
-const KIT_FRAGMENT = /* glsl */ `
-  uniform float uOpacity;
-  varying vec3 vColor;
-  #include <fog_pars_fragment>
-  void main() {
-    gl_FragColor = vec4(vColor, uOpacity);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-    #include <fog_fragment>
-  }
-`;
-
-interface KitBuffers {
-  position: number[];
-  color: number[];
-  tab: number[];
-  mark: number[];
-}
+/* ---------------------- 05 Diagnose: the 3-pillar verdict ----------------- */
 
 /**
- * Ten upright file tabs, each turned toward the Compile camera so the row
- * reads as a fanned deck: an outline with a folded corner, three lines of
- * content and a checksum mark.
+ * The verdict instrument on the baseplate: three columns, one per pillar,
+ * each a ghost outline of the full 100 points with a level that fills to the
+ * pillar's score, over a score rail with Parsory's tier marks. What stays
+ * empty is the blind spot. The whole instrument faces the camera around the
+ * beam and stands on the plate's relief-scaled surface, so it rises with the
+ * act and sinks back when the stack folds.
  */
-function createKitRack() {
-  const lines: KitBuffers = { position: [], color: [], tab: [], mark: [] };
-  const fills: KitBuffers = { position: [], color: [], tab: [], mark: [] };
-  const cos = Math.cos(KIT_TURN);
-  const sin = Math.sin(KIT_TURN);
-  const w = KIT_TAB_WIDTH / 2;
-  const h = KIT_TAB_HEIGHT;
-  const ear = 0.085;
-
-  for (let tab = 0; tab < KIT_TAB_COUNT; tab++) {
-    const origin = kitTabX(tab);
-    const push = (buffers: KitBuffers, u: number, v: number, hex: string, mark: number) => {
-      scratchColor.set(hex);
-      buffers.position.push(origin + u * cos, v, KIT_RACK_Z - u * sin);
-      buffers.color.push(scratchColor.r, scratchColor.g, scratchColor.b);
-      buffers.tab.push(tab);
-      buffers.mark.push(mark);
-    };
-    const segment = (u0: number, v0: number, u1: number, v1: number, hex: string) => {
-      push(lines, u0, v0, hex, 0);
-      push(lines, u1, v1, hex, 0);
-    };
-    const quad = (u0: number, v0: number, u1: number, v1: number, hex: string, mark: number) => {
-      push(fills, u0, v0, hex, mark);
-      push(fills, u1, v0, hex, mark);
-      push(fills, u1, v1, hex, mark);
-      push(fills, u0, v0, hex, mark);
-      push(fills, u1, v1, hex, mark);
-      push(fills, u0, v1, hex, mark);
-    };
-
-    segment(-w, 0, w, 0, KIT);
-    segment(w, 0, w, h - ear, KIT);
-    segment(w, h - ear, w - ear, h, KIT);
-    segment(w - ear, h, -w, h, KIT);
-    segment(-w, h, -w, 0, KIT);
-    segment(w - ear, h, w - ear, h - ear, KIT);
-    segment(w - ear, h - ear, w, h - ear, KIT);
-
-    const left = -w + 0.05;
-    quad(left, h * 0.56, left + KIT_TAB_WIDTH * 0.62, h * 0.56 + 0.022, MIST, 0);
-    quad(left, h * 0.41, left + KIT_TAB_WIDTH * 0.48, h * 0.41 + 0.022, MIST, 0);
-    quad(left, h * 0.26, left + KIT_TAB_WIDTH * 0.34, h * 0.26 + 0.022, MIST, 0);
-    quad(left, h * 0.76, left + 0.06, h * 0.76 + 0.06, EMBER, 1);
-  }
-
-  // A measured rail in front of the rack, ticked once per file.
-  const railZ = KIT_RACK_Z + 0.44;
-  const rail = (x: number, z: number, tab: number) => {
-    scratchColor.set(KIT);
-    lines.position.push(x, 0.004, z);
-    lines.color.push(scratchColor.r, scratchColor.g, scratchColor.b);
-    lines.tab.push(tab);
-    lines.mark.push(0);
-  };
-  for (let tab = 0; tab < KIT_TAB_COUNT; tab++) {
-    const x = kitTabX(tab);
-    rail(x - KIT_TAB_SPACING / 2, railZ, tab);
-    rail(x + KIT_TAB_SPACING / 2, railZ, tab);
-    rail(x, railZ, tab);
-    rail(x, railZ + 0.07, tab);
-  }
-
-  const toGeometry = (buffers: KitBuffers) => {
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.Float32BufferAttribute(buffers.position, 3));
-    geometry.setAttribute("aColor", new THREE.Float32BufferAttribute(buffers.color, 3));
-    geometry.setAttribute("aTab", new THREE.Float32BufferAttribute(buffers.tab, 1));
-    geometry.setAttribute("aMark", new THREE.Float32BufferAttribute(buffers.mark, 1));
-    return geometry;
-  };
-  // Shared by the outlines and the fills, so one update drives the whole rack.
-  const uniforms = {
-    ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
-    uTime: { value: 0 },
-    uVerify: { value: 0 },
-    uOpacity: { value: 0 },
-  };
-  const material = () =>
-    new THREE.ShaderMaterial({
-      vertexShader: KIT_VERTEX, fragmentShader: KIT_FRAGMENT, uniforms,
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: true,
-    });
+function createDiagnosis(isMobile: boolean) {
   const group = new THREE.Group();
-  group.add(new THREE.LineSegments(toGeometry(lines), material()), new THREE.Mesh(toGeometry(fills), material()));
-  return { group, uniforms };
+  const half = PILLAR_WIDTH / 2;
+  const ghost = emptyBuffers();
+  const corners: ReadonlyArray<readonly [number, number]> = [[-half, -half], [half, -half], [half, half], [-half, half]];
+
+  PILLARS.forEach((_, index) => {
+    const x = pillarX(index, isMobile);
+    corners.forEach(([cx, cz], corner) => {
+      const [nx, nz] = corners[(corner + 1) % corners.length] ?? [cx, cz];
+      pushSegment(ghost, [x + cx, 0.004, PILLAR_FRONT + cz], [x + cx, PILLAR_HEIGHT, PILLAR_FRONT + cz], EMBER);
+      pushSegment(ghost, [x + cx, PILLAR_HEIGHT, PILLAR_FRONT + cz], [x + nx, PILLAR_HEIGHT, PILLAR_FRONT + nz], EMBER);
+      pushSegment(ghost, [x + cx, 0.004, PILLAR_FRONT + cz], [x + nx, 0.004, PILLAR_FRONT + nz], EMBER);
+    });
+    // Quarter marks up the front-left edge.
+    for (let quarter = 1; quarter < 4; quarter++) {
+      const y = (PILLAR_HEIGHT * quarter) / 4;
+      pushSegment(ghost, [x - half, y, PILLAR_FRONT + half], [x - half + 0.09, y, PILLAR_FRONT + half], EMBER);
+    }
+  });
+
+  // Score rail on the plate, in front of the columns: 0 to 100, tier marks at 45, 65 and 85.
+  const railHalf = pillarX(PILLARS.length - 1, isMobile) + half;
+  const railZ = PILLAR_FRONT + half + 0.34;
+  const along = (score: number) => -railHalf + (2 * railHalf * score) / 100;
+  pushSegment(ghost, [-railHalf, 0.004, railZ], [railHalf, 0.004, railZ], EMBER);
+  for (const mark of [0, 45, 65, 85, 100]) {
+    pushSegment(ghost, [along(mark), 0.004, railZ - 0.05], [along(mark), 0.004, railZ + 0.05], EMBER);
+  }
+  const marks = emptyBuffers();
+  pushSegment(marks, [-railHalf, 0.006, railZ], [along(DIAGNOSIS.score), 0.006, railZ], ROSE);
+  pushSegment(marks, [along(DIAGNOSIS.score), 0.006, railZ - 0.1], [along(DIAGNOSIS.score), 0.006, railZ + 0.1], ROSE);
+  pushSegment(marks, [along(DIAGNOSIS.potential), 0.006, railZ - 0.1], [along(DIAGNOSIS.potential), 0.006, railZ + 0.1], MINT);
+
+  const ghostMaterial = hairlineMaterial();
+  const markMaterial = hairlineMaterial();
+  group.add(new THREE.LineSegments(geometryFrom(ghost), ghostMaterial), new THREE.LineSegments(geometryFrom(marks), markMaterial));
+
+  // The measured level of each pillar: a glowing volume and the bright square that tops it.
+  const box = new THREE.BoxGeometry(PILLAR_WIDTH, 1, PILLAR_WIDTH).translate(0, 0.5, 0);
+  const levelMaterial = new THREE.MeshBasicMaterial({
+    color: ROSE, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide, opacity: 0,
+  });
+  const cap = emptyBuffers();
+  corners.forEach(([cx, cz], corner) => {
+    const [nx, nz] = corners[(corner + 1) % corners.length] ?? [cx, cz];
+    pushSegment(cap, [cx, 0, cz], [nx, 0, nz], MIST);
+  });
+  const capGeometry = geometryFrom(cap);
+  const capMaterial = new THREE.LineBasicMaterial({
+    color: new THREE.Color(ROSE).lerp(new THREE.Color(MIST), 0.45),
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0,
+  });
+  const levels = PILLARS.map((_, index) => {
+    const volume = new THREE.Mesh(box, levelMaterial);
+    const top = new THREE.LineSegments(capGeometry, capMaterial);
+    volume.position.set(pillarX(index, isMobile), 0.004, PILLAR_FRONT);
+    top.position.set(pillarX(index, isMobile), 0.004, PILLAR_FRONT);
+    group.add(volume, top);
+    return { volume, top };
+  });
+
+  /** `reveal` 0..1 runs the count-up: the columns fill left to right. */
+  const setLevels = (reveal: number) => {
+    levels.forEach(({ volume, top }, index) => {
+      const t = THREE.MathUtils.clamp(reveal * 1.5 - index * 0.25, 0, 1);
+      const level = ((PILLARS[index]?.score ?? 0) / 100) * PILLAR_HEIGHT * (1 - Math.pow(1 - t, 3));
+      volume.scale.y = Math.max(level, 1e-3);
+      top.position.y = 0.004 + level;
+    });
+  };
+  setLevels(0);
+  return { group, ghostMaterial, markMaterial, levelMaterial, capMaterial, setLevels };
 }
 
-/* ------------------------------- Labels -------------------------------- */
+/* ------------------------------- Callouts -------------------------------- */
 
 export interface LabelDef {
-  /** Act (0-4) the label belongs to. */
+  /** Act (0-7) the callout belongs to. */
   act: number;
-  /** Plate the anchor sits on (0 = top). */
+  /** Plate the anchor sits on (0 = top), or -1 for a callout on the open stage. */
   layer: number;
+  /** Station the anchor is measured from, for callouts on the open stage. */
+  station?: StationId;
   spec: PillSpec;
-  /** Plate-local anchor; y follows the plate relief when `relief` is set. */
+  /** Plate-local (or station-local) anchor; y follows the plate relief when `relief` is set. */
   anchor: readonly [x: number, y: number, z: number];
   relief: boolean;
-  /** Gap between anchor and label in world units. Pins grow it as they rise. */
+  /** Gap between anchor and callout in world units. Pins grow it as they rise. */
   lift: number;
   rise: boolean;
   /**
@@ -546,39 +527,66 @@ export interface LabelDef {
    * glass.
    */
   ceiling: boolean;
+  /** Hangs below its anchor instead of standing over it. */
+  below?: boolean;
+  /** The anchor turns with the verdict instrument, which faces the camera around the beam. */
+  facing?: boolean;
+  /** Rides the kit array's float. */
+  floats?: boolean;
+  /** Follows this agent's receiver node. */
+  agent?: number;
 }
 
 const cross = { kind: "cross", color: ROSE } as const;
 const check = { kind: "check" } as const;
 
+/** World height of a callout pill. Narrow and touch layouts get larger ones. */
+const labelHeightFor = (isMobile: boolean) => (isMobile ? 0.3 : 0.21);
+
 /**
  * Callouts per layout. Narrow and touch layouts carry fewer of them: the
- * pills are larger against the plate there, and a second row would have to
- * sit across the glass above.
+ * pills are larger against their subject there, and a second row would have
+ * to sit across the glass above.
  */
 export function labelDefs(isMobile: boolean): LabelDef[] {
   const port = (index: number, spec: PillSpec): LabelDef => {
     const [x, z] = protocolPort(index, isMobile);
     return { act: 1, layer: 1, anchor: [x, 0, z], relief: false, lift: 0.07, rise: true, ceiling: true, spec };
   };
-  const onCell = (cell: number, above: number, lift: number, spec: PillSpec): LabelDef => {
+  const onCell = (cell: number, spec: PillSpec): LabelDef => {
     const [x, z, , , height] = cellAt(cell);
-    return { act: 2, layer: 2, anchor: [x, height + above, z], relief: true, lift, rise: false, ceiling: true, spec };
+    return { act: 2, layer: 2, anchor: [x, height, z], relief: true, lift: 0.07, rise: false, ceiling: true, spec };
   };
-  const onTab = (tab: number, lift: number, spec: PillSpec): LabelDef => ({
-    act: 3, layer: 3, anchor: [kitTabX(tab), KIT_TAB_HEIGHT, KIT_RACK_Z], relief: true, lift, rise: false, ceiling: false, spec,
-  });
-  const gemTop = GEM_HOVER + GEM_SIZE * 2;
+  const entity = (index: number, spec: PillSpec): LabelDef => {
+    const { at, hover } = ENTITIES[index] ?? ENTITIES[0];
+    return { act: 3, layer: 3, anchor: [at[0], hover + GEM_SIZE, at[1]], relief: true, lift: 0.06, rise: false, ceiling: false, spec };
+  };
+  const onInstrument = { act: 4, layer: 4, relief: true, rise: false, ceiling: true, facing: true } as const;
+  const pillar = (index: number, withScore: boolean): LabelDef => {
+    const { name, score } = PILLARS[index] ?? PILLARS[0];
+    const spec: PillSpec = withScore
+      ? { text: name, accent: EMBER, suffix: { kind: "text", text: String(score), color: ROSE } }
+      : { text: name, accent: EMBER };
+    return { ...onInstrument, anchor: [pillarX(index, isMobile), PILLAR_HEIGHT, PILLAR_FRONT], lift: 0.08, spec };
+  };
+  // The verdict stands over the row of pillar callouts, on the beam's side of the instrument.
+  const verdict: LabelDef = {
+    ...onInstrument,
+    anchor: [0, PILLAR_HEIGHT, PILLAR_FRONT],
+    lift: 0.08 + labelHeightFor(isMobile) + 0.14,
+    spec: { text: `${DIAGNOSIS.score}/100`, accent: ROSE, suffix: { kind: "text", text: DIAGNOSIS.tier, color: ROSE } },
+  };
 
   const robots: PillSpec = { text: "robots.txt", accent: MINT, suffix: check };
   const serverCard: PillSpec = { text: "MCP Server Card", accent: EMBER, suffix: { kind: "text", text: "404", color: ROSE } };
+  const main: PillSpec = { text: "<main>", accent: AURORA };
+  const article: PillSpec = { text: "<article>", accent: AURORA };
   const product: PillSpec = { text: "Product", accent: AURORA };
   const offer: PillSpec = { text: "Offer €18.00", accent: MINT, suffix: check };
-  const manifest: PillSpec = { text: "MANIFEST.sha256", accent: MINT, suffix: check };
 
   if (isMobile) {
     // The pills are too tall here to stand over the relief and still clear
-    // the plate above: the two entity callouts caption the layer from its
+    // the plate above: the two landmark callouts caption the layer from its
     // front edge instead.
     const caption = (x: number, z: number, spec: PillSpec): LabelDef => ({
       act: 2, layer: 2, anchor: [x, 0, z], relief: false, lift: 0.06, rise: false, ceiling: true, spec,
@@ -586,23 +594,33 @@ export function labelDefs(isMobile: boolean): LabelDef[] {
     return [
       port(0, robots),
       port(4, serverCard),
-      caption(-1.5, 1.25, product),
-      caption(1.5, 0.8, offer),
-      onTab(0, 0.1, { text: "llms.txt", accent: KIT }),
-      onTab(9, 0.1, manifest),
+      caption(-1.5, 1.25, main),
+      caption(1.5, 0.8, article),
+      entity(2, product),
+      entity(3, offer),
+      pillar(0, false),
+      pillar(1, false),
+      pillar(2, false),
+      verdict,
+      ...stageLabelDefs(true),
     ];
   }
   return [
     port(0, { text: "Content-Signal", accent: EMBER, suffix: cross }),
     port(2, robots),
     port(5, serverCard),
-    onCell(ENTITIES[2].cell, gemTop, 0.04, product),
-    onCell(3, 0, 0.07, { text: "<main>", accent: AURORA }),
-    onCell(ENTITIES[3].cell, gemTop, 0.04, offer),
-    onTab(0, 0.1, { text: "llms.txt", accent: KIT }),
-    onTab(3, 0.4, { text: "mcp-server-starter.ts", accent: KIT }),
-    onTab(6, 0.1, { text: "markdown-middleware.ts", accent: KIT }),
-    onTab(9, 0.4, manifest),
+    onCell(NAV_CELL, { text: "<nav>", accent: AURORA }),
+    onCell(MAIN_CELL, main),
+    onCell(ARTICLE_CELL, article),
+    entity(0, { text: "Organization", accent: AURORA }),
+    entity(1, { text: "WebSite", accent: AURORA }),
+    entity(2, product),
+    entity(3, offer),
+    pillar(0, true),
+    pillar(1, true),
+    pillar(2, true),
+    verdict,
+    ...stageLabelDefs(false),
   ];
 }
 
@@ -627,6 +645,8 @@ export interface ScreenRect {
 /** One callout's placement for the current camera. Pure data: no GPU objects. */
 export interface LabelLayout extends ScreenRect {
   def: LabelDef;
+  /** Layout the callout was made for (agent nodes rest elsewhere on narrow screens). */
+  isMobile: boolean;
   /** World size of the pill. */
   width: number;
   height: number;
@@ -641,9 +661,10 @@ export interface LabelLayout extends ScreenRect {
 }
 
 export function createLabelLayouts(isMobile: boolean): LabelLayout[] {
-  const labelHeight = isMobile ? 0.3 : 0.21;
+  const labelHeight = labelHeightFor(isMobile);
   return labelDefs(isMobile).map((def) => ({
     def,
+    isMobile,
     width: labelHeight * pillAspect(def.spec),
     height: labelHeight,
     anchor: new THREE.Vector3(),
@@ -762,23 +783,53 @@ export function floorOver(chain: readonly ScreenPoint[], x0: number, x1: number)
 
 export interface LabelFrame {
   camera: THREE.PerspectiveCamera;
-  spacing: number;
+  /** World y of each glass plate (0 = top). */
+  layerY: readonly number[];
   /** Vertical relief scale of each plate's surface artifacts. */
   relief: readonly number[];
+  /** Scene time in seconds: callouts on the open stage follow floating artifacts. */
+  time: number;
   /** Canvas size in CSS px. */
   width: number;
   height: number;
 }
 
 const projected = new THREE.Vector3();
+const agentScratch: [number, number, number] = [0, 0, 0];
 
 /** Screen outline of plate `layer`, as CSS px around the canvas centre. */
 export function plateSilhouette(layer: number, frame: LabelFrame): ScreenPoint[] {
-  const y = (2 - layer) * frame.spacing;
+  const y = frame.layerY[layer] ?? 0;
   return SLAB_CORNERS.map(([px, py, pz]) => {
     projected.set(px, y + py, pz).project(frame.camera);
     return [(projected.x * frame.width) / 2, (projected.y * frame.height) / 2] as const;
   });
+}
+
+/** World position of a callout's anchor: on its plate, or at its station on the open stage. */
+function placeAnchor(label: LabelLayout, frame: LabelFrame): void {
+  const { def } = label;
+  const [x, y, z] = def.anchor;
+  if (def.station) {
+    const origin = STATION_Y[def.station];
+    if (def.agent !== undefined) {
+      const [nx, ny, nz] = agentNodePosition(def.agent, frame.time, label.isMobile, agentScratch);
+      label.anchor.set(nx, origin + ny + AGENT_NODE_RADIUS, nz);
+    } else {
+      label.anchor.set(x, origin + y + (def.floats ? kitFloatY(frame.time) : 0), z);
+    }
+    return;
+  }
+  const plateY = (frame.layerY[def.layer] ?? 0) + SURFACE_Y;
+  const height = y * (def.relief ? (frame.relief[def.layer] ?? 1) : 1);
+  if (def.facing) {
+    const yaw = facingYaw(frame.camera);
+    const cos = Math.cos(yaw);
+    const sin = Math.sin(yaw);
+    label.anchor.set(x * cos + z * sin, plateY + height, z * cos - x * sin);
+  } else {
+    label.anchor.set(x, plateY + height, z);
+  }
 }
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -792,18 +843,16 @@ const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
  */
 export function layoutActLabels(group: LabelLayout[], frame: LabelFrame, reveal: number): void {
   if (!group.length) return;
-  const { camera, spacing, relief, width, height } = frame;
+  const { camera, width, height } = frame;
   const focal = height / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
   const eased = smooth(reveal);
 
   for (const label of group) {
     const { def } = label;
-    const plateY = (2 - def.layer) * spacing + SURFACE_Y;
-    const scale = def.relief ? (relief[def.layer] ?? 1) : 1;
-    label.anchor.set(def.anchor[0], plateY + def.anchor[1] * scale, def.anchor[2]);
+    placeAnchor(label, frame);
     const lift = def.rise ? def.lift * easeOut(reveal) : def.lift * (0.75 + 0.25 * eased);
     label.center.copy(label.anchor);
-    label.center.y += lift + label.height / 2;
+    label.center.y += (def.below ? -1 : 1) * (lift + label.height / 2);
 
     projected.copy(label.center).applyMatrix4(camera.matrixWorldInverse);
     label.pixelsPerUnit = focal / Math.max(-projected.z, 0.05);
@@ -854,28 +903,45 @@ export function layoutActLabels(group: LabelLayout[], frame: LabelFrame, reveal:
 
 /* ---------------------------- Act visibility ---------------------------- */
 
-const ACT_COUNT = 5;
 const EXIT_SECONDS = 0.16;
 const ENTER_SECONDS = 0.45;
-/** The finale plays a longer, three-beat reveal: glass, projection, focus. */
-const FINALE_SECONDS = 1.15;
-/** World gap between the endpoint plaque and the optical pane above it. */
-const PROJECTION_GAP = 0.4;
+/** Seconds the verdict takes to count up. */
+const VERDICT_SECONDS = 1.1;
 
 /**
  * Strictly sequential: the active act fades in only once every other act is
- * gone, so at most one act's artifacts are ever visible.
+ * gone, so at most one act's callouts are ever visible. Pass -1 while no
+ * act's callouts should show.
  */
 export function stepVisibility(visibility: number[], act: number, delta: number) {
   let othersClear = true;
-  for (let i = 0; i < ACT_COUNT; i++) {
+  for (let i = 0; i < visibility.length; i++) {
     if (i === act) continue;
     const next = Math.max(0, (visibility[i] ?? 0) - delta / EXIT_SECONDS);
     visibility[i] = next;
     if (next > 0) othersClear = false;
   }
-  if (othersClear) visibility[act] = Math.min(1, (visibility[act] ?? 0) + delta / ENTER_SECONDS);
+  if (othersClear && act >= 0 && act < visibility.length) {
+    visibility[act] = Math.min(1, (visibility[act] ?? 0) + delta / ENTER_SECONDS);
+  }
 }
+
+/**
+ * Act whose callouts may show at `progress`, or -1 between set pieces. On
+ * the plates that is simply the act in focus (until the stack starts to fold
+ * for the break); on the open stage the callouts wait for their set piece:
+ * the kit once it has materialised, the agents once the surface is live.
+ */
+export function calloutActFromProgress(progress: number): number {
+  const act = actIndexFromProgress(progress);
+  if (act === 4) return progress < 0.6 ? act : -1;
+  if (act === 5) return progress >= STAGE_CUES.kitVerify[0] && progress < KIT_DROP_START ? act : -1;
+  if (act === 6) return progress >= STAGE_CUES.ignite[0] ? act : -1;
+  return act;
+}
+
+/** Seconds an act's callouts wait for the performance they annotate (pillars rising, files printing, filaments landing). */
+const CALLOUT_DELAY: Readonly<Record<number, number>> = { 4: 0.3, 5: 0.2, 6: 1.0 };
 
 /* ------------------------------ The module ------------------------------ */
 
@@ -883,11 +949,14 @@ export interface ArtifactFrame {
   progress: number;
   time: number;
   delta: number;
-  spacing: number;
+  /** World y of each glass plate (0 = top). */
+  layerY: readonly number[];
   /** Focus energy per plate, 0..1. */
   energy: readonly number[];
   /** Vertical relief scale of each plate's surface artifacts. */
   relief: readonly number[];
+  /** 0..1 while the stack folds back into its slab. */
+  collapse: number;
   camera: THREE.PerspectiveCamera;
   /** Canvas size in CSS px. */
   width: number;
@@ -909,15 +978,14 @@ interface LabelView {
 }
 
 export function createProductArtifacts(isMobile: boolean) {
-  const hudWidth = isMobile ? 5.6 : 3.9;
   const overlay = new THREE.Group();
   const page = createPageWireframe();
   const ports = createProtocolPorts(isMobile);
   const entities = createEntityGraph();
-  const kit = createKitRack();
+  const diagnosis = createDiagnosis(isMobile);
   const textures: THREE.CanvasTexture[] = [];
 
-  /* Labels: one sprite each, stems per act in one dynamic line buffer. */
+  /* Callouts: one sprite each, stems per act in one dynamic line buffer. */
   const layouts = createLabelLayouts(isMobile);
   const views: LabelView[] = layouts.map((layout) => {
     const texture = createPillTexture(layout.def.spec);
@@ -931,8 +999,8 @@ export function createProductArtifacts(isMobile: boolean) {
     overlay.add(sprite);
     return { layout, sprite, material, texture, up: 0, right: 0, presence: 1, slot: 0 };
   });
-  const layoutGroups = Array.from({ length: ACT_COUNT }, (_, act) => layouts.filter((layout) => layout.def.act === act));
-  const viewGroups = Array.from({ length: ACT_COUNT }, (_, act) => views.filter((view) => view.layout.def.act === act));
+  const layoutGroups = Array.from({ length: STORY_ACT_COUNT }, (_, act) => layouts.filter((layout) => layout.def.act === act));
+  const viewGroups = Array.from({ length: STORY_ACT_COUNT }, (_, act) => views.filter((view) => view.layout.def.act === act));
   for (const group of viewGroups) group.forEach((view, slot) => (view.slot = slot));
   const stems = viewGroups.map((group) => {
     if (!group.length) return null;
@@ -958,73 +1026,22 @@ export function createProductArtifacts(isMobile: boolean) {
     return { lines, positions, material };
   });
 
-  /*
-   * Act 05: the endpoint plaque on the live surface, the projection light
-   * rising from it, and the optical HUD that light resolves into. All three
-   * face the camera on the beam axis.
-   */
-  const hudTexture = createHudTexture();
-  const plaqueTexture = createPlaqueTexture();
-  textures.push(hudTexture, plaqueTexture);
-  const unitQuad = new THREE.PlaneGeometry(1, 1);
-  const glassUniforms = createOpticalGlassUniforms(hudTexture, HUD_ASPECT);
-  const hud = new THREE.Mesh(
-    unitQuad,
-    new THREE.ShaderMaterial({
-      vertexShader: OPTICAL_GLASS_VERTEX, fragmentShader: OPTICAL_GLASS_FRAGMENT, uniforms: glassUniforms,
-      transparent: true, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
-    }),
-  );
-  hud.renderOrder = 31;
-  const plaqueMaterial = new THREE.MeshBasicMaterial({
-    map: plaqueTexture, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false,
-    side: THREE.DoubleSide, opacity: 0,
-  });
-  const plaque = new THREE.Mesh(unitQuad, plaqueMaterial);
-  plaque.renderOrder = 30;
-  const beamPositions = new THREE.BufferAttribute(new Float32Array(12), 3);
-  beamPositions.setUsage(THREE.DynamicDrawUsage);
-  const beamGeometry = new THREE.BufferGeometry();
-  beamGeometry.setAttribute("position", beamPositions);
-  beamGeometry.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
-  beamGeometry.setIndex([0, 1, 2, 0, 2, 3]);
-  const projectionUniforms = createProjectionUniforms();
-  const projection = new THREE.Mesh(
-    beamGeometry,
-    new THREE.ShaderMaterial({
-      vertexShader: PROJECTION_VERTEX, fragmentShader: PROJECTION_FRAGMENT, uniforms: projectionUniforms,
-      transparent: true, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    }),
-  );
-  projection.renderOrder = 29;
-  for (const mesh of [hud, plaque, projection]) {
-    mesh.frustumCulled = false;
-    mesh.visible = false;
-    overlay.add(mesh);
-  }
-
-  /* Paint now, then again once the webfonts are ready. */
+  /* Paint now, then again once the webfont is ready. */
   let disposed = false;
   const paint = () => {
     if (disposed) return;
     const fonts = resolveCanvasFonts();
     views.forEach((view) => paintPill(view.texture, view.layout.def.spec, fonts.mono));
-    const { liveDot } = paintHud(hudTexture, fonts);
-    glassUniforms.uLiveDot.value.set(liveDot[0], liveDot[1]);
-    paintPlaque(plaqueTexture, fonts);
   };
   paint();
-  const fonts = resolveCanvasFonts();
-  void Promise.all([`600 30px ${fonts.mono}`, ...finaleFontLoads(fonts)].map((face) => document.fonts.load(face))).then(paint, () => undefined);
+  void document.fonts.load(`600 30px ${resolveCanvasFonts().mono}`).then(paint, () => undefined);
 
-  const visibility = [0, 0, 0, 0, 0];
-  const wasVisible = [false, false, false, false, false];
-  const finale = { reveal: 0, verify: 0 };
+  const visibility = Array.from({ length: STORY_ACT_COUNT }, () => 0);
+  const wasVisible = Array.from({ length: STORY_ACT_COUNT }, () => false);
+  const cue = { act: 0, hold: 0, verdict: 0 };
   const camUp = new THREE.Vector3();
   const camRight = new THREE.Vector3();
-  const flatRight = new THREE.Vector3();
-  const scratch = new THREE.Vector3();
-  const stemTop = new THREE.Vector3();
+  const stemEnd = new THREE.Vector3();
 
   function updateLabels(act: number, frame: ArtifactFrame) {
     const layoutGroup = layoutGroups[act] ?? [];
@@ -1056,10 +1073,11 @@ export function createProductArtifacts(isMobile: boolean) {
       view.sprite.scale.set(label.width, label.height, 1);
       view.material.opacity = eased * view.presence;
       if (stem) {
-        // A callout that stepped back takes its stem with it.
-        stemTop.copy(view.sprite.position).addScaledVector(camUp, -label.height / 2).lerp(label.anchor, 1 - view.presence);
+        // The stem meets the pill's near edge. A callout that stepped back takes its stem with it.
+        const edge = label.def.below ? label.height / 2 : -label.height / 2;
+        stemEnd.copy(view.sprite.position).addScaledVector(camUp, edge).lerp(label.anchor, 1 - view.presence);
         stem.positions.setXYZ(view.slot * 2, label.anchor.x, label.anchor.y, label.anchor.z);
-        stem.positions.setXYZ(view.slot * 2 + 1, stemTop.x, stemTop.y, stemTop.z);
+        stem.positions.setXYZ(view.slot * 2 + 1, stemEnd.x, stemEnd.y, stemEnd.z);
       }
     }
     if (stem) {
@@ -1068,67 +1086,17 @@ export function createProductArtifacts(isMobile: boolean) {
     }
   }
 
-  function updateFinale(frame: ArtifactFrame, focal: number) {
-    const { camera, spacing, time, delta, width } = frame;
-    const live = (visibility[4] ?? 0) > 0;
-    finale.reveal = live ? Math.min(1, finale.reveal + delta / FINALE_SECONDS) : Math.max(0, finale.reveal - delta / EXIT_SECONDS);
-    const shown = finale.reveal > 0.001;
-    hud.visible = plaque.visible = projection.visible = shown;
-    if (!shown) return;
-    const arrive = smooth(Math.min(1, finale.reveal / 0.34));
-    const rise = easeOut(Math.min(1, finale.reveal / 0.6));
-
-    flatRight.set(camRight.x, 0, camRight.z);
-    if (flatRight.lengthSq() < 1e-6) flatRight.set(1, 0, 0);
-    flatRight.normalize();
-
-    // Never wider than the canvas: the pane shrinks on narrow viewports.
-    const baseY = -2 * spacing + SURFACE_Y;
-    scratch.set(0, baseY, 0).applyMatrix4(camera.matrixWorldInverse);
-    const pixelsPerUnit = focal / Math.max(-scratch.z, 0.05);
-    const w = hudWidth * Math.min(1, (width - 28) / (hudWidth * pixelsPerUnit));
-    const h = w / HUD_ASPECT;
-    const plaqueHeight = w / PLAQUE_ASPECT;
-
-    const plaqueY = baseY + 0.2 + plaqueHeight / 2 - (1 - rise) * 0.14;
-    plaque.position.set(0, plaqueY, 0);
-    plaque.quaternion.copy(camera.quaternion);
-    plaque.scale.set(w, plaqueHeight, 1);
-    plaqueMaterial.opacity = arrive;
-
-    // The pane floats clear of the plaque: the gap between them is where the projection shows.
-    const bob = Math.sin(time * 0.7) * 0.016 * rise;
-    hud.position.set(0, plaqueY + plaqueHeight / 2 + PROJECTION_GAP + h / 2 - (1 - rise) * 0.26 + bob, 0);
-    hud.quaternion.copy(camera.quaternion);
-    // A few degrees off the view axis: enough for the rim to show its depth.
-    hud.rotateY(-0.085);
-    hud.rotateX(-0.04);
-    hud.scale.set(h * (HUD_ASPECT + 2 * OPTICAL_GLASS_PAD), h * (1 + 2 * OPTICAL_GLASS_PAD), 1);
-    glassUniforms.uTime.value = time;
-    glassUniforms.uReveal.value = finale.reveal;
-    glassUniforms.uOpacity.value = 1;
-
-    // The projection fans from the endpoint plaque up to the pane's lower edge.
-    hud.updateMatrixWorld(true);
-    const edgeX = (0.5 * HUD_ASPECT * 0.76) / (HUD_ASPECT + 2 * OPTICAL_GLASS_PAD);
-    const edgeY = -0.5 / (1 + 2 * OPTICAL_GLASS_PAD);
-    const emitter = w * 0.15;
-    stemTop.copy(camUp).multiplyScalar(plaqueHeight / 2);
-    stemTop.y += plaqueY;
-    beamPositions.setXYZ(0, stemTop.x - flatRight.x * emitter, stemTop.y, stemTop.z - flatRight.z * emitter);
-    beamPositions.setXYZ(1, stemTop.x + flatRight.x * emitter, stemTop.y, stemTop.z + flatRight.z * emitter);
-    scratch.set(edgeX, edgeY, 0).applyMatrix4(hud.matrixWorld);
-    beamPositions.setXYZ(2, scratch.x, scratch.y, scratch.z);
-    scratch.set(-edgeX, edgeY, 0).applyMatrix4(hud.matrixWorld);
-    beamPositions.setXYZ(3, scratch.x, scratch.y, scratch.z);
-    beamPositions.needsUpdate = true;
-    projectionUniforms.uTime.value = time;
-    projectionUniforms.uIntensity.value = THREE.MathUtils.smoothstep(finale.reveal, 0.1, 0.55);
-  }
-
   function update(frame: ArtifactFrame) {
-    const { progress, time, delta, energy, camera, height } = frame;
-    stepVisibility(visibility, actFromProgress(progress), delta);
+    const { progress, time, delta, energy, camera } = frame;
+
+    // Callouts wait for the performance they annotate, then take the stage one act at a time.
+    const act = calloutActFromProgress(progress);
+    if (act !== cue.act) {
+      cue.act = act;
+      cue.hold = CALLOUT_DELAY[act] ?? 0;
+    }
+    cue.hold = Math.max(0, cue.hold - delta);
+    stepVisibility(visibility, cue.hold > 0 ? -1 : act, delta);
 
     // 01 Perceive: page wireframe + scan bar, lit with the plate's focus.
     const perceive = energy[0] ?? 0;
@@ -1146,24 +1114,26 @@ export function createProductArtifacts(isMobile: boolean) {
     ports.dotMaterial.opacity = 0.2 + 0.8 * protocols;
     ports.ringMaterial.opacity = 0.14 + 0.72 * protocols;
 
-    // 03 Structure: the entity graph rides the landmark relief.
-    const structure = energy[2] ?? 0;
-    entities.gemMaterial.opacity = 0.22 + 0.78 * structure;
-    entities.linkMaterial.opacity = 0.12 + 0.6 * structure;
+    // 04 Extract: the entity graph lifts off the plate and turns.
+    const extract = energy[3] ?? 0;
+    entities.gemMaterial.opacity = 0.2 + 0.8 * extract;
+    entities.lineMaterial.opacity = 0.1 + 0.62 * extract;
+    if (extract > 0.02) entities.turn(time);
 
-    // 04 Compile: the checksum pass runs once per visit, while the act is on.
-    const compiling = (visibility[3] ?? 0) > 0;
-    finale.verify = compiling ? Math.min(1, finale.verify + delta / 1.5) : Math.max(0, finale.verify - delta / 0.3);
-    kit.uniforms.uTime.value = time;
-    kit.uniforms.uVerify.value = finale.verify;
-    kit.uniforms.uOpacity.value = 0.14 + 0.78 * (energy[3] ?? 0);
+    // 05 Diagnose: the instrument faces the camera; its levels count up once per visit.
+    const diagnose = (energy[4] ?? 0) * (1 - frame.collapse);
+    cue.verdict = act === 4 ? Math.min(1, cue.verdict + delta / VERDICT_SECONDS) : Math.max(0, cue.verdict - delta / 0.3);
+    diagnosis.group.rotation.y = facingYaw(camera);
+    diagnosis.setLevels(cue.verdict);
+    diagnosis.ghostMaterial.opacity = 0.05 + 0.5 * diagnose;
+    diagnosis.markMaterial.opacity = 0.9 * diagnose * cue.verdict;
+    diagnosis.levelMaterial.opacity = 0.2 * diagnose;
+    diagnosis.capMaterial.opacity = 0.95 * diagnose;
 
     camera.updateMatrixWorld();
     camUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
     camRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
-    const focal = height / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
-    for (let act = 1; act <= 3; act++) updateLabels(act, frame);
-    updateFinale(frame, focal);
+    for (let index = 1; index < STORY_ACT_COUNT; index++) updateLabels(index, frame);
   }
 
   function dispose() {
@@ -1179,11 +1149,11 @@ export function createProductArtifacts(isMobile: boolean) {
     scanBar: page.scanBar,
     /** Port row for the Protocols plate group. */
     protocolPorts: ports.group,
-    /** Entity graph for the Structure plate's relief-scaled surface group. */
+    /** Entity graph for the Extract plate's relief-scaled surface group. */
     entityGraph: entities.group,
-    /** File rack for the Compile plate's relief-scaled surface group. */
-    kitRack: kit.group,
-    /** World-space callouts, stems and the act-05 finale for the sculpture root. */
+    /** Verdict instrument for the baseplate's relief-scaled surface group. */
+    diagnosis: diagnosis.group,
+    /** World-space callouts and stems of every act, for the sculpture root. */
     overlay,
     /** Every canvas texture, for the renderer to upload ahead of its first use. */
     textures,

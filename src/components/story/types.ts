@@ -9,8 +9,8 @@ import type { MutableRefObject } from "react";
 export interface PerceptionWebGLSceneProps {
   /**
    * Continuous 0..1 progress through the story runway, scrubbed by GSAP
-   * ScrollTrigger (`scrub: 1.2`). Mutated every frame without React renders:
-   * read it inside `useFrame`, never in render.
+   * ScrollTrigger. Mutated every frame without React renders: read it inside
+   * `useFrame`, never in render.
    */
   progressRef: MutableRefObject<number>;
   /** True while the runway is on (or about to enter) screen; pause rendering when false. */
@@ -19,5 +19,14 @@ export interface PerceptionWebGLSceneProps {
   isMobile: boolean;
 }
 
-/** Index of the active story act: Perceive, Protocols, Structure, Compile, Deploy. */
-export type StoryAct = 0 | 1 | 2 | 3 | 4;
+/**
+ * Index of the active story act, 01 to 08. Acts 0-4 are Movement I (Audit:
+ * Perceive, Protocols, Structure, Extract, Diagnose), one per glass plate.
+ * Acts 5-7 are Movement II (Deploy: Compile, Deploy, Ambient), staged in the
+ * open space below the stack. The plates themselves stay five: see
+ * STORY_LAYER_COUNT and STORY_ACT_COUNT in choreography.ts.
+ */
+export type StoryAct = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+/** The two movements of the story. */
+export type StoryMovementId = "audit" | "deploy";

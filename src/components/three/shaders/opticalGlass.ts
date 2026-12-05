@@ -1,16 +1,16 @@
 import * as THREE from "three";
 
 /*
- * Optical glass for the act-05 finale: one camera-facing pane that carries the
+ * Optical glass for the story's finale (act 08): one pane that carries the
  * Generative-UI buyer card as a virtual image behind smoked glass, and the
  * projection light that couples into it from the live MCP surface below.
  *
  * Everything is procedural: a rounded-rectangle distance field shapes the
  * pane, its double rim (glass thickness) and its dispersion fringe; the card
  * texture is sampled per colour channel with view-dependent parallax, so it
- * reads as an image floating inside the optics, and its channels converge as
- * the projection comes into focus. No environment map, no model, no extra
- * render pass.
+ * reads as an image floating inside the optics (uDepth sets how far behind
+ * the glass), and its channels converge as the projection comes into focus.
+ * No environment map, no model, no extra render pass.
  *
  * Colours are scene-linear (the story canvas is colour managed); three
  * converts the result to the output colour space.
@@ -57,6 +57,7 @@ export const OPTICAL_GLASS_FRAGMENT = /* glsl */ `
   uniform float uOpacity;
   uniform float uAspect;
   uniform float uPad;
+  uniform float uDepth;
   uniform vec2 uLiveDot;
 
   varying vec2 vUv;
@@ -104,7 +105,7 @@ export const OPTICAL_GLASS_FRAGMENT = /* glsl */ `
 
     /* Virtual image: the card sits behind the glass, so it shifts against the rim with the eye. */
     vec2 toUv = 1.0 / size;
-    vec2 parallax = -(eye.xy / facing) * toUv * 0.022;
+    vec2 parallax = -(eye.xy / facing) * toUv * uDepth;
     vec2 radial = (uvPane - 0.5);
     // Channels converge as the optics focus; a hair of dispersion stays, strongest toward the rim.
     float spread = mix(0.026, 0.0014, focus);
@@ -155,8 +156,8 @@ export const OPTICAL_GLASS_FRAGMENT = /* glsl */ `
     light += mix(EMBER, GOLD, 0.45) * coupler * 0.85;
     light += GOLD * frontLine * 0.42 * inside * exp(-pow(p.x / (uAspect * 0.46), 2.0) * 0.7);
 
-    /* The LIVE dot keeps time. */
-    vec2 fromDot = (uvPane - uLiveDot) * size;
+    /* The LIVE dot keeps time (it is part of the virtual image, so it shifts with it). */
+    vec2 fromDot = (uvImage - uLiveDot) * size;
     float beat = fract(uTime * 0.62);
     float ring = (1.0 - smoothstep(0.0022, 0.0058, abs(length(fromDot) - (0.014 + beat * 0.028)))) * (1.0 - beat) * (1.0 - beat);
     light += MINT * ring * 0.9 * focus * inside;
@@ -186,6 +187,8 @@ export function createOpticalGlassUniforms(map: THREE.Texture, aspect: number) {
     uOpacity: { value: 0 },
     uAspect: { value: aspect },
     uPad: { value: OPTICAL_GLASS_PAD },
+    /** How far behind the glass the virtual image floats, in pane heights. */
+    uDepth: { value: 0.022 },
     uLiveDot: { value: new THREE.Vector2(0.9, 0.87) },
   };
 }

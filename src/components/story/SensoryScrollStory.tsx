@@ -5,22 +5,42 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { InlineCopy } from "@/components/ui/InlineCopy";
 import { cn } from "@/lib/utils/cn";
-import { actCounter, actFocusProgress, actFromProgress, headlineSegments, STORY_ACTS, type StoryStat } from "./acts";
-import { clamp01, focusPositionFromProgress } from "./choreography";
+import {
+  actCounter, actFocusProgress, actFromProgress, headlineSegments, RAIL_LENGTH, RAIL_METRICS, railFraction, railTickOffset,
+  STORY_ACTS, STORY_MOVEMENTS, type StoryStat, type StoryStatPoint,
+} from "./acts";
+import { actPositionFromProgress, clamp01 } from "./choreography";
 import { PerceptionWebGLScene } from "./PerceptionWebGLScene";
 import { scrollDestinationY, scrollPageTo, useSmoothScroll } from "./smooth-scroll";
 import type { StoryAct } from "./types";
 import { MOBILE_QUERY, REDUCED_MOTION_QUERY, useMediaQuery } from "./useMediaQuery";
 
 /** Seconds the scrubbed progress trails the scroll position (light inertia). */
-const SCRUB_SECONDS = 0.85;
-const LAST_ACT = STORY_ACTS.length - 1;
+const SCRUB_SECONDS = 0.7;
+/** The rail's hairline pauses beside the second movement's label: where, in rem from its top. */
+const RAIL_BREAK = {
+  from: railTickOffset(STORY_MOVEMENTS[1].first - 1) + RAIL_METRICS.tick / 2 + 0.2,
+  to: railTickOffset(STORY_MOVEMENTS[1].first) - RAIL_METRICS.tick / 2 - 0.2,
+} as const;
+const RAIL_MASK = `linear-gradient(to bottom, #000 ${RAIL_BREAK.from}rem, transparent ${RAIL_BREAK.from}rem, transparent ${RAIL_BREAK.to}rem, #000 ${RAIL_BREAK.to}rem)`;
+/** Reader-clock progress from which the stage floor starts dissolving into the page below (done at 1). */
+const OUTRO_START = 0.96;
 /** Longest a rail jump may hold its destination's copy before the scroll position decides again. */
 const JUMP_HOLD_MS = 1800;
 /** Keys that scroll the page natively. */
 const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "]);
 
 const percent = (fraction: number) => `${(fraction * 100).toFixed(2)}%`;
+
+/** One end of a stat: the figure in mono, then what it counts (word stats carry no label). */
+function StatPoint({ point }: { point: StoryStatPoint }) {
+  return (
+    <>
+      <span className="font-mono tabular-nums text-[#E6E9F5]">{point.value}</span>
+      {point.label ? ` ${point.label}` : null}
+    </>
+  );
+}
 
 /**
  * The single 2px stat line under an act: bright "from" segment, dim extension to "to".
@@ -43,35 +63,38 @@ function StatLine({ stat }: { stat: StoryStat }) {
         />
       </div>
       <p className="mt-3 text-[13px] leading-snug text-[#8E95A8]">
-        <span className="font-mono tabular-nums text-[#E6E9F5]">{stat.from.value}</span> {stat.from.label}
+        <StatPoint point={stat.from} />
         <span aria-hidden="true" className="px-2 text-[#5F6678]">
           →
         </span>
         <span className="sr-only"> to </span>
-        <span className="font-mono tabular-nums text-[#E6E9F5]">{stat.to.value}</span> {stat.to.label}
+        <StatPoint point={stat.to} />
       </p>
     </div>
   );
 }
 
 /**
- * The compiler story: an intro, then a 550vh runway whose sticky stage holds
- * the scene (PerceptionWebGLScene, Part 2) and a frameless editorial overlay.
- * One ScrollTrigger feeds two clocks:
+ * The compiler story in two movements and eight acts: an intro, then an
+ * 820vh runway whose sticky stage holds the scene (PerceptionWebGLScene,
+ * Part 2) and a frameless editorial overlay. Movement I audits a website
+ * on the five glass plates; Movement II compiles, deploys and projects it on
+ * the open stage below. One ScrollTrigger feeds two clocks:
  *
  *   scene clock   the scrubbed playhead (`progressRef`, 0..1, mutated per
- *                 frame) moves the camera, the glass strata and the rail fill
- *                 with light inertia;
+ *                 frame) moves the camera, the scene and the rail fill with
+ *                 light inertia;
  *   reader clock  the offset the reader has committed to (un-scrubbed, and
  *                 ahead of Lenis's easing) picks the act. The copy therefore
- *                 never trails the strata: it is fully legible as its plate
+ *                 never trails the scene: it is fully legible as its subject
  *                 arrives.
  *
  * `activeAct` re-renders React only when a threshold is crossed. Lenis
  * smooths desktop wheel scrolling; touch and reduced-motion users keep native
  * scrolling.
  *
- * Desktop: full-bleed scene, overlay bottom-left, hairline rail on the right.
+ * Desktop: full-bleed scene, overlay bottom-left, hairline rail on the right,
+ * its eight ticks grouped by movement.
  * Mobile: full-bleed scene framed above the copy; the copy sits at the bottom
  * over a soft dark gradient. Only one act is ever visible: the outgoing act
  * is gone before the next one fades in (globals.css, .parsory-chapter).
@@ -80,6 +103,7 @@ export function SensoryScrollStory() {
   const runwayRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
   const railFillRef = useRef<HTMLSpanElement>(null);
+  const outroRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef(0);
   const actRef = useRef<StoryAct>(0);
   /** Reader-clock progress of the last scroll update. */
@@ -117,13 +141,16 @@ export function SensoryScrollStory() {
       progressRef.current = value;
       const fill = railFillRef.current;
       // The fill meets each tick exactly where that act's framing settles.
-      if (fill) fill.style.transform = `scaleY(${focusPositionFromProgress(value) / LAST_ACT})`;
+      if (fill) fill.style.transform = `scaleY(${railFraction(actPositionFromProgress(value)).toFixed(4)})`;
     };
 
     const applyReader = (trigger: ScrollTrigger) => {
       const span = Math.max(trigger.end - trigger.start, 1);
       const progress = clamp01((scrollDestinationY() - trigger.start) / span);
       readerRef.current = progress;
+      // The last stretch of the runway is the outro: by the time the stage unpins, its lower edge is the page's own obsidian.
+      const outro = outroRef.current;
+      if (outro) outro.style.opacity = clamp01((progress - OUTRO_START) / (1 - OUTRO_START)).toFixed(3);
       const next = actFromProgress(progress);
       const jump = jumpRef.current;
       if (jump) {
@@ -263,16 +290,17 @@ export function SensoryScrollStory() {
           id="sensory-layers-heading"
           className="max-w-3xl text-balance font-display text-[2.25rem] font-semibold leading-[1.06] tracking-[-0.035em] text-[#F5F6FA] sm:text-5xl lg:text-[3.5rem]"
         >
-          From raw HTML to a live MCP server, in five layers.
+          From raw HTML to a live ambient surface, in two movements.
         </h2>
         <p className="mt-5 max-w-xl text-pretty text-[16px] leading-relaxed text-[#9BA3B3] sm:text-[17px]">
-          Parsory compiles a website into a headless surface agents can call: perceive it, read its protocols,
-          structure it, compile the kit, deploy. Scroll through one example domain.
+          First Parsory audits what machines perceive of a website, layer by layer. Then it compiles the
+          headless kit, deploys a hosted MCP surface and projects it into ambient interfaces. Scroll through
+          one example domain.
         </p>
       </header>
 
       {/* Runway: its scroll distance is the story's timeline. */}
-      <div ref={runwayRef} className="relative h-[460vh] bg-[#06060A] md:h-[550vh]">
+      <div ref={runwayRef} className="relative h-[640vh] bg-[#06060A] md:h-[820vh]">
         {/* Full-bleed stage; svh on mobile so the copy never sits under the browser bar. */}
         <div className="sticky top-0 h-svh w-full overflow-hidden md:h-screen">
           <div ref={sceneRef} className="absolute inset-0" style={{ opacity: 0 }}>
@@ -285,17 +313,34 @@ export function SensoryScrollStory() {
             className="pointer-events-none absolute inset-x-0 bottom-0 h-[25rem] bg-[linear-gradient(to_top,#06060A_0%,#06060A_58%,rgba(6,6,10,0.78)_78%,rgba(6,6,10,0)_100%)] md:hidden"
           />
 
+          {/* Desktop outro: the lit stage floor dissolves into the page before the story hands over (under the copy). */}
+          <div
+            ref={outroRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-[34vh] bg-[linear-gradient(to_top,#06060A_0%,#06060A_10%,rgba(6,6,10,0.74)_42%,rgba(6,6,10,0)_100%)] transition-opacity duration-200 ease-linear md:block"
+            style={{ opacity: 0 }}
+          />
+
           {/* Editorial overlay: frameless and transparent to the pointer (the rail opts back in). */}
           <div className="pointer-events-none absolute inset-0 flex items-end">
             <div className="mx-auto w-full max-w-7xl px-5 pb-14 sm:px-6 md:pb-[max(5.5rem,14vh)] md:[@media(max-height:560px)]:pb-14 lg:px-8">
               <nav
-                aria-label="Story layers"
+                aria-label="Story acts"
                 className="pointer-events-auto relative mb-1 md:absolute md:right-6 md:top-1/2 md:mb-0 md:-translate-y-1/2"
               >
-                {/* Desktop: vertical hairline through the ticks, filled by the scrubbed progress. */}
+                {/*
+                  Desktop: vertical hairline through the ticks, filled by the scrubbed
+                  progress. It pauses beside the second movement's label.
+                */}
                 <span
                   aria-hidden="true"
-                  className="absolute bottom-[1.375rem] right-0 top-[1.375rem] hidden w-px bg-white/[0.08] md:block"
+                  className="absolute right-0 hidden w-px bg-white/[0.08] md:block"
+                  style={{
+                    top: `${RAIL_METRICS.movementGap + RAIL_METRICS.tick / 2}rem`,
+                    height: `${RAIL_LENGTH}rem`,
+                    maskImage: RAIL_MASK,
+                    WebkitMaskImage: RAIL_MASK,
+                  }}
                 >
                   <span
                     ref={railFillRef}
@@ -303,39 +348,65 @@ export function SensoryScrollStory() {
                     style={{ transform: "scaleY(0)" }}
                   />
                 </span>
-                <ol className="grid grid-cols-5 gap-2 md:flex md:flex-col md:gap-0">
-                  {STORY_ACTS.map((act, index) => {
-                    const active = index === activeAct;
-                    const past = index < activeAct;
+                {/* Two movements: a wider gap on touch layouts, a micro-label each on the desktop rail. */}
+                <ol className="flex gap-3 md:flex-col md:gap-0">
+                  {STORY_MOVEMENTS.map((movement, movementIndex) => {
+                    const count = movement.last - movement.first + 1;
+                    const current = activeAct >= movement.first && activeAct <= movement.last;
                     return (
-                      <li key={act.layer.id}>
-                        <button
-                          type="button"
-                          onClick={() => jumpToAct(index as StoryAct)}
-                          aria-current={active ? "step" : undefined}
-                          aria-label={`Go to layer ${act.layer.index}: ${act.layer.name}`}
-                          className="group flex h-11 w-full items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#6A5CFF]/80 md:w-auto md:justify-end md:gap-3 md:pl-2"
+                      <li key={movement.id} className="min-w-0" style={{ flexGrow: count, flexBasis: 0 }}>
+                        <p
+                          aria-hidden="true"
+                          className={cn(
+                            "hidden items-end justify-end pb-1.5 font-mono text-[9.5px] uppercase leading-none tracking-[0.2em] transition-colors duration-300 md:flex",
+                            current ? "text-[#C9CEDB]" : "text-[#6B7386]",
+                          )}
+                          style={{ height: `${RAIL_METRICS.movementGap}rem` }}
                         >
-                          <span
-                            className={cn(
-                              "hidden font-mono text-[11px] tabular-nums transition-colors duration-300 md:inline",
-                              active ? "text-[#F5F6FA]" : "text-[#747C8F] group-hover:text-[#C9CEDB]",
-                            )}
-                          >
-                            {act.layer.index}
-                          </span>
-                          <span
-                            aria-hidden="true"
-                            className={cn(
-                              "block h-px w-full transition-[scale,background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] md:w-6 md:origin-right",
-                              active
-                                ? "bg-[#F5F6FA] md:scale-x-100"
-                                : past
-                                  ? "bg-white/[0.62] md:scale-x-[0.4] md:bg-white/[0.38] md:group-hover:scale-x-[0.6]"
-                                  : "bg-white/[0.38] md:scale-x-[0.4] md:group-hover:scale-x-[0.6]",
-                            )}
-                          />
-                        </button>
+                          {movement.label}
+                        </p>
+                        <ol
+                          aria-label={`Movement ${movementIndex + 1}: ${movement.label}`}
+                          className="grid gap-1.5 md:flex md:flex-col md:gap-0"
+                          style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
+                        >
+                          {STORY_ACTS.slice(movement.first, movement.last + 1).map((act, offset) => {
+                            const index = movement.first + offset;
+                            const active = index === activeAct;
+                            const past = index < activeAct;
+                            return (
+                              <li key={act.id}>
+                                <button
+                                  type="button"
+                                  onClick={() => jumpToAct(index as StoryAct)}
+                                  aria-current={active ? "step" : undefined}
+                                  aria-label={`Go to act ${act.index}: ${act.name}`}
+                                  className="group flex h-11 w-full items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#6A5CFF]/80 md:h-10 md:w-auto md:justify-end md:gap-3 md:pl-2"
+                                >
+                                  <span
+                                    className={cn(
+                                      "hidden font-mono text-[11px] tabular-nums transition-colors duration-300 md:inline",
+                                      active ? "text-[#F5F6FA]" : "text-[#747C8F] group-hover:text-[#C9CEDB]",
+                                    )}
+                                  >
+                                    {act.index}
+                                  </span>
+                                  <span
+                                    aria-hidden="true"
+                                    className={cn(
+                                      "block h-px w-full transition-[scale,background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] md:w-6 md:origin-right",
+                                      active
+                                        ? "bg-[#F5F6FA] md:scale-x-100"
+                                        : past
+                                          ? "bg-white/[0.62] md:scale-x-[0.4] md:bg-white/[0.38] md:group-hover:scale-x-[0.6]"
+                                          : "bg-white/[0.38] md:scale-x-[0.4] md:group-hover:scale-x-[0.6]",
+                                    )}
+                                  />
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ol>
                       </li>
                     );
                   })}
@@ -352,7 +423,7 @@ export function SensoryScrollStory() {
                   const active = index === activeAct;
                   return (
                     <article
-                      key={act.layer.id}
+                      key={act.id}
                       data-active={active}
                       data-side={index < activeAct ? "before" : "after"}
                       aria-hidden={!active}
@@ -381,7 +452,7 @@ export function SensoryScrollStory() {
           </div>
 
           <p className="sr-only" aria-live="polite">
-            {`Layer ${current.layer.index} of 05, ${current.layer.name}: ${current.headline}`}
+            {`Act ${current.index} of 08, ${current.name}: ${current.headline}`}
           </p>
         </div>
       </div>

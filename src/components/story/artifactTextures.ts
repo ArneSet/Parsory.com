@@ -4,8 +4,8 @@ import * as THREE from "three";
  * Canvas textures for the scene's label pills. Painted with the site's own
  * JetBrains Mono (self-hosted by next/font, so no runtime font fetch) and
  * repainted once the webfont is ready, since the first paint may still use a
- * fallback face. The act-05 optical HUD and surface plaque are painted in
- * three/sensory/outputCardTexture.ts.
+ * fallback face. The optical HUD and the surface plaque of acts 07 and 08 are
+ * painted in three/sensory/outputCardTexture.ts.
  */
 
 /** Canvas pixels per layout pixel: everything is painted at 2x for HiDPI. */
