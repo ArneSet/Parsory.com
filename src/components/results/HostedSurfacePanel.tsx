@@ -456,7 +456,7 @@ export function HostedSurfacePanel({
       {/* Scope note + activation */}
       <div className="flex flex-col gap-3 border-t border-white/[0.06] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs leading-relaxed text-[#7D8597]">
-          Read-only compiled surface &middot; Auto-synced from every new scan on Pro Continuous
+          Read-only compiled surface &middot; Auto-synced weekly &amp; on every new scan on Pro Continuous
           {status === "no-scan" && " · Serves the latest completed public scan"}
         </p>
         <div className="flex shrink-0 flex-wrap items-center gap-2">

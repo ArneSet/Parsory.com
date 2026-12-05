@@ -255,7 +255,7 @@ export function HistoryTab({ scans, loaded, onDownloadFixPack }: HistoryTabProps
                     type="button"
                     disabled={downloadingId === scan.id}
                     onClick={() => void download(scan)}
-                    aria-label={`Download Fix-Pack ZIP for ${scan.normalizedDomain}`}
+                    aria-label={`Download Headless Kit ZIP for ${scan.normalizedDomain}`}
                     className={cn(SECONDARY_BUTTON, "h-11 flex-1 px-3 text-xs md:h-8 md:flex-none")}
                   >
                     <Download aria-hidden="true" className="h-3.5 w-3.5 text-[#9BA3B3]" />

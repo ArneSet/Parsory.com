@@ -25,7 +25,7 @@ export async function downloadFixPackZip(scanId: string, domain: string): Promis
     const res = await fetch(`/api/scan/${scanId}/fix-pack`, { credentials: "same-origin" });
     if (!res.ok) {
       const data = (await res.json().catch(() => ({}))) as { error?: string };
-      return { ok: false, status: res.status, error: data.error || "Unable to download Fix-Pack ZIP." };
+      return { ok: false, status: res.status, error: data.error || "Unable to download Headless Kit ZIP." };
     }
     const blob = await res.blob();
     const href = URL.createObjectURL(blob);
@@ -39,6 +39,6 @@ export async function downloadFixPackZip(scanId: string, domain: string): Promis
     setTimeout(() => URL.revokeObjectURL(href), 1000);
     return { ok: true };
   } catch {
-    return { ok: false, status: 0, error: "Network error while downloading the Fix-Pack ZIP." };
+    return { ok: false, status: 0, error: "Network error while downloading the Headless Kit ZIP." };
   }
 }

@@ -176,8 +176,8 @@ function ProjectRow({
             <button
               type="button"
               disabled={!project.lastScanId || busy === "download"}
-              title={project.lastScanId ? "Download the Fix-Pack ZIP" : "Run a scan first"}
-              aria-label={`Download Fix-Pack ZIP for ${project.domain}`}
+              title={project.lastScanId ? "Download the Headless Kit ZIP" : "Run a scan first"}
+              aria-label={`Download Headless Kit ZIP for ${project.domain}`}
               onClick={() => {
                 const scanId = project.lastScanId;
                 if (scanId) void run("download", () => onDownloadFixPack(scanId, project.domain));

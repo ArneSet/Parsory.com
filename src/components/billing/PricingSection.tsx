@@ -80,11 +80,11 @@ const COMPARISON_ROWS: readonly ComparisonRow[] = [
     ],
   },
   {
-    capability: "Drift monitoring, CI/CD API & Remote MCP",
+    capability: "Weekly drift monitoring, CI/CD API & Remote MCP",
     cells: [
       { verdict: "partial", text: "On-demand scans, no drift history" },
       { verdict: "no", text: "No readiness drift gate" },
-      { verdict: "yes", text: "Score history, CI gates, API keys & Remote MCP" },
+      { verdict: "yes", text: "Weekly rescans, CI gates, API keys & Remote MCP" },
     ],
   },
   {
@@ -355,7 +355,7 @@ export function PricingSection({ checkoutStatus }: { checkoutStatus?: string | n
             <span className="parsory-tabular font-mono text-[13px]">25+ domains</span>
           </p>
           <p className="mt-1 text-xs leading-relaxed text-[#9BA3B3]">
-            Client portfolios and multi-brand groups, starting at 49 €/month. B2B, on request.
+            Client portfolios, team API keys, and multi-brand groups. Custom B2B plans on request.
           </p>
         </div>
         <a
