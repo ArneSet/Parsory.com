@@ -6,11 +6,11 @@ import * as THREE from "three";
 import { cn } from "@/lib/utils/cn";
 import { actFromProgress } from "./acts";
 import { DESKTOP_FOV, MOBILE_FOV, sampleCameraPose } from "./cameraChoreography";
-import { focusPositionFromProgress } from "./choreography";
-import { IsometricStackArt } from "./IsometricStackArt";
 import {
-  CONSTELLATION_LINKS, CONSTELLATION_POINTS, constellationTint, createProductArtifacts, isEntityNode, SEMANTIC_CELLS,
-} from "./productArtifacts";
+  focusPositionFromProgress, layerEnergyFromFocus, layerReliefFromEnergy, stackSpacingFromProgress,
+} from "./choreography";
+import { IsometricStackArt } from "./IsometricStackArt";
+import { createProductArtifacts, PLATE_SHAPE, SEMANTIC_CELLS, SURFACE_Y } from "./productArtifacts";
 import {
   beamFragment, beamVertex, createParticleGeometry, glassFragment, glassVertex,
   hazeFragment, hazeVertex, particleFragment, particleVertex,
@@ -27,12 +27,14 @@ const TINTS = [INDIGO, INDIGO, AURORA, AURORA, EMBER];
 const UP = new THREE.Vector3(0, 1, 0);
 const RIGHT = new THREE.Vector3(1, 0, 0);
 const GL_OPTIONS = { antialias: true, powerPreference: "high-performance", alpha: false } as const;
+/** The stage never takes the pointer: clicks reach the rail, wheel and touch reach the page. */
+const CANVAS_STYLE = { pointerEvents: "none" } as const;
 
 type CanvasStatus = "loading" | "ready" | "lost";
 
 function createPlateGeometry() {
   const shape = new THREE.Shape();
-  const x = 2.62, z = 1.62, cut = 0.23;
+  const { halfX: x, halfZ: z, cut, depth, bevelSize, bevelThickness } = PLATE_SHAPE;
   shape.moveTo(-x + cut, -z);
   shape.lineTo(x - cut, -z);
   shape.lineTo(x, -z + cut);
@@ -44,9 +46,9 @@ function createPlateGeometry() {
   shape.closePath();
 
   const geometry = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.085, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.035, bevelSegments: 2, steps: 1,
+    depth, bevelEnabled: true, bevelSize, bevelThickness, bevelSegments: 2, steps: 1,
   });
-  return geometry.translate(0, 0, -0.0425).rotateX(-Math.PI / 2);
+  return geometry.translate(0, 0, -depth / 2).rotateX(-Math.PI / 2);
 }
 
 function lineGeometry(segments: number[]) {
@@ -82,7 +84,7 @@ function signalMaterial(color: string, opacity: number) {
   });
 }
 
-// Five paired traces fork from the read head and terminate at the margins of the parse plate.
+// Five paired traces fork from the read head and terminate at the margins of the protocols plate.
 function crawlGeometry() {
   const segments: number[] = [];
   for (const sign of [-1, 1]) {
@@ -116,31 +118,6 @@ function semanticGeometry() {
   return lineGeometry(segments);
 }
 
-function createConstellation(material: THREE.LineBasicMaterial) {
-  const points = CONSTELLATION_POINTS;
-  const segments: number[] = [];
-  for (const [a, b] of CONSTELLATION_LINKS) segments.push(...points[a], ...points[b]);
-
-  const nodes = new THREE.InstancedMesh(
-    new THREE.OctahedronGeometry(1),
-    new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false }),
-    points.length,
-  );
-  const marker = new THREE.Object3D();
-  const tint = new THREE.Color();
-  points.forEach(([x, y, z], i) => {
-    marker.position.set(x, y, z);
-    // The four main nodes carry the entity pills (productArtifacts.ts).
-    marker.scale.setScalar(isEntityNode(i) ? 0.062 : 0.039);
-    marker.updateMatrix();
-    nodes.setMatrixAt(i, marker.matrix);
-    nodes.setColorAt(i, tint.set(constellationTint(i)));
-  });
-  const group = new THREE.Group();
-  group.add(new THREE.LineSegments(lineGeometry(segments), material), nodes);
-  return { group, nodes };
-}
-
 function createSculpture(isMobile: boolean) {
   const root = new THREE.Group();
   const clock = {
@@ -154,7 +131,7 @@ function createSculpture(isMobile: boolean) {
 
   const plate = createPlateGeometry();
   const perimeter = new THREE.EdgesGeometry(plate, 18);
-  // Real Parsory artifacts in place of the abstract placeholders (productArtifacts.ts).
+  // Real Parsory artifacts on every plate (productArtifacts.ts).
   const artifacts = createProductArtifacts(isMobile);
   const strata = TINTS.map((color, i) => {
     const glass = shader(glassVertex, glassFragment, {
@@ -164,28 +141,26 @@ function createSculpture(isMobile: boolean) {
     const layer = new THREE.Group();
     layer.add(new THREE.Mesh(plate, glass), new THREE.LineSegments(perimeter, rim));
     const surface = new THREE.Group();
-    surface.position.y = 0.082;
+    surface.position.y = SURFACE_Y;
     layer.add(surface);
     let detail: THREE.LineBasicMaterial | null = null;
-    let nodeMaterial: THREE.MeshBasicMaterial | undefined;
     if (i === 0) {
       // Perceive: the page a crawler reads, crossed by the optical scan bar.
       surface.add(artifacts.pageSurface);
       layer.add(artifacts.scanBar);
+    } else if (i === 3) {
+      // Compile: the ten-file kit rack carries its own line art and light.
+      surface.add(artifacts.kitRack);
     } else {
       detail = signalMaterial(i === 1 ? MINT : color, 0.5);
-      if (i === 3) {
-        const { group, nodes } = createConstellation(detail);
-        surface.add(group);
-        nodeMaterial = nodes.material;
-      } else {
-        const geometry = i === 1 ? crawlGeometry() : i === 2 ? semanticGeometry() : reticleGeometry(0.86);
-        surface.add(new THREE.LineSegments(geometry, detail));
-      }
-      if (i === 1) layer.add(artifacts.pinAnchors);
+      const geometry = i === 1 ? crawlGeometry() : i === 2 ? semanticGeometry() : reticleGeometry(0.86);
+      surface.add(new THREE.LineSegments(geometry, detail));
+      // Protocols: the port row. Structure: the entity graph on the landmark relief.
+      if (i === 1) layer.add(artifacts.protocolPorts);
+      if (i === 2) surface.add(artifacts.entityGraph);
     }
     root.add(layer);
-    return { index: i, layer, surface, rim, detail, nodeMaterial };
+    return { index: i, layer, surface, rim, detail };
   });
 
   const uPointScale = { value: 40 };
@@ -214,24 +189,35 @@ function createSculpture(isMobile: boolean) {
     pixelRatio: number,
   ) {
     const focus = focusPositionFromProgress(progress);
-    const spacing = 0.25 + 0.72 * THREE.MathUtils.smoothstep(progress, 0, 0.25);
+    const spacing = stackSpacingFromProgress(progress);
     clock.uProgress.value = progress;
     clock.uFocus.value = focus;
     clock.uTime.value = time;
     clock.uSpacing.value = spacing;
     uPointScale.value = height * pixelRatio * (isMobile ? 0.050 : 0.033);
-    for (const { index, layer, surface, rim, detail, nodeMaterial } of strata) {
-      const energy = 1 - THREE.MathUtils.smoothstep(Math.abs(index - focus), 0, 1);
+    for (const { index, layer, surface, rim, detail } of strata) {
+      const energy = layerEnergyFromFocus(index, focus);
       layer.position.y = (2 - index) * spacing;
       rim.opacity = 0.20 + 0.63 * energy;
       if (detail) detail.opacity = 0.16 + 0.72 * energy;
-      surface.scale.y = 0.12 + 0.88 * energy;
-      if (nodeMaterial) nodeMaterial.opacity = 0.22 + 0.78 * energy;
+      surface.scale.y = layerReliefFromEnergy(energy);
       energies[index] = energy;
       reliefs[index] = surface.scale.y;
     }
     beam.scale.y = 4 * spacing + 1.60;
     artifacts.update({ progress, time, delta, spacing, energy: energies, relief: reliefs, camera, width, height });
+  }
+
+  /**
+   * Compiles every program and uploads every canvas texture up front. Each
+   * act's artifacts stay invisible until their act, so without this their
+   * shaders compile on the frame they first appear: measured, the finale's
+   * four programs stall that frame for ~70ms, right as the HUD comes into
+   * focus.
+   */
+  function prewarm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
+    for (const texture of artifacts.textures) renderer.initTexture(texture);
+    void renderer.compileAsync(root, camera, scene).catch(() => undefined);
   }
 
   function dispose() {
@@ -251,7 +237,7 @@ function createSculpture(isMobile: boolean) {
     for (const material of materials) material.dispose();
   }
 
-  return { root, haze, animate, dispose };
+  return { root, haze, animate, prewarm, dispose };
 }
 
 type SceneProps = Pick<PerceptionWebGLSceneProps, "progressRef" | "isMobile" | "isVisible"> & {
@@ -262,6 +248,7 @@ function PerceptionStage({ progressRef, isMobile, isVisible, onStatus }: ScenePr
   const mount = useRef<THREE.Group>(null);
   const sculpture = useRef<ReturnType<typeof createSculpture> | null>(null);
   const gl = useThree(state => state.gl);
+  const getState = useThree(state => state.get);
   const rigRef = useRef({
     position: new THREE.Vector3(), target: new THREE.Vector3(), lookAt: new THREE.Vector3(),
     offset: new THREE.Vector3(), pointer: new THREE.Vector2(), time: 0, firstFrame: true,
@@ -272,6 +259,8 @@ function PerceptionStage({ progressRef, isMobile, isVisible, onStatus }: ScenePr
     if (!parent) return;
     const model = createSculpture(isMobile);
     parent.add(model.root);
+    const { scene, camera } = getState();
+    model.prewarm(gl, scene, camera);
     sculpture.current = model;
     rigRef.current.firstFrame = true;
     const lost = (event: Event) => {
@@ -287,7 +276,7 @@ function PerceptionStage({ progressRef, isMobile, isVisible, onStatus }: ScenePr
       model.dispose();
       sculpture.current = null;
     };
-  }, [gl, isMobile, onStatus]);
+  }, [gl, getState, isMobile, onStatus]);
 
   // The editorial stage passes pointer events through to links and native scrolling.
   useEffect(() => {
@@ -417,6 +406,7 @@ export function PerceptionWebGLScene({ progressRef, isVisible, isMobile }: Perce
               gl={GL_OPTIONS}
               frameloop={isVisible ? "always" : "demand"}
               camera={{ fov: isMobile ? MOBILE_FOV : DESKTOP_FOV, near: 0.1, far: 100 }}
+              style={CANVAS_STYLE}
             >
               <color attach="background" args={[VOID]} />
               <fogExp2 attach="fog" args={[VOID, 0.022]} />

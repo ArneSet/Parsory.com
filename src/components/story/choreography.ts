@@ -69,3 +69,23 @@ export function explodeFromProgress(progress: number): number {
   const t = clamp01((progress - COMPACT_END) / (EXPLODE_END - COMPACT_END));
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
+
+function smoothstep01(t: number): number {
+  const x = clamp01(t);
+  return x * x * (3 - 2 * x);
+}
+
+/** Vertical gap between neighbouring glass plates of the live stack, in world units. */
+export function stackSpacingFromProgress(progress: number): number {
+  return 0.25 + 0.72 * smoothstep01(progress / 0.25);
+}
+
+/** 0..1 focus energy of plate `index` for a continuous focus position (1 = in focus). */
+export function layerEnergyFromFocus(index: number, focusPosition: number): number {
+  return 1 - smoothstep01(Math.abs(index - focusPosition));
+}
+
+/** Vertical scale of a plate's relief artifacts: flat while dormant, full height in focus. */
+export function layerReliefFromEnergy(energy: number): number {
+  return 0.12 + 0.88 * energy;
+}

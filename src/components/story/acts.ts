@@ -28,40 +28,41 @@ export interface StoryActContent {
 }
 
 /**
- * Editorial copy for the five acts of the perception story: a counter, a
- * headline and one sentence with a single stat line, nothing else. The
- * figures describe an example scan (the story intro says so).
+ * Editorial copy for the five acts: a counter, a headline and one sentence
+ * with a single stat line, nothing else. Together they tell one story end to
+ * end, from the raw HTTP response to a live hosted MCP surface. The figures
+ * describe one example domain (the story intro says so).
  */
 export const STORY_ACTS = [
   {
     layer: SENSORY_STORY_LAYERS[0],
     headline: "See what survives without JavaScript.",
-    sentence: "Most AI crawlers never run your scripts, so copy rendered in the browser is invisible to them.",
+    sentence: "Parsory fetches raw HTTP and headless Chromium side by side, exposing copy that exists only after hydration.",
     stat: { from: { value: "17%", label: "raw HTML" }, to: { value: "100%", label: "rendered DOM" }, line: [0.17, 1] },
   },
   {
     layer: SENSORY_STORY_LAYERS[1],
-    headline: "Allow search bots. Guard your data.",
-    sentence: "Your `robots.txt` decides who may read you: open public pages to answer engines, keep private routes closed.",
-    stat: { from: { value: "2/5", label: "AI crawlers allowed" }, to: { value: "5/5", label: "with explicit rules" }, line: [0.4, 1] },
+    headline: "Speak every open agent protocol.",
+    sentence: "Crawler rules, `Content-Signal`, RFC 8288 `Link` headers and an MCP Server Card tell agents what they may do.",
+    stat: { from: { value: "1/6", label: "open protocols" }, to: { value: "6/6", label: "with the kit" }, line: [1 / 6, 1] },
   },
   {
     layer: SENSORY_STORY_LAYERS[2],
-    headline: "Turn div soup into clear hierarchy.",
-    sentence: "Agents find content through landmarks and headings, not through layers of nested `<div>` wrappers.",
-    stat: { from: { value: "1/5", label: "key landmarks" }, to: { value: "5/5", label: "after the fix" }, line: [0.2, 1] },
+    headline: "Turn div soup into verified facts.",
+    sentence: "Semantic landmarks, a Schema.org `@graph` and verified Offer prices replace guesswork with facts.",
+    stat: { from: { value: "0", label: "verified entities" }, to: { value: "4", label: "in the @graph" }, line: [0, 1] },
   },
   {
     layer: SENSORY_STORY_LAYERS[3],
-    headline: "Give agents verified facts, not guesses.",
-    sentence: "JSON-LD states your company, products and prices as facts an answer engine can quote.",
-    stat: { from: { value: "0", label: "verified entities" }, to: { value: "4", label: "in JSON-LD" }, line: [0, 1] },
+    headline: "Compile a Headless Kit for any host.",
+    sentence: "Ten SHA-256 verified files, `llms.txt` to `mcp-server-starter.ts`, drop into any host with zero CDN lock-in.",
+    stat: { from: { value: "0", label: "drop-in files" }, to: { value: "10", label: "SHA-256 verified" }, line: [0, 1] },
   },
   {
     layer: SENSORY_STORY_LAYERS[4],
-    headline: "Ship a clean manifest in one click.",
-    sentence: "Download a Fix-Pack with your `llms.txt`, JSON-LD and robots patch, generated from the scan.",
-    stat: { from: { value: "41", label: "Agent-Ready score" }, to: { value: "96", label: "with the Fix-Pack" }, line: [0.41, 0.96] },
+    headline: "One click. A live MCP server.",
+    sentence: "Claude, ChatGPT, Copilot and ambient HUDs call `/api/surface/<domain>/mcp` live, storefront untouched.",
+    stat: { from: { value: "0", label: "live MCP tools" }, to: { value: "4", label: "in 10 seconds" }, line: [0, 1] },
   },
 ] as const satisfies ReadonlyArray<StoryActContent>;
 
@@ -73,6 +74,18 @@ export function actCounter(act: Pick<StoryActContent, "layer">): string {
 /** Splits a headline at sentence boundaries so each sentence starts a new line. */
 export function headlineLines(headline: string): string[] {
   return headline.split(/(?<=[.!?])\s+/).filter(Boolean);
+}
+
+/**
+ * The exact strings the headline renders, one per line. Every line but the
+ * last keeps a trailing space: each line is its own block element, and
+ * without it the DOM text would read "One click.A live MCP server." to
+ * crawlers, screen readers and copy and paste. The space collapses at the
+ * end of its block, so nothing changes on screen.
+ */
+export function headlineSegments(headline: string): string[] {
+  const lines = headlineLines(headline);
+  return lines.map((line, index) => (index < lines.length - 1 ? `${line} ` : line));
 }
 
 /** Act for a 0..1 progress value (thresholds shared with the WebGL choreography). */

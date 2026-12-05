@@ -1,26 +1,44 @@
 import { describe, expect, it } from "vitest";
-import { actCounter, actFocusProgress, actFromProgress, headlineLines, splitInlineCode, STORY_ACTS } from "../acts";
+import {
+  actCounter,
+  actFocusProgress,
+  actFromProgress,
+  headlineLines,
+  headlineSegments,
+  splitInlineCode,
+  STORY_ACTS,
+} from "../acts";
 import { LAYER_STARTS } from "../choreography";
 
 describe("story acts", () => {
-  it("has one act per perception layer, in order", () => {
-    expect(STORY_ACTS.map((act) => act.layer.id)).toEqual(["perceive", "parse", "structure", "extract", "understand"]);
+  it("has one act per layer, from perception to deployment", () => {
+    expect(STORY_ACTS.map((act) => act.layer.id)).toEqual(["perceive", "protocols", "structure", "compile", "deploy"]);
   });
 
   it("carries the five editorial headlines and minimal counters", () => {
     expect(STORY_ACTS.map((act) => act.headline)).toEqual([
       "See what survives without JavaScript.",
-      "Allow search bots. Guard your data.",
-      "Turn div soup into clear hierarchy.",
-      "Give agents verified facts, not guesses.",
-      "Ship a clean manifest in one click.",
+      "Speak every open agent protocol.",
+      "Turn div soup into verified facts.",
+      "Compile a Headless Kit for any host.",
+      "One click. A live MCP server.",
     ]);
     expect(STORY_ACTS.map(actCounter)).toEqual([
       "01 — Perceive",
-      "02 — Parse",
+      "02 — Protocols",
       "03 — Structure",
-      "04 — Extract",
-      "05 — Understand",
+      "04 — Compile",
+      "05 — Deploy",
+    ]);
+  });
+
+  it("tells the arc with the measured figures of each layer", () => {
+    expect(STORY_ACTS.map(({ stat }) => `${stat.from.value} -> ${stat.to.value}`)).toEqual([
+      "17% -> 100%",
+      "1/6 -> 6/6",
+      "0 -> 4",
+      "0 -> 10",
+      "0 -> 4",
     ]);
   });
 
@@ -30,6 +48,14 @@ describe("story acts", () => {
       expect(act.sentence.slice(0, -1)).not.toMatch(/[.!?]\s/);
       expect(act.sentence.length).toBeLessThanOrEqual(110);
     }
+  });
+
+  it("never sells the category Parsory left behind", () => {
+    for (const act of STORY_ACTS) {
+      const copy = [act.headline, act.sentence, act.stat.from.label, act.stat.to.label, act.layer.tagline, act.layer.summary].join(" ");
+      expect(copy).not.toMatch(/scanner|agent-ready|fix-pack/i);
+    }
+    expect(STORY_ACTS[4].sentence).toContain("/api/surface/<domain>/mcp");
   });
 
   it("places every stat line inside 0..1 with from <= to", () => {
@@ -44,7 +70,17 @@ describe("story acts", () => {
 
   it("breaks headlines only between sentences", () => {
     expect(headlineLines("Allow search bots. Guard your data.")).toEqual(["Allow search bots.", "Guard your data."]);
-    expect(headlineLines("Turn div soup into clear hierarchy.")).toEqual(["Turn div soup into clear hierarchy."]);
+    expect(headlineLines("Turn div soup into verified facts.")).toEqual(["Turn div soup into verified facts."]);
+  });
+
+  it("keeps the space between sentences in the rendered DOM text", () => {
+    expect(headlineSegments("Allow search bots. Guard your data.")).toEqual(["Allow search bots. ", "Guard your data."]);
+    expect(headlineSegments("One.  Two!\nThree?")).toEqual(["One. ", "Two! ", "Three?"]);
+    for (const act of STORY_ACTS) {
+      // What a crawler or screen reader gets when it concatenates the line blocks.
+      expect(headlineSegments(act.headline).join("")).toBe(act.headline);
+      expect(headlineSegments(act.headline).join("")).not.toMatch(/[.!?]\S/);
+    }
   });
 
   it("switches acts exactly at the shared choreography thresholds", () => {

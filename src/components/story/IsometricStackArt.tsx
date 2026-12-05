@@ -1,7 +1,5 @@
 import {
   DISCOVERY_NODES,
-  ENTITY_LINKS,
-  ENTITY_NODES,
   LANDMARK_BLOCKS,
   PLATE,
 } from "@/components/three/sensory/stackLayout";
@@ -113,10 +111,14 @@ const LAYER_GLYPHS: readonly Glyph[][] = [
       block.z + block.depth / 2,
     ),
   ),
-  [
-    ...ENTITY_LINKS.map(([from, to]) => line([from.x, from.z], [to.x, to.z])),
-    ...ENTITY_NODES.map((node) => circle(node.x, node.z, 0.1)),
-  ],
+  // 04 Compile: the ten files of the Headless Kit, two rows of five.
+  [-0.36, 0.2].flatMap((z) =>
+    [-1.06, -0.58, -0.1, 0.38, 0.86].flatMap((x) => [
+      rect(x, z, x + 0.3, z + 0.4),
+      line([x + 0.06, z + 0.13], [x + 0.24, z + 0.13]),
+      line([x + 0.06, z + 0.24], [x + 0.18, z + 0.24]),
+    ]),
+  ),
   [
     circle(0, 0, 0.16),
     circle(0, 0, 0.32),

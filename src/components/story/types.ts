@@ -19,5 +19,5 @@ export interface PerceptionWebGLSceneProps {
   isMobile: boolean;
 }
 
-/** Index of the active story act: Perceive, Parse, Structure, Extract, Understand. */
+/** Index of the active story act: Perceive, Protocols, Structure, Compile, Deploy. */
 export type StoryAct = 0 | 1 | 2 | 3 | 4;

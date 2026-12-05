@@ -1,29 +1,38 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { InlineCopy } from "@/components/ui/InlineCopy";
 import { cn } from "@/lib/utils/cn";
-import { actCounter, actFocusProgress, actFromProgress, headlineLines, STORY_ACTS, type StoryStat } from "./acts";
-import { focusPositionFromProgress } from "./choreography";
+import { actCounter, actFocusProgress, actFromProgress, headlineSegments, STORY_ACTS, type StoryStat } from "./acts";
+import { clamp01, focusPositionFromProgress } from "./choreography";
 import { PerceptionWebGLScene } from "./PerceptionWebGLScene";
-import { scrollPageTo, useSmoothScroll } from "./smooth-scroll";
+import { scrollDestinationY, scrollPageTo, useSmoothScroll } from "./smooth-scroll";
 import type { StoryAct } from "./types";
 import { MOBILE_QUERY, REDUCED_MOTION_QUERY, useMediaQuery } from "./useMediaQuery";
 
 /** Seconds the scrubbed progress trails the scroll position (light inertia). */
 const SCRUB_SECONDS = 0.85;
 const LAST_ACT = STORY_ACTS.length - 1;
+/** Longest a rail jump may hold its destination's copy before the scroll position decides again. */
+const JUMP_HOLD_MS = 1800;
+/** Keys that scroll the page natively. */
+const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "]);
 
 const percent = (fraction: number) => `${(fraction * 100).toFixed(2)}%`;
 
-/** The single 2px stat line under an act: bright "from" segment, dim extension to "to". */
+/**
+ * The single 2px stat line under an act: bright "from" segment, dim extension to "to".
+ * The track must not clip (no overflow-hidden): a rounded clip around the animated
+ * segments costs the compositor a masked render surface and a dropped-frame stall
+ * on the first act change. The segments stay inside the track and round themselves.
+ */
 function StatLine({ stat }: { stat: StoryStat }) {
   const [from, to] = stat.line;
   return (
     <div className="mt-5 max-w-[42ch] md:mt-7">
-      <div aria-hidden="true" className="relative h-[2px] overflow-hidden rounded-full bg-white/[0.07]">
+      <div aria-hidden="true" className="relative h-[2px] rounded-full bg-white/[0.07]">
         <span
           className="parsory-stat-segment absolute inset-y-0 left-0 rounded-full bg-[#F5F6FA]"
           style={{ width: percent(from), "--stat-delay": "260ms" } as CSSProperties}
@@ -46,13 +55,21 @@ function StatLine({ stat }: { stat: StoryStat }) {
 }
 
 /**
- * The perception story: an intro, then a 550vh runway whose sticky stage
- * holds the scene (PerceptionWebGLScene, Part 2) and a frameless editorial
- * overlay. One scrubbed ScrollTrigger drives everything: `progressRef` (0..1,
- * mutated per frame for the scene), the rail fill (written straight to the
- * DOM) and `activeAct`, which re-renders React only when a threshold is
- * crossed. Lenis smooths desktop wheel scrolling; touch and reduced-motion
- * users keep native scrolling.
+ * The compiler story: an intro, then a 550vh runway whose sticky stage holds
+ * the scene (PerceptionWebGLScene, Part 2) and a frameless editorial overlay.
+ * One ScrollTrigger feeds two clocks:
+ *
+ *   scene clock   the scrubbed playhead (`progressRef`, 0..1, mutated per
+ *                 frame) moves the camera, the glass strata and the rail fill
+ *                 with light inertia;
+ *   reader clock  the offset the reader has committed to (un-scrubbed, and
+ *                 ahead of Lenis's easing) picks the act. The copy therefore
+ *                 never trails the strata: it is fully legible as its plate
+ *                 arrives.
+ *
+ * `activeAct` re-renders React only when a threshold is crossed. Lenis
+ * smooths desktop wheel scrolling; touch and reduced-motion users keep native
+ * scrolling.
  *
  * Desktop: full-bleed scene, overlay bottom-left, hairline rail on the right.
  * Mobile: full-bleed scene framed above the copy; the copy sits at the bottom
@@ -65,6 +82,10 @@ export function SensoryScrollStory() {
   const railFillRef = useRef<HTMLSpanElement>(null);
   const progressRef = useRef(0);
   const actRef = useRef<StoryAct>(0);
+  /** Reader-clock progress of the last scroll update. */
+  const readerRef = useRef(0);
+  /** Act a rail jump is travelling to: its copy holds until the scroll arrives. */
+  const jumpRef = useRef<{ act: StoryAct; timer: number } | null>(null);
   const [activeAct, setActiveAct] = useState<StoryAct>(0);
   const [isVisible, setIsVisible] = useState(false);
   const isMobile = useMediaQuery(MOBILE_QUERY);
@@ -72,22 +93,45 @@ export function SensoryScrollStory() {
 
   useSmoothScroll(!isMobile && !reducedMotion);
 
-  // Scrubbed progress -> progressRef, rail fill and act thresholds.
+  const showAct = useCallback((next: StoryAct) => {
+    if (next === actRef.current) return;
+    actRef.current = next;
+    setActiveAct(next);
+  }, []);
+
+  /** Ends a rail jump's hold; the reader clock decides the act again. */
+  const releaseJump = useCallback(() => {
+    const jump = jumpRef.current;
+    if (!jump) return;
+    window.clearTimeout(jump.timer);
+    jumpRef.current = null;
+  }, []);
+
+  // Scene clock -> progressRef and rail fill; reader clock -> act thresholds.
   useEffect(() => {
     const runway = runwayRef.current;
     if (!runway) return;
     gsap.registerPlugin(ScrollTrigger);
 
-    const apply = (value: number) => {
+    const applyScene = (value: number) => {
       progressRef.current = value;
       const fill = railFillRef.current;
       // The fill meets each tick exactly where that act's framing settles.
       if (fill) fill.style.transform = `scaleY(${focusPositionFromProgress(value) / LAST_ACT})`;
-      const next = actFromProgress(value);
-      if (next !== actRef.current) {
-        actRef.current = next;
-        setActiveAct(next);
+    };
+
+    const applyReader = (trigger: ScrollTrigger) => {
+      const span = Math.max(trigger.end - trigger.start, 1);
+      const progress = clamp01((scrollDestinationY() - trigger.start) / span);
+      readerRef.current = progress;
+      const next = actFromProgress(progress);
+      const jump = jumpRef.current;
+      if (jump) {
+        // Still travelling: acts passed on the way never flash their copy.
+        if (next !== jump.act) return;
+        releaseJump();
       }
+      showAct(next);
     };
 
     // Fixed 0 -> 1 tween on a plain object: no invalidateOnRefresh, so a
@@ -97,17 +141,34 @@ export function SensoryScrollStory() {
       gsap.to(playhead, {
         value: 1,
         ease: "none",
-        onUpdate: () => apply(playhead.value),
+        onUpdate: () => applyScene(playhead.value),
         scrollTrigger: {
           trigger: runway,
           start: "top top",
           end: "bottom bottom",
           scrub: reducedMotion ? true : SCRUB_SECONDS,
+          onUpdate: applyReader,
           // Refreshes reposition the tween with callbacks suppressed: re-sync.
-          onRefresh: () => apply(playhead.value),
+          onRefresh: (trigger) => {
+            applyScene(playhead.value);
+            applyReader(trigger);
+          },
         },
       });
     }, runway);
+
+    // Any scroll input of the reader's own ends a rail jump's hold at once.
+    const takeOver = () => {
+      if (!jumpRef.current) return;
+      releaseJump();
+      showAct(actFromProgress(readerRef.current));
+    };
+    const takeOverByKey = (event: KeyboardEvent) => {
+      if (SCROLL_KEYS.has(event.key)) takeOver();
+    };
+    window.addEventListener("wheel", takeOver, { passive: true });
+    window.addEventListener("touchstart", takeOver, { passive: true });
+    window.addEventListener("keydown", takeOverByKey);
 
     // Webfonts can still move the layout above the story after mount.
     let disposed = false;
@@ -117,9 +178,13 @@ export function SensoryScrollStory() {
 
     return () => {
       disposed = true;
+      window.removeEventListener("wheel", takeOver);
+      window.removeEventListener("touchstart", takeOver);
+      window.removeEventListener("keydown", takeOverByKey);
+      releaseJump();
       ctx.revert();
     };
-  }, [reducedMotion]);
+  }, [reducedMotion, releaseJump, showAct]);
 
   // Entry: the scene stays hidden while the intro headline holds the screen
   // (no cropped plate edge peeking in under it) and fades and glides into
@@ -167,12 +232,25 @@ export function SensoryScrollStory() {
     return () => observer.disconnect();
   }, []);
 
-  // Through lenis.scrollTo while Lenis runs (desktop), natively otherwise.
+  /**
+   * Frames an act inside the pinned stage. The copy and the rail switch on
+   * the click itself and hold while the page travels; the target is measured
+   * from the live layout, and scrollPageTo starts from the real offset.
+   */
   const jumpToAct = (act: StoryAct) => {
     const runway = runwayRef.current;
     if (!runway) return;
     const top = runway.getBoundingClientRect().top + window.scrollY;
-    const distance = runway.offsetHeight - window.innerHeight;
+    const distance = Math.max(runway.offsetHeight - window.innerHeight, 0);
+    releaseJump();
+    jumpRef.current = {
+      act,
+      timer: window.setTimeout(() => {
+        jumpRef.current = null;
+        showAct(actFromProgress(readerRef.current));
+      }, JUMP_HOLD_MS),
+    };
+    showAct(act);
     scrollPageTo(top + distance * actFocusProgress(act));
   };
 
@@ -185,11 +263,11 @@ export function SensoryScrollStory() {
           id="sensory-layers-heading"
           className="max-w-3xl text-balance font-display text-[2.25rem] font-semibold leading-[1.06] tracking-[-0.035em] text-[#F5F6FA] sm:text-5xl lg:text-[3.5rem]"
         >
-          How Parsory reads a webpage, layer by layer.
+          From raw HTML to a live MCP server, in five layers.
         </h2>
         <p className="mt-5 max-w-xl text-pretty text-[16px] leading-relaxed text-[#9BA3B3] sm:text-[17px]">
-          Five measurable layers, from the raw HTTP response to the files an agent can act on. Scroll through an
-          example scan.
+          Parsory compiles a website into a headless surface agents can call: perceive it, read its protocols,
+          structure it, compile the kit, deploy. Scroll through one example domain.
         </p>
       </header>
 
@@ -283,9 +361,9 @@ export function SensoryScrollStory() {
                     >
                       <p className="text-[13px] font-medium tabular-nums text-[#8E95A8]">{actCounter(act)}</p>
                       <h3 className="mt-3 text-balance font-display md:mt-4 text-[length:clamp(2rem,4.2vw,3.75rem)] font-semibold leading-[1.04] tracking-[-0.035em] text-[#F5F6FA]">
-                        {headlineLines(act.headline).map((line) => (
-                          <span key={line} className="block">
-                            {line}
+                        {headlineSegments(act.headline).map((segment) => (
+                          <span key={segment} className="block">
+                            {segment}
                           </span>
                         ))}
                       </h3>

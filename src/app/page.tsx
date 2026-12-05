@@ -1,9 +1,7 @@
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { AgentReadinessIndex } from "@/components/funnel/AgentReadinessIndex";
-import { AgentVisionCompare } from "@/components/funnel/AgentVisionCompare";
 import { FinalCtaBand } from "@/components/funnel/FinalCtaBand";
 import { toPublicIndexEntry, type PublicIndexEntry } from "@/components/funnel/public-index";
-import { ValueBento } from "@/components/funnel/ValueBento";
 import { HeroScanner } from "@/components/scanner/HeroScanner";
 import { SensoryLayersStorySection } from "@/components/scanner/SensoryLayersStorySection";
 import { getDb } from "@/db";
@@ -64,13 +62,14 @@ export default async function HomePage() {
       {/* Above-the-fold hero command scanner (anonymous, zero login friction) */}
       <HeroScanner />
 
-      {/* Phase 2 slot: pinned R3F 5-layer cinema story (static stage on mobile) */}
+      {/*
+        The whole pitch, once: one pinned 3D scroll story from the raw HTTP
+        response to a live hosted MCP surface (static stage on reduced motion).
+      */}
       <SensoryLayersStorySection />
 
-      {/* Funnel */}
-      <AgentVisionCompare />
+      {/* Live proof from PostgreSQL: the latest public report per domain */}
       <AgentReadinessIndex entries={publicIndex} />
-      <ValueBento />
       <FinalCtaBand />
     </div>
   );
