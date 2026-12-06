@@ -213,9 +213,9 @@ export function SensoryScrollStory() {
     };
   }, [reducedMotion, releaseJump, showAct]);
 
-  // Entry: the scene stays hidden while the intro headline holds the screen
-  // (no cropped plate edge peeking in under it) and fades and glides into
-  // place over the last third of the approach, fully there once the stage pins.
+  // Entry: as soon as the runway enters the viewport below the intro headline,
+  // the glass stack glides smoothly into view so the reader never stares at a
+  // black void before act 01 pins.
   useEffect(() => {
     const runway = runwayRef.current;
     const scene = sceneRef.current;
@@ -226,7 +226,7 @@ export function SensoryScrollStory() {
       const eased = value * value * (3 - 2 * value);
       scene.style.opacity = eased.toFixed(3);
       scene.style.transform =
-        reducedMotion || eased >= 1 ? "" : `translate3d(0, ${((1 - eased) * 6).toFixed(2)}vh, 0)`;
+        reducedMotion || eased >= 1 ? "" : `translate3d(0, ${((1 - eased) * 3).toFixed(2)}vh, 0)`;
     };
 
     const entry = { value: 0 };
@@ -237,8 +237,8 @@ export function SensoryScrollStory() {
         onUpdate: () => applyEntry(entry.value),
         scrollTrigger: {
           trigger: runway,
-          start: "top 35%",
-          end: "top top",
+          start: "top 95%",
+          end: "top 22%",
           scrub: true,
           onRefresh: () => applyEntry(entry.value),
         },
