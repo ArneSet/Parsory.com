@@ -104,7 +104,7 @@ export function ReportHeader({
             ) : (
               <Download aria-hidden="true" className="h-4 w-4" />
             )}
-            <span className="whitespace-nowrap">{downloadingFixPack ? "Building ZIP…" : "Download Fix-Pack ZIP"}</span>
+            <span className="whitespace-nowrap">{downloadingFixPack ? "Building ZIP…" : "Download Headless Kit ZIP"}</span>
             <span className="rounded-md border border-[#08080D]/15 bg-[#08080D]/[0.06] px-1.5 py-0.5 text-[11px] font-medium text-[#08080D]/70">
               {FIX_PACK_FILES.length} files
             </span>

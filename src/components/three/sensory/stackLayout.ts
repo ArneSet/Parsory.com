@@ -134,10 +134,13 @@ export const ENTITY_LINKS = [
   [SCHEMA, PRICING],
 ] as const;
 
-/* --------------------------- 05 Understand ----------------------------- */
+/* ----------------------------- 05 Deploy -------------------------------- */
 
-/** World size of the floating { JSON } and llms.txt output cards. */
-export const OUTPUT_CARD = { width: 1.8, height: 1.125 } as const;
+/** World size of the floating Generative-UI card (aspect of its texture, 1408 x 840). */
+export const OUTPUT_CARD = { width: 2.0, height: 1.193 } as const;
+
+/** World size of the hosted MCP endpoint plaque beneath it (aspect of its texture, 1920 x 136). */
+export const OUTPUT_PLAQUE = { width: 2.0, height: 0.142 } as const;
 
 /* ------------------------------ Labels --------------------------------- */
 

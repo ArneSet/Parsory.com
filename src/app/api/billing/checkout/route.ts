@@ -114,7 +114,7 @@ export async function POST(request: Request) {
             invoice_creation: {
               enabled: true,
               invoice_data: {
-                description: `${plan.name} (5 Deep-Scan-Credits) — ${LEGAL_ENTITY.domain}`,
+                description: `${plan.name} (3 Deep-Scan-Credits) — ${LEGAL_ENTITY.domain}`,
                 footer: LEGAL_ENTITY.invoiceVatFooter,
                 custom_fields: buildSupplierInvoiceCustomFields(),
                 metadata: auditMetadata,

@@ -42,11 +42,11 @@ export function PerceptionBlockers({ blockers, isAuthenticated, downloading, onG
           aria-describedby="top-fixes-pack-hint"
           className="group inline-flex min-h-11 items-center gap-1.5 rounded-md text-xs font-medium text-[#C9CEDB] outline-none transition-colors hover:text-[#F5F6FA] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80 disabled:opacity-60 sm:min-h-8"
         >
-          {downloading ? "Building ZIP…" : isAuthenticated ? "Download the Fix-Pack" : "Get the Fix-Pack"}
+          {downloading ? "Building ZIP…" : isAuthenticated ? "Download the Headless Kit" : "Get the Headless Kit"}
           <ArrowRight aria-hidden="true" className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
         </button>
         <span id="top-fixes-pack-hint" className="sr-only">
-          {`ZIP with ${FIX_PACK_FILES.join(", ")}.`}
+          {`${FIX_PACK_FILES.length}-file Headless Kit ZIP with ${FIX_PACK_FILES.join(", ")}.`}
         </span>
       </div>
 

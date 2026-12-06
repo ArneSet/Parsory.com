@@ -1,6 +1,8 @@
 import type {
   AiBotPolicy,
+  ContentSignalPolicy,
   ContentSignals,
+  DiscoveredRouteSummary,
   DomTreeNode,
   EntityItem,
   MachineOutputJson,
@@ -22,11 +24,18 @@ export interface ParseStageOutput {
   xRobotsTag: string | null;
   robotsTxt: string | null;
   robotsPolicies: AiBotPolicy[];
+  contentSignal?: ContentSignalPolicy;
   llmsTxt: string | null;
   hasLlmsFullTxt: boolean;
   hasSitemapXml: boolean;
   hasMcpManifest: boolean;
+  hasMcpServerCard?: boolean;
+  hasAgentCard?: boolean;
+  hasApiCatalog?: boolean;
+  hasAgentSkills?: boolean;
   hasOpenApiSpec: boolean;
+  agentLinkRelations?: string[];
+  discoveredRoutes?: DiscoveredRouteSummary[];
 }
 
 export interface PerceiveStageOutput {

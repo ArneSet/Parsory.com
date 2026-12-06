@@ -14,10 +14,14 @@ import { CoreSignalsList, countVerifiedSignals } from "@/components/results/Core
 import { CrawlerPolicyMatrix } from "@/components/results/CrawlerPolicyMatrix";
 import { DomTreeExplorer } from "@/components/results/DomTreeExplorer";
 import { EntityExtractionPanel } from "@/components/results/EntityExtractionPanel";
-import { downloadFixPackZip } from "@/components/results/fix-pack";
+import { downloadFixPackZip, FIX_PACK_FILES } from "@/components/results/fix-pack";
+import { GenerativeUiLensPanel } from "@/components/results/GenerativeUiLensPanel";
+import { HOSTED_SURFACE_ANCHOR, HostedSurfacePanel } from "@/components/results/HostedSurfacePanel";
 import { LiveScanChamber } from "@/components/results/LiveScanChamber";
 import { MachineOutputTabs } from "@/components/results/MachineOutputTabs";
+import { OpenProtocolMatrix } from "@/components/results/OpenProtocolMatrix";
 import { PerceptionBlockers } from "@/components/results/PerceptionBlockers";
+import { PillarBreakdownStrip } from "@/components/results/PillarBreakdownStrip";
 import { ReportHeader, type ShareState } from "@/components/results/ReportHeader";
 import { ReportLensBar } from "@/components/results/ReportLensBar";
 import { isFilterMode, LENS_CHECK_CATEGORIES, topBlockers } from "@/components/results/report-model";
@@ -87,7 +91,7 @@ function Notice({
 
 export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewProps) {
   const router = useRouter();
-  const { user, openAuthModal, refreshUser } = useAuthModal();
+  const { user, isLoading: authLoading, openAuthModal, refreshUser } = useAuthModal();
   const { scan: liveScan, streamEvent, currentStatus, isLive } = useScanStream({
     scanId: initialScan.id,
     initialScan,
@@ -106,7 +110,12 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
   const [rescanning, setRescanning] = useState(false);
   const [monitoring, setMonitoring] = useState(false);
   const [savedMonitorFor, setSavedMonitorFor] = useState<string | null>(null);
-  const [monitorLookup, setMonitorLookup] = useState<{ userId: string; domains: ReadonlySet<string> } | null>(null);
+  // `weekly` drives the Monitor button; `all` (any frequency) activates a Pro hosted surface.
+  const [monitorLookup, setMonitorLookup] = useState<{
+    userId: string;
+    weekly: ReadonlySet<string>;
+    all: ReadonlySet<string>;
+  } | null>(null);
   const [showMonitorSaved, setShowMonitorSaved] = useState(false);
   const [downloadingFixPack, setDownloadingFixPack] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -126,16 +135,27 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
   useEffect(() => {
     if (!userId) return;
     let active = true;
+    // A failed lookup settles as "no projects": the Monitor button keeps its
+    // default state and the hosted surface reports not hosted, never hangs.
+    const settleEmpty = () => {
+      if (active) setMonitorLookup({ userId, weekly: new Set(), all: new Set() });
+    };
     fetch("/api/projects", { credentials: "same-origin" })
       .then((res) => (res.ok ? (res.json() as Promise<{ projects?: ProjectSummary[] }>) : null))
       .then((data) => {
-        if (!active || !data?.projects) return;
+        if (!active) return;
+        if (!data?.projects) {
+          settleEmpty();
+          return;
+        }
         const weekly = data.projects.filter((project) => project.scanFrequency === "weekly").map((project) => project.domain);
-        setMonitorLookup({ userId, domains: new Set(weekly) });
+        setMonitorLookup({
+          userId,
+          weekly: new Set(weekly),
+          all: new Set(data.projects.map((project) => project.domain)),
+        });
       })
-      .catch(() => {
-        // Non-fatal: the button simply stays in its "Monitor weekly" state.
-      });
+      .catch(settleEmpty);
     return () => {
       active = false;
     };
@@ -143,7 +163,12 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
 
   const monitored =
     userId !== null &&
-    (savedMonitorFor === userId || (monitorLookup?.userId === userId && monitorLookup.domains.has(scan.normalizedDomain)));
+    (savedMonitorFor === userId || (monitorLookup?.userId === userId && monitorLookup.weekly.has(scan.normalizedDomain)));
+  const hasProject =
+    userId !== null &&
+    (savedMonitorFor === userId || (monitorLookup?.userId === userId && monitorLookup.all.has(scan.normalizedDomain)));
+  // Until the session and the viewer's projects are known, plan-dependent UI stays neutral.
+  const viewerResolving = authLoading || (userId !== null && monitorLookup?.userId !== userId && savedMonitorFor !== userId);
 
   // A live scan that finishes here retitles the tab (the server rendered "Scanning …").
   const finalScore = scan.status === "completed" && scan.completedAt ? scan.agentReadabilityScore : null;
@@ -172,7 +197,7 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
     }
     if (result.status === 401) {
       openAuthModal({
-        reason: "Your session expired. Verify with a 6-digit code to download the Fix-Pack ZIP.",
+        reason: "Your session expired. Verify with a 6-digit code to download the Headless Kit ZIP.",
         onSuccess: () => {
           void triggerFixPackDownload();
         },
@@ -189,8 +214,7 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
   const handleDownloadFixPack = () => {
     if (!user) {
       openAuthModal({
-        reason:
-          "Sign in with a 6-digit code to download the Fix-Pack ZIP: llms.txt, schema-org.jsonld, robots-ai-patch.txt and an AI-IDE fix prompt.",
+        reason: `Sign in with a 6-digit code to download the ${FIX_PACK_FILES.length}-file Headless Transformation Kit ZIP: llms.txt, llms-full.txt, MCP Server Card, API Catalog, MCP server starter, Markdown middleware, Schema.org JSON-LD, robots AI patch, AI-IDE fix prompt and SHA-256 manifest.`,
         onSuccess: () => {
           void triggerFixPackDownload();
         },
@@ -344,6 +368,8 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
   const output = scan.machineOutputJson;
   const telemetry = output?.telemetry;
   const policies = output?.aiCrawlerPolicy ?? [];
+  const isPro = user?.plan === "pro";
+  const unlocked = scan.reportAccess?.unlocked ?? Boolean(scan.deepUnlocked);
 
   const machineOutput = (
     <MachineOutputTabs
@@ -355,6 +381,35 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
   );
   const crawlerPolicy = policies.length > 0 ? <CrawlerPolicyMatrix policies={policies} /> : null;
   const badge = <BadgeEmbedCard domain={scan.normalizedDomain} origin={publicOrigin} />;
+  // Optional v1.1 fields stay undefined on older rows: every panel below degrades to a rescan hint.
+  const protocolMatrix = output ? <OpenProtocolMatrix protocols={output.openProtocols} telemetry={telemetry} /> : null;
+  const hostedSurface = (
+    <HostedSurfacePanel
+      scan={scan}
+      publicOrigin={publicOrigin}
+      isPro={isPro}
+      hostedByViewer={isPro && hasProject}
+      resolving={viewerResolving}
+      monitoring={monitoring}
+      onUpgrade={() => setCheckoutTier("pro_monthly")}
+      onMonitor={handleMonitorDomain}
+    />
+  );
+  const generativeLens = (
+    <GenerativeUiLensPanel
+      preview={output?.generativeUiPreview}
+      domain={scan.normalizedDomain}
+      unlocked={unlocked}
+      isPro={isPro}
+      resolving={authLoading}
+      downloadingKit={downloadingFixPack}
+      onUnlock={(tier) => setCheckoutTier(tier)}
+      onDownloadKit={handleDownloadFixPack}
+      onRescan={() => void handleRescan()}
+      rescanning={rescanning}
+      hostedSurfaceHref={`#${HOSTED_SURFACE_ANCHOR}`}
+    />
+  );
 
   return (
     <div data-phase2-slot="scan-results-view" className="mx-auto w-full max-w-7xl px-4 pb-20 pt-6 sm:px-6 sm:pt-8">
@@ -385,19 +440,18 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
         {showUpgradePrompt && (
           <div
             role="region"
-            aria-label="Unlock Fix-Pack ZIP"
+            aria-label="Unlock the Headless Transformation Kit"
             className="flex flex-col justify-between gap-4 rounded-2xl border border-[#6A5CFF]/35 bg-[#101018] p-5 sm:flex-row sm:items-center"
           >
             <div className="min-w-0">
               <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-[#C4BDFF]">
                 <Lock aria-hidden="true" className="h-3.5 w-3.5" />
-                Unlock Full Fix-Pack ZIP
+                Unlock the {FIX_PACK_FILES.length}-file Headless Kit
               </p>
               <p className="mt-1.5 text-sm text-[#E6E9F5]">
-                Download tailored <code className="font-mono text-xs">llms.txt</code>,{" "}
-                <code className="font-mono text-xs">schema-org.jsonld</code>,{" "}
-                <code className="font-mono text-xs">robots-ai-patch.txt</code> &amp;{" "}
-                <code className="font-mono text-xs">AI_IDE_FIX_PROMPT.md</code>.
+                <code className="font-mono text-xs">llms.txt</code>, MCP Server Card, RFC 9727 API Catalog, MCP server
+                starter, Markdown &amp; <code className="font-mono text-xs">Link</code> middleware, Schema.org JSON-LD and
+                a SHA-256 manifest, tailored to {scan.normalizedDomain}.
               </p>
               <p className="mt-1 text-xs text-[#9BA3B3]">
                 Final prices pursuant to § 19 UStG (0% VAT) &middot; Instant access via Stripe Direct.
@@ -409,7 +463,7 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
                 onClick={() => setCheckoutTier("audit_pass")}
                 className={cn(PRIMARY_BUTTON, "h-10 px-4 text-xs")}
               >
-                Deep Audit Pass &middot; 8.99 € (5 credits)
+                Headless Kit Pass &middot; 8.99 € (3 unlocks)
               </button>
               <button
                 type="button"
@@ -489,6 +543,13 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
           <SsrRealityPanel telemetry={telemetry} className="md:col-span-2 xl:col-span-1" />
         </div>
 
+        <PillarBreakdownStrip
+          pillars={output?.pillars}
+          detectedStack={output?.detectedStack ?? output?.generativeUiPreview?.detectedStack}
+          onRescan={() => void handleRescan()}
+          rescanning={rescanning}
+        />
+
         <ReportLensBar lens={lens} onChange={setLens} scanFocus={scanFocus} />
 
         {/* Re-keyed per lens so the refocused workbench settles in. */}
@@ -501,6 +562,7 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
                 downloading={downloadingFixPack}
                 onGetFixPack={handleDownloadFixPack}
               />
+              {generativeLens}
               <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
                 <DomTreeExplorer key={scan.id} tree={scan.domTree} className="lg:col-span-5" />
                 <div className="flex min-w-0 flex-col gap-4 lg:col-span-7">
@@ -511,6 +573,8 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
                   {machineOutput}
                 </div>
               </div>
+              {hostedSurface}
+              {protocolMatrix}
               {crawlerPolicy}
               <AuditBreakdown
                 checks={scan.checks}
@@ -555,6 +619,8 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
           {lens === "agent" && (
             <>
               {machineOutput}
+              {hostedSurface}
+              {protocolMatrix}
               {crawlerPolicy}
               {badge}
             </>

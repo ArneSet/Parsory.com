@@ -1,78 +1,282 @@
 import * as THREE from "three";
-import { OUTPUT_CARD } from "@/components/three/sensory/stackLayout";
 
 /*
- * Act-05 output cards: crisp { JSON } and llms.txt glass panels painted into
- * HiDPI canvas textures with the site's own JetBrains Mono (self-hosted by
- * next/font, so no runtime font fetch). Repainted once the webfont is ready.
+ * Textures of the story's last two acts, painted procedurally into HiDPI
+ * canvases with the site's own self-hosted fonts: no image assets, no model
+ * downloads, no runtime font fetch. Both are repainted once the webfonts are
+ * ready.
+ *
+ *   Optical HUD      act 08: the Generative-UI buyer card an ambient
+ *                    assistant (or a pair of smart glasses) projects for one
+ *                    product, served live from the hosted MCP surface.
+ *                    Painted on a transparent canvas: the optical-glass body,
+ *                    rim and dispersion belong to shaders/opticalGlass.ts.
+ *   Surface plaque   acts 07 and 08: the endpoint the card is served from,
+ *                    POST /api/surface/<domain>/mcp, live, four tools.
  */
 
-const TEXTURE_WIDTH = 1024;
-const TEXTURE_HEIGHT = Math.round((TEXTURE_WIDTH * OUTPUT_CARD.height) / OUTPUT_CARD.width);
+/** The example domain every act of the story compiles. */
+export const EXAMPLE_DOMAIN = "example.app";
 
-const INK = {
-  plain: "#E6E9F5",
-  strong: "#F5F6FA",
-  key: "#C4A1FF",
-  string: "#FFC48A",
-  number: "#FF8A3D",
-  punct: "#7D8597",
-  marker: "#A9A1FF",
-  quote: "#9BA3B3",
+/**
+ * The live hosted MCP surface of the example domain. `tools` mirrors the
+ * read-only tools the hosted surface serves (lib/surface/compiler.ts).
+ */
+export const SURFACE_ENDPOINT = {
+  method: "POST",
+  path: `/api/surface/${EXAMPLE_DOMAIN}/mcp`,
+  status: "LIVE",
+  tools: ["get_overview", "get_pricing", "list_sections", "search_content"],
 } as const;
 
-type Token = readonly [text: string, color: string];
+/** What the ambient assistant renders from one `get_pricing` call. */
+export const HUD_CARD = {
+  eyebrow: "AMBIENT VIEW",
+  status: "LIVE",
+  title: "Example Pro",
+  source: EXAMPLE_DOMAIN,
+  price: "€18.00",
+  unit: "/ month",
+  proof: "Offer verified",
+  action: "Ask about this plan",
+  channel: "via MCP",
+  tool: SURFACE_ENDPOINT.tools[1],
+} as const;
 
-export interface OutputCardSpec {
-  title: string;
-  meta: string;
-  accent: string;
-  lines: ReadonlyArray<ReadonlyArray<Token>>;
+const HUD_WIDTH_PX = 1408;
+const HUD_HEIGHT_PX = 840;
+const PLAQUE_WIDTH_PX = 1920;
+const PLAQUE_HEIGHT_PX = 136;
+
+/** Width / height of the optical HUD pane. */
+export const HUD_ASPECT = HUD_WIDTH_PX / HUD_HEIGHT_PX;
+/** Width / height of the surface plaque. */
+export const PLAQUE_ASPECT = PLAQUE_WIDTH_PX / PLAQUE_HEIGHT_PX;
+
+const INK = {
+  strong: "#F5F6FA",
+  mist: "#E6E9F5",
+  graphite: "#9BA3B3",
+  dim: "#7D8597",
+  mint: "#34D399",
+  ember: "#FF8A3D",
+  emberInk: "#FFB27A",
+} as const;
+
+export interface CanvasFonts {
+  mono: string;
+  sans: string;
+  display: string;
 }
 
-export const OUTPUT_CARDS: readonly OutputCardSpec[] = [
-  {
-    title: "{ JSON }",
-    meta: "agent.json",
-    accent: "#8F84FF",
-    lines: [
-      [["{", INK.punct]],
-      [['  "type"', INK.key], [": ", INK.punct], ['"Product"', INK.string], [",", INK.punct]],
-      [['  "entities"', INK.key], [": ", INK.punct], ["4", INK.number], [",", INK.punct]],
-      [['  "ready"', INK.key], [": ", INK.punct], ["true", INK.marker]],
-      [["}", INK.punct]],
-    ],
-  },
-  {
-    title: "llms.txt",
-    meta: "200 OK",
-    accent: "#FF8A3D",
-    lines: [
-      [["# ", INK.marker], ["example.app", INK.strong]],
-      [["> Agent index", INK.quote]],
-      [["- ", INK.marker], ["[Pricing]", INK.plain], ["(/pricing)", INK.punct]],
-      [["- ", INK.marker], ["[Docs]", INK.plain], ["(/docs)", INK.punct]],
-    ],
-  },
-];
+/** The next/font family lists behind the site's three typographic roles. */
+export function resolveCanvasFonts(): CanvasFonts {
+  const style = getComputedStyle(document.documentElement);
+  const family = (variable: string, fallback: string) => {
+    const value = style.getPropertyValue(variable).trim();
+    return value ? `${value}, ${fallback}` : fallback;
+  };
+  return {
+    mono: family("--font-jetbrains-mono", "ui-monospace, SFMono-Regular, Menlo, monospace"),
+    sans: family("--font-inter", "ui-sans-serif, system-ui, sans-serif"),
+    display: family("--font-sora", "ui-sans-serif, system-ui, sans-serif"),
+  };
+}
 
-export function createOutputCardTexture(): THREE.CanvasTexture {
+/** Every face the finale paints with: load these, then repaint. */
+export function finaleFontLoads(fonts: CanvasFonts): string[] {
+  return [
+    `600 120px ${fonts.display}`,
+    `500 44px ${fonts.sans}`,
+    `600 42px ${fonts.sans}`,
+    `600 140px ${fonts.mono}`,
+    `500 38px ${fonts.mono}`,
+  ];
+}
+
+function canvasTexture(width: number, height: number): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
-  canvas.width = TEXTURE_WIDTH;
-  canvas.height = TEXTURE_HEIGHT;
+  canvas.width = width;
+  canvas.height = height;
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
   return texture;
 }
 
-function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
+export function createHudTexture(): THREE.CanvasTexture {
+  return canvasTexture(HUD_WIDTH_PX, HUD_HEIGHT_PX);
 }
 
-/** Paints one card: obsidian glass, hairline rim, accent edge, header and code. */
-export function paintOutputCard(texture: THREE.CanvasTexture, spec: OutputCardSpec, fontFamily: string): void {
+export function createPlaqueTexture(): THREE.CanvasTexture {
+  return canvasTexture(PLAQUE_WIDTH_PX, PLAQUE_HEIGHT_PX);
+}
+
+/** Tracked text: canvas letter-spacing where the browser has it, plain text otherwise. */
+function setTracking(ctx: CanvasRenderingContext2D, px: number) {
+  (ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = `${px}px`;
+}
+
+function strokeCheck(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string) {
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + size * 0.36, y + size * 0.36);
+  ctx.lineTo(x + size, y - size * 0.42);
+  ctx.lineWidth = size * 0.17;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = color;
+  ctx.stroke();
+}
+
+export interface HudPaintOptions {
+  /**
+   * Paint a smoked-glass body under the card. Leave off when the optical
+   * glass shader renders the pane (it needs the card on a clear canvas).
+   */
+  backdrop?: boolean;
+}
+
+export interface HudPaintResult {
+  /** Centre of the LIVE dot in texture UV (origin bottom-left), for the shader's pulse. */
+  liveDot: readonly [u: number, v: number];
+}
+
+/**
+ * Paints the Generative-UI buyer card: eyebrow and live status, product,
+ * verified price, one action and the MCP tool call it came from.
+ */
+export function paintHud(texture: THREE.CanvasTexture, fonts: CanvasFonts, options: HudPaintOptions = {}): HudPaintResult {
+  const canvas = texture.image as HTMLCanvasElement;
+  const ctx = canvas.getContext("2d");
+  const w = canvas.width;
+  const h = canvas.height;
+  const pad = 84;
+  let liveDot: readonly [number, number] = [0.9, 0.87];
+  if (!ctx) return { liveDot };
+  ctx.clearRect(0, 0, w, h);
+  ctx.textBaseline = "alphabetic";
+
+  if (options.backdrop) {
+    const body = ctx.createLinearGradient(0, 0, 0, h);
+    body.addColorStop(0, "rgba(22, 22, 36, 0.95)");
+    body.addColorStop(1, "rgba(10, 10, 17, 0.95)");
+    ctx.beginPath();
+    ctx.roundRect(4, 4, w - 8, h - 8, 64);
+    ctx.fillStyle = body;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(230, 233, 245, 0.2)";
+    ctx.stroke();
+  }
+
+  /* Row 1: what this surface is, and that it is live. */
+  const rowTop = 132;
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = INK.graphite;
+  ctx.beginPath();
+  ctx.arc(pad + 15, rowTop - 13, 15, Math.PI * 0.15, Math.PI * 0.85, true);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(pad + 15, rowTop - 13, 15, Math.PI * 1.15, Math.PI * 1.85, true);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(pad + 15, rowTop - 13, 4.5, 0, Math.PI * 2);
+  ctx.fillStyle = INK.graphite;
+  ctx.fill();
+
+  ctx.font = `500 38px ${fonts.mono}`;
+  setTracking(ctx, 5);
+  ctx.fillStyle = INK.graphite;
+  ctx.fillText(HUD_CARD.eyebrow, pad + 50, rowTop);
+
+  ctx.font = `600 38px ${fonts.mono}`;
+  setTracking(ctx, 4);
+  const statusWidth = ctx.measureText(HUD_CARD.status).width;
+  ctx.fillStyle = INK.mint;
+  ctx.fillText(HUD_CARD.status, w - pad - statusWidth, rowTop);
+  const dotX = w - pad - statusWidth - 28;
+  const dotY = rowTop - 13;
+  ctx.beginPath();
+  ctx.arc(dotX, dotY, 10, 0, Math.PI * 2);
+  ctx.fill();
+  liveDot = [dotX / w, 1 - dotY / h];
+  setTracking(ctx, 0);
+
+  /* Row 2: the product, in the display face. */
+  ctx.font = `600 120px ${fonts.display}`;
+  setTracking(ctx, -4);
+  ctx.fillStyle = INK.strong;
+  ctx.fillText(HUD_CARD.title, pad - 4, 318);
+  setTracking(ctx, 0);
+
+  ctx.font = `500 44px ${fonts.mono}`;
+  ctx.fillStyle = INK.dim;
+  ctx.fillText(HUD_CARD.source, pad, 392);
+
+  /* Row 3: the verified price, the one figure the buyer needs. */
+  const priceBase = 590;
+  ctx.font = `600 140px ${fonts.mono}`;
+  setTracking(ctx, -5);
+  ctx.fillStyle = INK.strong;
+  ctx.fillText(HUD_CARD.price, pad - 6, priceBase);
+  const priceWidth = ctx.measureText(HUD_CARD.price).width;
+  setTracking(ctx, 0);
+  ctx.font = `500 48px ${fonts.sans}`;
+  ctx.fillStyle = INK.graphite;
+  ctx.fillText(HUD_CARD.unit, pad + priceWidth + 22, priceBase);
+
+  ctx.font = `600 42px ${fonts.sans}`;
+  const proofWidth = ctx.measureText(HUD_CARD.proof).width;
+  ctx.fillStyle = INK.mint;
+  ctx.fillText(HUD_CARD.proof, w - pad - proofWidth, priceBase - 12);
+  strokeCheck(ctx, w - pad - proofWidth - 58, priceBase - 26, 36, INK.mint);
+
+  ctx.fillStyle = "rgba(230, 233, 245, 0.13)";
+  ctx.fillRect(pad, 650, w - pad * 2, 2);
+
+  /* Row 4: one action, and the tool call behind the card. */
+  const footBase = 752;
+  ctx.font = `600 42px ${fonts.sans}`;
+  const actionWidth = ctx.measureText(HUD_CARD.action).width;
+  const buttonWidth = actionWidth + 132;
+  ctx.beginPath();
+  ctx.roundRect(pad, footBase - 58, buttonWidth, 84, 42);
+  ctx.fillStyle = "rgba(245, 246, 250, 0.07)";
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = "rgba(245, 246, 250, 0.5)";
+  ctx.stroke();
+  ctx.fillStyle = INK.strong;
+  ctx.fillText(HUD_CARD.action, pad + 40, footBase);
+  const arrowX = pad + 40 + actionWidth + 22;
+  ctx.beginPath();
+  ctx.moveTo(arrowX, footBase - 15);
+  ctx.lineTo(arrowX + 30, footBase - 15);
+  ctx.moveTo(arrowX + 18, footBase - 27);
+  ctx.lineTo(arrowX + 30, footBase - 15);
+  ctx.lineTo(arrowX + 18, footBase - 3);
+  ctx.lineWidth = 4;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = INK.strong;
+  ctx.stroke();
+
+  ctx.font = `600 38px ${fonts.mono}`;
+  const toolWidth = ctx.measureText(HUD_CARD.tool).width;
+  ctx.fillStyle = INK.emberInk;
+  ctx.fillText(HUD_CARD.tool, w - pad - toolWidth, footBase);
+  ctx.font = `500 38px ${fonts.mono}`;
+  const channel = `${HUD_CARD.channel} · `;
+  ctx.fillStyle = INK.dim;
+  ctx.fillText(channel, w - pad - toolWidth - ctx.measureText(channel).width, footBase);
+
+  texture.needsUpdate = true;
+  return { liveDot };
+}
+
+/** Paints the hosted endpoint: method, path, live status and tool count on one line. */
+export function paintPlaque(texture: THREE.CanvasTexture, fonts: CanvasFonts): void {
   const canvas = texture.image as HTMLCanvasElement;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -80,58 +284,50 @@ export function paintOutputCard(texture: THREE.CanvasTexture, spec: OutputCardSp
   const h = canvas.height;
   ctx.clearRect(0, 0, w, h);
 
-  // Glass body (near-opaque so the code reads over the lit stack)
-  const body = ctx.createLinearGradient(0, 0, 0, h);
-  body.addColorStop(0, "rgba(24, 24, 37, 0.97)");
-  body.addColorStop(1, "rgba(11, 11, 18, 0.97)");
-  roundedRect(ctx, 3, 3, w - 6, h - 6, 30);
-  ctx.fillStyle = body;
+  ctx.beginPath();
+  ctx.roundRect(3, 3, w - 6, h - 6, (h - 6) / 2);
+  ctx.fillStyle = "rgba(8, 8, 13, 0.94)";
   ctx.fill();
   ctx.lineWidth = 2.5;
-  ctx.strokeStyle = "rgba(230, 233, 245, 0.16)";
+  ctx.strokeStyle = "rgba(255, 138, 61, 0.55)";
   ctx.stroke();
 
-  // Accent edge along the top rim
-  const edge = ctx.createLinearGradient(60, 0, w - 60, 0);
-  edge.addColorStop(0, "rgba(0, 0, 0, 0)");
-  edge.addColorStop(0.25, spec.accent);
-  edge.addColorStop(0.75, spec.accent);
-  edge.addColorStop(1, "rgba(0, 0, 0, 0)");
-  ctx.fillStyle = edge;
-  ctx.fillRect(60, 3, w - 120, 4);
-
-  // Header
-  const padX = 56;
+  const base = h / 2 + 20;
+  const size = 56;
   ctx.textBaseline = "alphabetic";
-  ctx.font = `600 64px ${fontFamily}`;
+
+  ctx.font = `600 ${size}px ${fonts.mono}`;
+  const methodWidth = ctx.measureText(SURFACE_ENDPOINT.method).width;
+  let x = 44;
+  ctx.beginPath();
+  ctx.roundRect(x, h / 2 - 38, methodWidth + 40, 76, 16);
+  ctx.fillStyle = "rgba(255, 138, 61, 0.16)";
+  ctx.fill();
+  ctx.fillStyle = INK.emberInk;
+  ctx.fillText(SURFACE_ENDPOINT.method, x + 20, base);
+  x += methodWidth + 40 + 30;
+
   ctx.fillStyle = INK.strong;
-  ctx.fillText(spec.title, padX, 118);
-  ctx.font = `500 30px ${fontFamily}`;
-  ctx.fillStyle = "#7D8597";
-  ctx.textAlign = "right";
-  ctx.fillText(spec.meta, w - padX, 112);
-  ctx.textAlign = "left";
+  ctx.fillText(SURFACE_ENDPOINT.path, x, base);
 
-  ctx.fillStyle = "rgba(230, 233, 245, 0.1)";
-  ctx.fillRect(padX, 154, w - padX * 2, 2);
+  const tools = `${SURFACE_ENDPOINT.tools.length} tools`;
+  ctx.font = `500 ${size}px ${fonts.mono}`;
+  const toolsWidth = ctx.measureText(tools).width;
+  let right = w - 54;
+  ctx.fillStyle = INK.graphite;
+  ctx.fillText(tools, right - toolsWidth, base);
+  right -= toolsWidth + 46;
 
-  // Code — few lines, set large enough to stay legible at stage scale.
-  ctx.font = `500 44px ${fontFamily}`;
-  const lineHeight = 70;
-  spec.lines.forEach((tokens, row) => {
-    let x = padX;
-    const y = 238 + row * lineHeight;
-    for (const [text, color] of tokens) {
-      ctx.fillStyle = color;
-      ctx.fillText(text, x, y);
-      x += ctx.measureText(text).width;
-    }
-  });
+  ctx.fillStyle = "rgba(230, 233, 245, 0.16)";
+  ctx.fillRect(right + 21, h / 2 - 26, 2, 52);
 
-  // Footer provenance line
-  ctx.font = `500 26px ${fontFamily}`;
-  ctx.fillStyle = "#5F6678";
-  ctx.fillText("generated by parsory · sample", padX, h - 40);
+  ctx.font = `600 ${size}px ${fonts.mono}`;
+  const statusWidth = ctx.measureText(SURFACE_ENDPOINT.status).width;
+  ctx.fillStyle = INK.mint;
+  ctx.fillText(SURFACE_ENDPOINT.status, right - statusWidth, base);
+  ctx.beginPath();
+  ctx.arc(right - statusWidth - 30, h / 2, 11, 0, Math.PI * 2);
+  ctx.fill();
 
   texture.needsUpdate = true;
 }

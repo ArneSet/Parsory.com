@@ -1,12 +1,24 @@
 {
   "schema_version": "2025-03-26",
   "name": "parsory",
-  "display_name": "Parsory Agentic Web Scanner",
-  "description": "Deterministic Agentic Web readiness scanner measuring SSR retention, AI crawler policies, Schema.org JSON-LD, semantic DOM structure, and generating llms.txt Fix-Packs.",
+  "display_name": "Parsory Headless Surface Compiler & Hosted MCP Layer",
+  "description": "Compiles any public website into a live hosted MCP server (/api/surface/<domain>/mcp), Dual-Fetch Raw HTTP vs. Chromium perception diagnostics, Pro Remote MCP server, and 10-file host-agnostic Headless Transformation Kit.",
   "homepage": "https://parsory.com",
   "documentation": "https://parsory.com/api-docs",
   "llms_txt": "https://parsory.com/llms.txt",
   "openapi": "https://parsory.com/openapi.json",
+  "server_card": "https://parsory.com/.well-known/mcp/server-card.json",
+  "api_catalog": "https://parsory.com/.well-known/api-catalog",
+  "mcp_endpoint": {
+    "transport": "streamable-http",
+    "url": "https://parsory.com/api/mcp",
+    "auth": "bearer",
+    "tools": [
+      "parsory_audit_url",
+      "parsory_get_report",
+      "parsory_generate_headless_kit"
+    ]
+  },
   "capabilities": {
     "rest_api": {
       "base_url": "https://parsory.com/api/v1",

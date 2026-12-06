@@ -28,6 +28,17 @@ export async function POST(request: Request) {
       );
     }
 
+    if (auth.user.plan !== "pro") {
+      return NextResponse.json(
+        {
+          error:
+            "Programmatic CI/CD API scans require an active Pro Continuous plan (18.95 €/month).",
+          code: "PAYMENT_REQUIRED",
+        },
+        { status: 402 },
+      );
+    }
+
     const rate = await checkRateLimit({
       key: `api:v1:scan:${auth.apiKeyId}`,
       limit: 60,

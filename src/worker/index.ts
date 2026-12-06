@@ -18,6 +18,10 @@ import {
 import { executeFullScan } from "@/lib/scanner/engine";
 import { SsrfBlockedError } from "@/lib/security/ssrf-guard";
 import type { PipelineStage } from "@/types/scan";
+import {
+  runWeeklyRescanSweep,
+  WEEKLY_SWEEP_INTERVAL_MS,
+} from "@/worker/weekly-scheduler";
 
 const workerId = `parsory-worker-${crypto.randomBytes(4).toString("hex")}`;
 
@@ -195,8 +199,18 @@ async function main() {
     console.error("[worker] BullMQ error:", err.message);
   });
 
+  const triggerWeeklySweep = () => {
+    void runWeeklyRescanSweep(workerId).catch((err) => {
+      console.error("[scheduler] Weekly rescan sweep failed:", err);
+    });
+  };
+  const weeklyBootTimer = setTimeout(triggerWeeklySweep, 30_000);
+  const weeklyInterval = setInterval(triggerWeeklySweep, WEEKLY_SWEEP_INTERVAL_MS);
+
   const shutdown = async (signal: string) => {
     console.log(`[worker] Received ${signal}, shutting down gracefully...`);
+    clearTimeout(weeklyBootTimer);
+    clearInterval(weeklyInterval);
     clearInterval(heartbeatInterval);
     await worker.close();
     if (browserInstance) {

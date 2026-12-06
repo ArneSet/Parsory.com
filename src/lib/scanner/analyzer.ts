@@ -2,10 +2,17 @@ import * as cheerio from "cheerio";
 import { Readability } from "@mozilla/readability";
 import { JSDOM } from "jsdom";
 import type {
+  ContentSignalPolicy,
   ContentSignals,
+  DetectedCapability,
+  DetectedStack,
+  DiscoveredRouteSummary,
   EntityItem,
+  GenerativeUiPreview,
   MachineOutputJson,
   MetadataChecks,
+  OpenProtocolSignals,
+  PillarScores,
   ScanCheck,
 } from "@/types/scan";
 import type {
@@ -13,6 +20,7 @@ import type {
   ParseStageOutput,
   PerceiveStageOutput,
 } from "./types";
+import { parseContentSignalPolicy } from "./robots-parser";
 
 function clampScore(value: number, min = 0, max = 100): number {
   return Math.max(min, Math.min(max, Math.round(value)));
@@ -29,6 +37,7 @@ interface ParsedJsonLdSummary {
   organizationNames: string[];
   productNames: string[];
   pricingSignals: string[];
+  potentialActions: string[];
   rawObjects: Record<string, unknown>[];
 }
 
@@ -80,8 +89,14 @@ function collectJsonLdNodes(
         out.pricingSignals.push(`${currency} ${price}`.trim());
       }
     }
+    if (/action$/i.test(t) && !out.potentialActions.includes(t)) {
+      out.potentialActions.push(t);
+    }
   }
 
+  if (rec["potentialAction"]) {
+    collectJsonLdNodes(rec["potentialAction"], out, depth + 1);
+  }
   if (rec["offers"]) {
     collectJsonLdNodes(rec["offers"], out, depth + 1);
   }
@@ -101,6 +116,7 @@ function parseJsonLd($: cheerio.CheerioAPI): ParsedJsonLdSummary {
     organizationNames: [],
     productNames: [],
     pricingSignals: [],
+    potentialActions: [],
     rawObjects: [],
   };
 
@@ -153,6 +169,194 @@ function extractReadableText(html: string, url: string): {
   };
 }
 
+export function detectStack(
+  rawHtml: string,
+  renderedHtml: string,
+  ssrRetentionRatio: number,
+): DetectedStack {
+  const combined = `${rawHtml.slice(0, 80_000)}\n${renderedHtml.slice(0, 80_000)}`;
+  if (/__NEXT_DATA__|\/_next\/static|next-route-announcer/i.test(combined)) {
+    return "nextjs";
+  }
+  if (/cdn\.shopify\.com|Shopify\.theme|shopify-section/i.test(combined)) {
+    return "shopify";
+  }
+  if (/wp-content\/|wp-includes\/|<meta[^>]+generator[^>]+wordpress/i.test(combined)) {
+    return "wordpress";
+  }
+  if (/astro-island|<meta[^>]+generator[^>]+astro/i.test(combined)) {
+    return "astro";
+  }
+  if (
+    ssrRetentionRatio < 0.35 &&
+    /<div[^>]+id=["'](?:root|app|__nuxt)["'][^>]*>\s*<\/div>/i.test(rawHtml)
+  ) {
+    return "react-spa";
+  }
+  if (rawHtml.trim().length > 0 && ssrRetentionRatio >= 0.75) {
+    return "static-html";
+  }
+  return "unknown";
+}
+
+function detectWebMcpAndCommerce(
+  html: string,
+  headers: Record<string, string>,
+): { hasWebMcp: boolean; commerceProtocols: string[] } {
+  const sample = html.slice(0, 120_000);
+  const hasWebMcp =
+    /navigator\.modelContext|webmcp|toolname\s*=\s*["']|tooldescription\s*=\s*["']/i.test(
+      sample,
+    );
+
+  const commerceProtocols: string[] = [];
+  if (
+    headers["x-payment-required"] ||
+    headers["payment-required"] ||
+    /\bx402\b/i.test(sample)
+  ) {
+    commerceProtocols.push("x402");
+  }
+  if (/\.well-known\/ucp|universal-commerce-protocol/i.test(sample)) {
+    commerceProtocols.push("UCP");
+  }
+  if (/agentic-commerce-protocol|\/checkout_sessions\b/i.test(sample)) {
+    commerceProtocols.push("ACP");
+  }
+
+  return { hasWebMcp, commerceProtocols };
+}
+
+function detectCapabilities(params: {
+  $: cheerio.CheerioAPI;
+  keyLinks: Array<{ label: string; href: string }>;
+  discoveredRoutes: DiscoveredRouteSummary[];
+  jsonLd: ParsedJsonLdSummary;
+  openProtocols: OpenProtocolSignals;
+}): DetectedCapability[] {
+  const { $, keyLinks, discoveredRoutes, jsonLd, openProtocols } = params;
+  const capabilities: DetectedCapability[] = [];
+  const seenKinds = new Set<DetectedCapability["kind"]>();
+
+  const hasApiOrMcp =
+    openProtocols.hasMcpServerCard ||
+    openProtocols.hasLegacyMcpJson ||
+    openProtocols.hasApiCatalog ||
+    openProtocols.hasOpenApiSpec;
+
+  const add = (cap: DetectedCapability) => {
+    if (seenKinds.has(cap.kind)) return;
+    seenKinds.add(cap.kind);
+    capabilities.push(cap);
+  };
+
+  // Search
+  const searchInput = $('input[type="search"], form[role="search"], input[name="q"], input[name="search"]').first();
+  const hasSearchAction = jsonLd.potentialActions.some((a) => /searchaction/i.test(a));
+  if (searchInput.length > 0 || hasSearchAction) {
+    const formAction = searchInput.closest("form").attr("action")?.trim();
+    const isLabeled = Boolean(
+      searchInput.attr("aria-label") ||
+        searchInput.attr("placeholder") ||
+        searchInput.attr("name"),
+    );
+    add({
+      kind: "search",
+      label: "Site or catalog search",
+      endpointOrHref: formAction || undefined,
+      machineCallable: hasSearchAction || openProtocols.hasWebMcp || (Boolean(formAction) && isLabeled),
+    });
+  }
+
+  // Pricing
+  const pricingRoute = discoveredRoutes.find((r) => r.kind === "pricing");
+  const pricingLink = keyLinks.find((l) => /pricing|plans?|preise|tarife/i.test(`${l.label} ${l.href}`));
+  if (pricingRoute || pricingLink || jsonLd.pricingSignals.length > 0) {
+    add({
+      kind: "pricing",
+      label: "Pricing & plans",
+      endpointOrHref: pricingRoute?.path || pricingLink?.href,
+      machineCallable: jsonLd.pricingSignals.length > 0 || hasApiOrMcp,
+    });
+  }
+
+  // Checkout / Buy
+  const hasBuyAction = jsonLd.potentialActions.some((a) => /buyaction|orderaction/i.test(a));
+  const checkoutLink = keyLinks.find((l) => /checkout|cart|buy|warenkorb|shop/i.test(`${l.label} ${l.href}`));
+  if (hasBuyAction || checkoutLink || openProtocols.commerceProtocols.length > 0) {
+    add({
+      kind: "checkout",
+      label: "Checkout / purchase flow",
+      endpointOrHref: checkoutLink?.href,
+      machineCallable: hasBuyAction || openProtocols.commerceProtocols.length > 0,
+    });
+  }
+
+  // Booking
+  const hasReserveAction = jsonLd.potentialActions.some((a) => /reserveaction/i.test(a));
+  const bookingLink = keyLinks.find((l) => /book|demo|schedule|termin|reserv/i.test(`${l.label} ${l.href}`));
+  if (hasReserveAction || bookingLink) {
+    add({
+      kind: "booking",
+      label: "Booking or demo scheduling",
+      endpointOrHref: bookingLink?.href,
+      machineCallable: hasReserveAction || openProtocols.hasWebMcp,
+    });
+  }
+
+  // Docs
+  const docsRoute = discoveredRoutes.find((r) => r.kind === "docs");
+  const docsLink = keyLinks.find((l) => /docs|documentation|api-docs|developers/i.test(`${l.label} ${l.href}`));
+  if (docsRoute || docsLink) {
+    add({
+      kind: "docs",
+      label: "Developer documentation",
+      endpointOrHref: docsRoute?.path || docsLink?.href,
+      machineCallable: openProtocols.hasApiCatalog || openProtocols.hasOpenApiSpec || openProtocols.hasAgentSkills,
+    });
+  }
+
+  // API / MCP
+  if (hasApiOrMcp || openProtocols.hasAgentCard) {
+    add({
+      kind: "api",
+      label: "Machine API / MCP endpoint",
+      endpointOrHref: openProtocols.hasMcpServerCard
+        ? "/.well-known/mcp/server-card.json"
+        : openProtocols.hasApiCatalog
+          ? "/.well-known/api-catalog"
+          : openProtocols.hasOpenApiSpec
+            ? "/openapi.json"
+            : "/.well-known/mcp.json",
+      machineCallable: true,
+    });
+  }
+
+  // Contact
+  const contactLink = keyLinks.find((l) => /contact|kontakt|support/i.test(`${l.label} ${l.href}`));
+  if (contactLink) {
+    add({
+      kind: "contact",
+      label: "Support & contact",
+      endpointOrHref: contactLink.href,
+      machineCallable: false,
+    });
+  }
+
+  // Auth
+  const authLink = keyLinks.find((l) => /login|sign-?in|sign-?up|register|dashboard/i.test(`${l.label} ${l.href}`));
+  if (authLink) {
+    add({
+      kind: "auth",
+      label: "Account authentication",
+      endpointOrHref: authLink.href,
+      machineCallable: false,
+    });
+  }
+
+  return capabilities;
+}
+
 function synthesizeLlmsTxt(params: {
   title: string;
   domain: string;
@@ -162,6 +366,8 @@ function synthesizeLlmsTxt(params: {
   keyLinks: Array<{ label: string; href: string }>;
   entities: EntityItem[];
   schemaTypes: string[];
+  discoveredRoutes: DiscoveredRouteSummary[];
+  capabilities: DetectedCapability[];
 }): string {
   const lines: string[] = [];
   lines.push(`# ${params.title || params.domain}`);
@@ -178,10 +384,31 @@ function synthesizeLlmsTxt(params: {
   }
   lines.push("");
 
+  if (params.discoveredRoutes.length > 0) {
+    lines.push("## Key Product & Developer Routes");
+    for (const route of params.discoveredRoutes) {
+      const priceNote = route.detectedPrice ? ` — detected price: ${route.detectedPrice}` : "";
+      lines.push(
+        `- [${route.title || route.path}](https://${params.domain}${route.path}) (${route.kind}${priceNote})`,
+      );
+    }
+    lines.push("");
+  }
+
   if (params.headings.length > 0) {
     lines.push("## Key Sections");
     for (const h of params.headings.slice(0, 10)) {
       lines.push(`- ${"#".repeat(Math.min(h.level, 3))} ${h.text}`);
+    }
+    lines.push("");
+  }
+
+  if (params.capabilities.length > 0) {
+    lines.push("## Detected Capabilities");
+    for (const cap of params.capabilities) {
+      lines.push(
+        `- **${cap.kind}**: ${cap.label}${cap.endpointOrHref ? ` (${cap.endpointOrHref})` : ""} — ${cap.machineCallable ? "machine-callable" : "human UI only"}`,
+      );
     }
     lines.push("");
   }
@@ -207,6 +434,8 @@ function synthesizeLlmsTxt(params: {
   lines.push("## Agent Discovery");
   lines.push(`- [Robots Policy](https://${params.domain}/robots.txt)`);
   lines.push(`- [Sitemap](https://${params.domain}/sitemap.xml)`);
+  lines.push(`- [MCP Server Card](https://${params.domain}/.well-known/mcp/server-card.json)`);
+  lines.push(`- [API Catalog](https://${params.domain}/.well-known/api-catalog)`);
   lines.push("");
   lines.push(
     "<!-- Generated deterministically by Parsory (https://parsory.com) -->",
@@ -665,28 +894,89 @@ export function analyzeScannedDocument(
       "Use exactly one descriptive <h1> capturing the core value proposition followed by logical <h2>/<h3> section headings.",
   });
 
-  // 9. Sitemap, MCP / OpenAPI & Markdown Negotiation (6 pts)
+  // Open Agent-Web Protocol Signals, Stack Fingerprinting & Capabilities
+  const contentSignal: ContentSignalPolicy =
+    parseData.contentSignal ?? parseContentSignalPolicy(parseData.robotsTxt);
+  const agentLinkRelations = parseData.agentLinkRelations ?? [];
+  const discoveredRoutes = parseData.discoveredRoutes ?? [];
+  const { hasWebMcp, commerceProtocols } = detectWebMcpAndCommerce(
+    html,
+    parseData.responseHeaders,
+  );
+  const detectedStack = detectStack(
+    parseData.rawHtml,
+    perceiveData.renderedHtml || parseData.rawHtml,
+    ssrRetentionRatio,
+  );
+
+  const openProtocols: OpenProtocolSignals = {
+    hasMcpServerCard: Boolean(parseData.hasMcpServerCard),
+    hasLegacyMcpJson: Boolean(parseData.hasMcpManifest),
+    hasAgentCard: Boolean(parseData.hasAgentCard),
+    hasApiCatalog: Boolean(parseData.hasApiCatalog),
+    hasAgentSkills: Boolean(parseData.hasAgentSkills),
+    hasOpenApiSpec: Boolean(parseData.hasOpenApiSpec),
+    hasAgentLinkHeaders: agentLinkRelations.length > 0,
+    agentLinkRelations,
+    contentSignal,
+    hasWebMcp,
+    hasPotentialActions: jsonLd.potentialActions.length > 0,
+    commerceProtocols,
+  };
+
+  const capabilities = detectCapabilities({
+    $,
+    keyLinks,
+    discoveredRoutes,
+    jsonLd,
+    openProtocols,
+  });
+
+  const hasAnyAgentManifest =
+    openProtocols.hasMcpServerCard ||
+    openProtocols.hasLegacyMcpJson ||
+    openProtocols.hasApiCatalog ||
+    openProtocols.hasAgentCard ||
+    openProtocols.hasAgentSkills ||
+    openProtocols.hasOpenApiSpec;
+
+  const hasLabeledSemanticForm =
+    $("form input[aria-label], form input[name], form label").length > 0;
+
+  // 9. Sitemap, Open Agent-Web Protocols & Operability Signals (6 pts — zero score inflation!)
   let discoveryScore = 0;
-  if (parseData.hasSitemapXml) discoveryScore += 3;
-  if (parseData.hasMcpManifest || parseData.hasOpenApiSpec) discoveryScore += 2;
-  if (parseData.supportsMarkdownAccept) discoveryScore += 1;
-  // Give credit when sitemap is present even if site isn't an API/MCP provider
-  if (parseData.hasSitemapXml && discoveryScore === 3) discoveryScore = 4;
+  if (parseData.hasSitemapXml) discoveryScore += 2;
+  if (hasAnyAgentManifest) discoveryScore += 2;
+  if (
+    parseData.supportsMarkdownAccept ||
+    openProtocols.hasAgentLinkHeaders ||
+    openProtocols.contentSignal.present
+  ) {
+    discoveryScore += 1;
+  }
+  if (
+    openProtocols.hasPotentialActions ||
+    openProtocols.hasWebMcp ||
+    hasLabeledSemanticForm
+  ) {
+    discoveryScore += 1;
+  }
   checks.push({
     id: "agent_discovery_files",
-    label: "Sitemap, MCP/OpenAPI & Markdown Support",
+    label: "Open Agent-Web Protocols (MCP, API Catalog, Markdown & Actions)",
     category: "discovery",
     score: Math.min(6, discoveryScore),
     maxScore: 6,
     status:
-      discoveryScore >= 4 ? "pass" : discoveryScore >= 2 ? "warn" : "fail",
+      discoveryScore >= 5 ? "pass" : discoveryScore >= 3 ? "warn" : "fail",
     summary: [
       `sitemap.xml: ${parseData.hasSitemapXml ? "Found" : "Missing"}`,
-      `MCP/OpenAPI: ${parseData.hasMcpManifest || parseData.hasOpenApiSpec ? "Found" : "None"}`,
-      `Accept: text/markdown: ${parseData.supportsMarkdownAccept ? "Supported" : "HTML only"}`,
+      `MCP/API Catalog: ${hasAnyAgentManifest ? "Found" : "None"}`,
+      `Markdown/Link/Content-Signal: ${parseData.supportsMarkdownAccept || openProtocols.hasAgentLinkHeaders || openProtocols.contentSignal.present ? "Detected" : "HTML only"}`,
+      `Actions/WebMCP: ${openProtocols.hasPotentialActions || openProtocols.hasWebMcp ? "Structured" : hasLabeledSemanticForm ? "Form only" : "None"}`,
     ].join(" · "),
     fixHint:
-      "Publish an up-to-date /sitemap.xml and optionally expose /.well-known/mcp.json or Markdown content negotiation for coding and research agents.",
+      "Publish /.well-known/mcp/server-card.json, /.well-known/api-catalog, RFC 8288 Link headers, Content-Signal in robots.txt, and Accept: text/markdown middleware via the Parsory Headless Transformation Kit.",
   });
 
   // 10. Token & Readability Signal Efficiency (7 pts)
@@ -717,14 +1007,121 @@ export function analyzeScannedDocument(
     checks.reduce((acc, c) => acc + c.score, 0),
   );
 
+  // 3-Pillar Deterministic Scores (0-100 each)
+  const perceptionRaw = aiPolicyScore + ssrScore + wafScore; // max 36
+  const structureRaw =
+    schemaScore +
+    coreMetaScore +
+    semanticCheckScore +
+    headingScore +
+    tokenEfficiencyScore; // max 46
+  const callableCount = capabilities.filter((c) => c.machineCallable).length;
+  const callableBonus =
+    capabilities.length > 0
+      ? (callableCount / capabilities.length) * 20
+      : hasAnyAgentManifest
+        ? 10
+        : 0;
+  const protocolCoverageCount = [
+    openProtocols.hasMcpServerCard || openProtocols.hasLegacyMcpJson,
+    openProtocols.hasApiCatalog || openProtocols.hasOpenApiSpec,
+    openProtocols.hasAgentLinkHeaders,
+    openProtocols.contentSignal.present,
+    parseData.supportsMarkdownAccept,
+  ].filter(Boolean).length;
+  const operabilityRaw =
+    ((llmsScore + Math.min(6, discoveryScore)) / 18) * 60 +
+    (protocolCoverageCount / 5) * 20 +
+    callableBonus;
+
+  const pillars: PillarScores = {
+    perception: clampScore((perceptionRaw / 36) * 100),
+    structure: clampScore((structureRaw / 46) * 100),
+    operability: clampScore(operabilityRaw),
+  };
+
+  // Deterministic Generative-UI / Smart-Glasses Buyer Lens Preview (strictly grounded in measured data)
+  const discoveredPrice =
+    jsonLd.pricingSignals[0] ??
+    discoveredRoutes.find((r) => r.detectedPrice)?.detectedPrice ??
+    null;
+
+  const blindSpots: string[] = [];
+  if (ssrRetentionRatio < 0.65) {
+    blindSpots.push(
+      `Raw HTTP exposes only ${Math.round(ssrRetentionRatio * 100)}% of rendered copy (${detectedStack} hydration gap)`,
+    );
+  }
+  if (blockedBots.length > 0 || noAiHeader || noAiMeta) {
+    blindSpots.push(
+      `AI crawlers restricted (${blockedBots.map((b) => b.bot).slice(0, 3).join(", ") || "robots header"})`,
+    );
+  }
+  if (!hasValidLlmsTxt) {
+    blindSpots.push("No /llms.txt index — agents must guess core pages and pricing");
+  }
+  if (jsonLd.pricingSignals.length === 0) {
+    blindSpots.push("No verified Schema.org Offer price in JSON-LD (risk of price hallucination)");
+  }
+  if (!hasAnyAgentManifest) {
+    blindSpots.push("Zero MCP Server Card, API Catalog, or OpenAPI endpoints exposed");
+  }
+  if (!parseData.supportsMarkdownAccept && !openProtocols.hasAgentLinkHeaders) {
+    blindSpots.push("HTML-only responses (no Accept: text/markdown or RFC 8288 agent Link headers)");
+  }
+
+  const suggestedTools: string[] = ["get_product_overview"];
+  if (capabilities.some((c) => c.kind === "pricing") || discoveredPrice) {
+    suggestedTools.push("get_pricing_plans");
+  }
+  if (capabilities.some((c) => c.kind === "search")) {
+    suggestedTools.push("search_catalog");
+  }
+  if (capabilities.some((c) => c.kind === "docs")) {
+    suggestedTools.push("query_documentation");
+  }
+  if (capabilities.some((c) => c.kind === "booking")) {
+    suggestedTools.push("check_availability");
+  }
+  if (suggestedTools.length < 3) {
+    suggestedTools.push("list_key_sections");
+  }
+
   const summaryExcerpt = (
     description ||
     readable.excerpt ||
     effectiveText.slice(0, 280)
   ).trim();
 
+  const agentConfidence: GenerativeUiPreview["before"]["agentConfidence"] =
+    pillars.perception >= 80 && pillars.structure >= 75 && pillars.operability >= 65
+      ? "high"
+      : pillars.perception >= 55 && pillars.structure >= 50
+        ? "medium"
+        : "low";
+
+  const generativeUiPreview: GenerativeUiPreview = {
+    detectedStack,
+    before: {
+      agentConfidence,
+      visibleSummary:
+        ssrRetentionRatio < 0.25
+          ? `HTTP-only agents see an almost empty ${detectedStack} shell (${rawLen} raw chars).`
+          : summaryExcerpt.slice(0, 180) || `Fragmented HTML extracted from ${parseData.normalizedDomain}.`,
+      detectedPrice: jsonLd.pricingSignals[0] ?? null,
+      callableActionsCount: callableCount,
+      blindSpots: blindSpots.slice(0, 4),
+    },
+    after: {
+      headline: title || orgName || parseData.normalizedDomain,
+      verifiedPrice: discoveredPrice,
+      suggestedTools: suggestedTools.slice(0, 4),
+      bridgeSummary: `Host-agnostic headless layer for ${parseData.normalizedDomain} (${detectedStack}): verified Schema.org @graph, /llms.txt, /.well-known/mcp/server-card.json, RFC 8288 Link headers & ${suggestedTools.length} read-only MCP tools — zero visual frontend changes.`,
+    },
+  };
+
   const machineOutputJson: MachineOutputJson = {
-    parsoryVersion: "1.0.0",
+    parsoryVersion: "1.1.0",
     scannedAt: new Date().toISOString(),
     url: parseData.finalUrl,
     domain: parseData.normalizedDomain,
@@ -736,6 +1133,12 @@ export function analyzeScannedDocument(
       agentReadability: agentReadabilityScore,
       metadataIntegrity: metadataIntegrityScore,
     },
+    pillars,
+    detectedStack,
+    openProtocols,
+    discoveredRoutes,
+    capabilities,
+    generativeUiPreview,
     signals: contentSignals,
     telemetry: {
       ttfbMs: parseData.ttfbMs,
@@ -750,7 +1153,15 @@ export function analyzeScannedDocument(
       hasLlmsTxt: hasValidLlmsTxt,
       hasLlmsFullTxt: parseData.hasLlmsFullTxt,
       hasSitemapXml: parseData.hasSitemapXml,
-      hasAgentManifest: parseData.hasMcpManifest || parseData.hasOpenApiSpec,
+      hasAgentManifest: hasAnyAgentManifest,
+      hasMcpServerCard: openProtocols.hasMcpServerCard,
+      hasAgentCard: openProtocols.hasAgentCard,
+      hasApiCatalog: openProtocols.hasApiCatalog,
+      hasAgentSkills: openProtocols.hasAgentSkills,
+      hasAgentLinkHeaders: openProtocols.hasAgentLinkHeaders,
+      hasContentSignal: openProtocols.contentSignal.present,
+      hasPotentialActions: openProtocols.hasPotentialActions,
+      hasWebMcp: openProtocols.hasWebMcp,
     },
     aiCrawlerPolicy: parseData.robotsPolicies,
     entities,
@@ -769,6 +1180,8 @@ export function analyzeScannedDocument(
     keyLinks,
     entities,
     schemaTypes: jsonLd.types,
+    discoveredRoutes,
+    capabilities,
   });
 
   return {

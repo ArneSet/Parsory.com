@@ -14,10 +14,12 @@ import {
   resolveLabelFontFamily,
 } from "@/components/three/sensory/labelTexture";
 import {
-  createOutputCardTexture,
-  OUTPUT_CARDS,
-  paintOutputCard,
-  type OutputCardSpec,
+  createHudTexture,
+  createPlaqueTexture,
+  finaleFontLoads,
+  paintHud,
+  paintPlaque,
+  resolveCanvasFonts,
 } from "@/components/three/sensory/outputCardTexture";
 import {
   DISCOVERY_LINKS,
@@ -27,6 +29,8 @@ import {
   ENTITY_NODES,
   LANDMARK_BLOCKS,
   LANDMARK_FLOOR_INDEX,
+  OUTPUT_CARD,
+  OUTPUT_PLAQUE,
   PLATE,
   pillarHeight,
   RENDER_ORDER,
@@ -68,7 +72,7 @@ const PERCEIVE_INDEX = 0;
 const PARSE_INDEX = 1;
 const STRUCTURE_INDEX = 2;
 const EXTRACT_INDEX = 3;
-const UNDERSTAND_INDEX = 4;
+const DEPLOY_INDEX = 4;
 
 const artifactOrder = (layer: number, offset = 0) =>
   RENDER_ORDER.stratum(layer) + STRATUM_SLOT.artifact + offset;
@@ -633,45 +637,55 @@ function EntityGraph({
 }
 
 /* -------------------------------------------------------------------------- */
-/* 05 Understand — { JSON } + llms.txt output cards fanning into focus        */
+/* 05 Deploy — the hosted MCP endpoint and the Generative-UI card it serves   */
 /* -------------------------------------------------------------------------- */
 
 const TOWARD_CAMERA = new THREE.Vector3(Math.sin(FINALE_AZIMUTH), 0, Math.cos(FINALE_AZIMUTH));
-const CAMERA_RIGHT = new THREE.Vector3(Math.cos(FINALE_AZIMUTH), 0, -Math.sin(FINALE_AZIMUTH));
-const CARD_FORWARD = 1.4;
-const CARD_SPREAD = 1.12;
-const CARD_HEIGHT = 1.0;
-const CARD_FAN = 0.16;
+const OUTPUT_FORWARD = 1.4;
+const PLAQUE_Y = 0.3;
+const CARD_Y = PLAQUE_Y + OUTPUT_PLAQUE.height / 2 + 0.14 + OUTPUT_CARD.height / 2;
+const PLAQUE_SCALE: [number, number, number] = [
+  OUTPUT_PLAQUE.width / OUTPUT_CARD.width,
+  OUTPUT_PLAQUE.height / OUTPUT_CARD.height,
+  1,
+];
 
-function OutputCard({
-  spec,
-  side,
+type SurfaceOutputKind = "card" | "plaque";
+
+/**
+ * One finale panel on the beam axis, facing the act-05 camera: the endpoint
+ * plaque just above the baseplate, the buyer card over it. The card is
+ * painted with its own smoked-glass body here; the live story stage renders
+ * it through the optical glass shader instead (story/productArtifacts.ts).
+ */
+function SurfaceOutput({
+  kind,
   frameRef,
   geometry,
 }: {
-  spec: OutputCardSpec;
-  /** -1 = left of the beam, +1 = right. */
-  side: -1 | 1;
+  kind: SurfaceOutputKind;
   frameRef: RefObject<StackFrame>;
   geometry: THREE.BufferGeometry;
 }) {
   const meshRef = useRef<THREE.Mesh>(null);
   const materialRef = useRef<THREE.MeshBasicMaterial>(null);
-  const texture = useMemo(() => createOutputCardTexture(), []);
+  const texture = useMemo(() => (kind === "card" ? createHudTexture() : createPlaqueTexture()), [kind]);
 
   useEffect(() => {
     let cancelled = false;
-    const fontFamily = resolveLabelFontFamily();
+    const fonts = resolveCanvasFonts();
     const paint = () => {
-      if (!cancelled) paintOutputCard(texture, spec, fontFamily);
+      if (cancelled) return;
+      if (kind === "card") paintHud(texture, fonts, { backdrop: true });
+      else paintPlaque(texture, fonts);
     };
     paint();
-    document.fonts.load(`500 44px ${fontFamily}`).then(paint, () => undefined);
+    Promise.all(finaleFontLoads(fonts).map((face) => document.fonts.load(face))).then(paint, () => undefined);
     return () => {
       cancelled = true;
       texture.dispose();
     };
-  }, [texture, spec]);
+  }, [texture, kind]);
 
   useFrame(() => {
     const frame = frameRef.current;
@@ -679,17 +693,17 @@ function OutputCard({
     const eased = 1 - Math.pow(1 - reveal, 3);
     const mesh = meshRef.current;
     if (mesh) {
-      const spread = CARD_SPREAD * (0.35 + 0.65 * eased);
-      const bob = Math.sin(frame.time * 0.9 + side) * 0.02 * eased;
+      const rest = kind === "card" ? CARD_Y : PLAQUE_Y;
+      const bob = kind === "card" ? Math.sin(frame.time * 0.9) * 0.02 * eased : 0;
       mesh.position.set(
-        TOWARD_CAMERA.x * CARD_FORWARD + CAMERA_RIGHT.x * spread * side,
-        -0.25 + (CARD_HEIGHT + 0.25) * eased + bob,
-        TOWARD_CAMERA.z * CARD_FORWARD + CAMERA_RIGHT.z * spread * side,
+        TOWARD_CAMERA.x * OUTPUT_FORWARD,
+        -0.25 + (rest + 0.25) * eased + bob,
+        TOWARD_CAMERA.z * OUTPUT_FORWARD,
       );
-      // Fan: each card turns slightly toward the beam between them.
-      mesh.rotation.set(-0.05, FINALE_AZIMUTH - side * CARD_FAN * eased, 0);
-      const scale = 0.9 + 0.1 * eased;
-      mesh.scale.set(scale, scale, 1);
+      mesh.rotation.set(-0.05, FINALE_AZIMUTH, 0);
+      const grow = 0.9 + 0.1 * eased;
+      const [sx, sy] = kind === "card" ? [1, 1] : PLAQUE_SCALE;
+      mesh.scale.set(sx * grow, sy * grow, 1);
       mesh.visible = reveal > 0.001;
     }
     const material = materialRef.current;
@@ -712,18 +726,11 @@ function OutputCard({
   );
 }
 
-function OutputCards({ frameRef, geometry }: { frameRef: RefObject<StackFrame>; geometry: THREE.BufferGeometry }) {
+function SurfaceOutputs({ frameRef, geometry }: { frameRef: RefObject<StackFrame>; geometry: THREE.BufferGeometry }) {
   return (
     <>
-      {OUTPUT_CARDS.map((spec, index) => (
-        <OutputCard
-          key={spec.title}
-          spec={spec}
-          side={index === 0 ? -1 : 1}
-          frameRef={frameRef}
-          geometry={geometry}
-        />
-      ))}
+      <SurfaceOutput kind="plaque" frameRef={frameRef} geometry={geometry} />
+      <SurfaceOutput kind="card" frameRef={frameRef} geometry={geometry} />
     </>
   );
 }
@@ -759,8 +766,8 @@ export function StratumArtifacts({
           glowTexture={glowTexture}
         />
       );
-    case UNDERSTAND_INDEX:
-      return <OutputCards frameRef={frameRef} geometry={geometries.card} />;
+    case DEPLOY_INDEX:
+      return <SurfaceOutputs frameRef={frameRef} geometry={geometries.card} />;
     default:
       return null;
   }

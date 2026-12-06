@@ -5,24 +5,30 @@ import { computeFixPackManifest } from "@/lib/scanner/fix-pack";
 import type { ReportAccessState, ScanCheck, ScanResult } from "@/types/scan";
 
 export interface EntitlementSubject {
+  id?: string;
   plan: "free" | "pro";
   auditPassCredits?: number | null;
 }
 
 export interface ScanEntitlementTarget {
+  userId?: string | null;
   deepUnlocked?: boolean | null;
 }
 
 /**
- * Pure check: whether the caller already has full deep report / Fix-Pack ZIP access.
+ * Pure check: whether the caller already has full deep report / Headless Kit ZIP access.
+ * Strictly prevents paid unlocks on public scans from leaking to anonymous visitors or
+ * other free accounts.
  */
 export function hasDeepReportAccess(
   user: EntitlementSubject | null | undefined,
   scan: ScanEntitlementTarget | null | undefined,
 ): boolean {
-  if (user?.plan === "pro") return true;
-  if (scan?.deepUnlocked) return true;
-  return false;
+  if (!user) return false;
+  if (user.plan === "pro") return true;
+  if (!scan?.deepUnlocked) return false;
+  if (!user.id) return false;
+  return scan.userId === user.id;
 }
 
 const FREE_LLMS_PREVIEW_LINES = 5;
@@ -146,14 +152,22 @@ export function redactScanResultForViewer(
 }
 
 export type UnlockScanResult =
-  | { unlocked: true; via: "pro" | "already_unlocked" | "credit"; remainingCredits: number }
+  | {
+      unlocked: true;
+      via: "pro" | "already_unlocked" | "credit";
+      remainingCredits: number;
+      unlockedScanId?: string;
+    }
   | { unlocked: false; reason: "NO_CREDITS" | "SCAN_NOT_FOUND" };
 
 /**
- * Atomically unlocks a scan for Fix-Pack ZIP & deep remediation access.
- * - Pro Continuous users unlock without spending credits.
- * - Already-unlocked scans succeed idempotently.
+ * Atomically unlocks a scan for Headless Kit ZIP & deep remediation access.
+ * - Enforces private-scan IDOR protection (`isPublic || userId === caller`).
+ * - Pro Continuous users unlock without spending credits and never mutate other users' rows.
+ * - Already-unlocked owned scans succeed idempotently.
  * - Deep Audit Pass holders atomically consume exactly 1 credit (`audit_pass_credits > 0`).
+ *   If unlocking another user's public scan, clones an unlocked private copy for the buyer
+ *   so neither user's ownership nor paywall boundary is compromised.
  */
 export async function unlockScanWithEntitlement(params: {
   userId: string;
@@ -177,20 +191,17 @@ export async function unlockScanWithEntitlement(params: {
     }
 
     const [scanRow] = await tx
-      .select({
-        id: scans.id,
-        deepUnlocked: scans.deepUnlocked,
-      })
+      .select()
       .from(scans)
       .where(eq(scans.id, params.scanId))
       .limit(1);
 
-    if (!scanRow) {
+    if (!scanRow || (!scanRow.isPublic && scanRow.userId !== params.userId)) {
       return { unlocked: false, reason: "SCAN_NOT_FOUND" };
     }
 
     if (userRow.plan === "pro") {
-      if (!scanRow.deepUnlocked) {
+      if (!scanRow.deepUnlocked && scanRow.userId === params.userId) {
         await tx
           .update(scans)
           .set({ deepUnlocked: true })
@@ -200,14 +211,16 @@ export async function unlockScanWithEntitlement(params: {
         unlocked: true,
         via: "pro",
         remainingCredits: userRow.auditPassCredits,
+        unlockedScanId: scanRow.id,
       };
     }
 
-    if (scanRow.deepUnlocked) {
+    if (scanRow.deepUnlocked && scanRow.userId === params.userId) {
       return {
         unlocked: true,
         via: "already_unlocked",
         remainingCredits: userRow.auditPassCredits,
+        unlockedScanId: scanRow.id,
       };
     }
 
@@ -225,15 +238,56 @@ export async function unlockScanWithEntitlement(params: {
       return { unlocked: false, reason: "NO_CREDITS" };
     }
 
+    // If scan belongs to another user (public domain report), clone an unlocked copy for buyer
+    if (scanRow.userId !== null && scanRow.userId !== params.userId) {
+      const [cloned] = await tx
+        .insert(scans)
+        .values({
+          userId: params.userId,
+          targetUrl: scanRow.targetUrl,
+          normalizedDomain: scanRow.normalizedDomain,
+          status: scanRow.status,
+          filterMode: scanRow.filterMode,
+          agentReadabilityScore: scanRow.agentReadabilityScore,
+          metadataIntegrityScore: scanRow.metadataIntegrityScore,
+          nodeCount: scanRow.nodeCount,
+          durationMs: scanRow.durationMs,
+          errorMessage: scanRow.errorMessage,
+          checks: scanRow.checks,
+          metadataChecks: scanRow.metadataChecks,
+          domTree: scanRow.domTree,
+          entities: scanRow.entities,
+          contentSignals: scanRow.contentSignals,
+          machineOutputJson: scanRow.machineOutputJson,
+          generatedLlmsTxt: scanRow.generatedLlmsTxt,
+          isPublic: false,
+          deepUnlocked: true,
+          completedAt: scanRow.completedAt,
+        })
+        .returning({ id: scans.id });
+
+      return {
+        unlocked: true,
+        via: "credit",
+        remainingCredits: updatedUser.remainingCredits,
+        unlockedScanId: cloned?.id ?? scanRow.id,
+      };
+    }
+
+    // Claim ownership if the scan was created anonymously (`userId === null`)
     await tx
       .update(scans)
-      .set({ deepUnlocked: true })
+      .set({
+        deepUnlocked: true,
+        ...(scanRow.userId === null ? { userId: params.userId } : {}),
+      })
       .where(eq(scans.id, params.scanId));
 
     return {
       unlocked: true,
       via: "credit",
       remainingCredits: updatedUser.remainingCredits,
+      unlockedScanId: scanRow.id,
     };
   });
 }
