@@ -76,9 +76,10 @@ describe("roadmap phases", () => {
     const last = phaseAt(ROADMAP_PHASE_COUNT - 1);
     expect(last.status).toBe("horizon");
     expect(last.statusLabel).toBe("Horizon");
-    expect(ROADMAP_COPY.exit.headline).toBe("v3.0 is a horizon, not a finish line.");
+    expect(ROADMAP_COPY.exit.eyebrow).toBe("Beyond v3.0");
+    expect(ROADMAP_COPY.exit.headline).toBe("Built for what comes next.");
     expect(ROADMAP_COPY.exit.body).toMatch(/agent protocol, ambient OS and machine-callable surface extends from here/);
-    expect(everything).not.toMatch(/north star|v4\.0|final (stage|destination|chapter)|end of the road/i);
+    expect(everything).not.toMatch(/north star|v4\.0|finish line|final (stage|destination|chapter)|end of the road/i);
   });
 
   it("hands off to the compiler and to pricing", () => {

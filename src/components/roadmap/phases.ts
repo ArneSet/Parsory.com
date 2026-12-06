@@ -206,9 +206,9 @@ export const ROADMAP_COPY = {
   lede: `Parsory ships today as ${FIRST_PHASE ? FIRST_PHASE.title.replace(/^The /, "the ") : "a compiler"}. Every stage ahead widens that bridge — without ever rebuilding your website.`,
   hint: "Scroll to travel the road",
   exit: {
-    eyebrow: "The road continues",
-    headline: `${LAST_PHASE?.version ?? "This"} is a horizon, not a finish line.`,
-    body: "Every new agent protocol, ambient OS and machine-callable surface extends from here.",
+    eyebrow: `Beyond ${LAST_PHASE?.version ?? "v3.0"}`,
+    headline: "Built for what comes next.",
+    body: "Every new agent protocol, ambient OS and machine-callable surface extends from here. Start with v1.0 today.",
     primary: { label: "Analyze a domain", href: "/" },
     secondary: { label: "View pricing", href: "/pricing" },
   },

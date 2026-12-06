@@ -303,7 +303,11 @@ export function SensoryScrollStory() {
       <div ref={runwayRef} className="relative h-[640vh] bg-[#06060A] md:h-[820vh]">
         {/* Full-bleed stage; svh on mobile so the copy never sits under the browser bar. */}
         <div className="sticky top-0 h-svh w-full overflow-hidden md:h-screen">
-          <div ref={sceneRef} className="absolute inset-0" style={{ opacity: 0 }}>
+          <div
+            ref={sceneRef}
+            className="absolute inset-0 [mask-image:linear-gradient(to_bottom,transparent_0%,rgba(0,0,0,0.65)_9%,#000_18%,#000_100%)]"
+            style={{ opacity: 0 }}
+          >
             <PerceptionWebGLScene progressRef={progressRef} isVisible={isVisible} isMobile={isMobile} />
           </div>
 
