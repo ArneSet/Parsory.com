@@ -83,9 +83,9 @@ function CheckRow({
               <button
                 type="button"
                 onClick={() => onUnlock("audit_pass")}
-                className="font-medium text-[#C4BDFF] underline decoration-[#6A5CFF]/50 underline-offset-4 transition hover:text-[#F5F6FA]"
+                className="inline-flex min-h-11 items-center font-medium text-[#C4BDFF] underline decoration-[#6A5CFF]/50 underline-offset-4 outline-none transition hover:text-[#F5F6FA] focus-visible:rounded focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80 sm:min-h-0"
               >
-                Unlock for 8.99 €
+                Headless Kit Pass &middot; 8.99 €
               </button>
             )}
           </div>

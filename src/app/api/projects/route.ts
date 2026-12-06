@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq, or } from "drizzle-orm";
+import { and, desc, eq, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { projects, scans } from "@/db/schema";
+import { projects, scans, users } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/session";
 import {
   FREE_MAX_MONITORED_DOMAINS,
@@ -133,37 +133,44 @@ export async function POST(request: Request) {
       }
     }
 
-    const existing = await db
-      .select()
-      .from(projects)
-      .where(
-        and(
-          eq(projects.userId, user.id),
-          eq(projects.domain, normalized.normalizedDomain),
-        ),
-      )
-      .limit(1);
-
     const effectiveFrequency =
       user.plan === "pro" ? parsed.data.scanFrequency : "manual";
 
-    let row = existing[0];
-    if (row) {
-      const updated = await db
-        .update(projects)
-        .set({
-          rootUrl: normalized.targetUrl,
-          scanFrequency: effectiveFrequency,
-          alertEmailEnabled:
-            user.plan === "pro" ? parsed.data.alertEmailEnabled : false,
-          lastScanId: lastScanId ?? row.lastScanId,
-          lastScore: lastScore ?? row.lastScore,
-        })
-        .where(eq(projects.id, row.id))
-        .returning();
-      row = updated[0]!;
-    } else {
-      const userProjects = await db
+    const txResult = await db.transaction(async (tx) => {
+      // Serialize per-user project quota checks to prevent concurrent TOCTOU bypass
+      await tx.execute(
+        sql`SELECT ${users.id} FROM ${users} WHERE ${users.id} = ${user.id} FOR UPDATE`,
+      );
+
+      const existing = await tx
+        .select()
+        .from(projects)
+        .where(
+          and(
+            eq(projects.userId, user.id),
+            eq(projects.domain, normalized.normalizedDomain),
+          ),
+        )
+        .limit(1);
+
+      const existingRow = existing[0];
+      if (existingRow) {
+        const updated = await tx
+          .update(projects)
+          .set({
+            rootUrl: normalized.targetUrl,
+            scanFrequency: effectiveFrequency,
+            alertEmailEnabled:
+              user.plan === "pro" ? parsed.data.alertEmailEnabled : false,
+            lastScanId: lastScanId ?? existingRow.lastScanId,
+            lastScore: lastScore ?? existingRow.lastScore,
+          })
+          .where(eq(projects.id, existingRow.id))
+          .returning();
+        return { kind: "ok" as const, row: updated[0]! };
+      }
+
+      const userProjects = await tx
         .select({ id: projects.id })
         .from(projects)
         .where(eq(projects.userId, user.id));
@@ -174,19 +181,10 @@ export async function POST(request: Request) {
           : FREE_MAX_MONITORED_DOMAINS;
 
       if (userProjects.length >= maxDomains) {
-        return NextResponse.json(
-          {
-            error:
-              user.plan === "pro"
-                ? `Pro Continuous includes up to ${PRO_MAX_MONITORED_DOMAINS} monitored domains. Remove an existing domain or contact service@parsory.com for Agency capacity.`
-                : `Free accounts can track ${FREE_MAX_MONITORED_DOMAINS} domain. Upgrade to Pro Continuous (18.95 €/month) to continuously monitor up to ${PRO_MAX_MONITORED_DOMAINS} domains.`,
-            code: user.plan === "pro" ? "PLAN_LIMIT_REACHED" : "PAYMENT_REQUIRED",
-          },
-          { status: 402 },
-        );
+        return { kind: "limit" as const };
       }
 
-      const inserted = await db
+      const inserted = await tx
         .insert(projects)
         .values({
           userId: user.id,
@@ -199,8 +197,23 @@ export async function POST(request: Request) {
           lastScore,
         })
         .returning();
-      row = inserted[0]!;
+      return { kind: "ok" as const, row: inserted[0]! };
+    });
+
+    if (txResult.kind === "limit") {
+      return NextResponse.json(
+        {
+          error:
+            user.plan === "pro"
+              ? `Pro Continuous includes up to ${PRO_MAX_MONITORED_DOMAINS} monitored domains. Remove an existing domain or contact service@parsory.com for Agency capacity.`
+              : `Free accounts can track ${FREE_MAX_MONITORED_DOMAINS} domain. Upgrade to Pro Continuous (18.95 €/month) to continuously monitor up to ${PRO_MAX_MONITORED_DOMAINS} domains.`,
+          code: user.plan === "pro" ? "PLAN_LIMIT_REACHED" : "PAYMENT_REQUIRED",
+        },
+        { status: 402 },
+      );
     }
+
+    const row = txResult.row;
 
     return NextResponse.json(
       {

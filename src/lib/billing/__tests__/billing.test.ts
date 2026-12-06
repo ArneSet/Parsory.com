@@ -276,10 +276,13 @@ describe("§ 312k BGB 2-step cancellation validation & receipt email", () => {
 });
 
 describe("Entitlement helper & PAngV exact price catalog", () => {
-  it("grants access to Pro users or unlocked scans, denies locked Free scans", () => {
-    expect(hasDeepReportAccess({ plan: "pro" }, { deepUnlocked: false })).toBe(true);
-    expect(hasDeepReportAccess({ plan: "free" }, { deepUnlocked: true })).toBe(true);
-    expect(hasDeepReportAccess({ plan: "free" }, { deepUnlocked: false })).toBe(false);
+  it("grants access to Pro users or owning unlocked scans, never leaks unlocked public scans to strangers", () => {
+    expect(hasDeepReportAccess({ id: "u-pro", plan: "pro" }, { userId: "u-other", deepUnlocked: false })).toBe(true);
+    expect(hasDeepReportAccess({ id: "u-1", plan: "free" }, { userId: "u-1", deepUnlocked: true })).toBe(true);
+    // Strangers (anonymous or other free accounts) MUST NOT see another user's unlocked scan
+    expect(hasDeepReportAccess(null, { userId: "u-1", deepUnlocked: true })).toBe(false);
+    expect(hasDeepReportAccess({ id: "u-2", plan: "free" }, { userId: "u-1", deepUnlocked: true })).toBe(false);
+    expect(hasDeepReportAccess({ id: "u-1", plan: "free" }, { userId: "u-1", deepUnlocked: false })).toBe(false);
     expect(hasDeepReportAccess(null, { deepUnlocked: false })).toBe(false);
     expect(vi.fn()).toBeDefined();
   });
@@ -292,6 +295,7 @@ describe("Entitlement helper & PAngV exact price catalog", () => {
     expect(auditPass.priceEur).toBe(8.99);
     expect(auditPass.priceDisplay).toBe("8.99 €");
     expect(auditPass.priceDisplayDe).toBe("8,99 €");
+    expect(AUDIT_PASS_CREDITS_GRANT).toBe(3);
 
     expect(proMonthly.priceEur).toBe(18.95);
     expect(proMonthly.priceDisplay).toBe("18.95 €");
@@ -381,7 +385,10 @@ describe("Entitlement helper & PAngV exact price catalog", () => {
     expect(locked.checks?.[1]?.fixHint).toBe("");
     expect(locked.checks?.[1]?.fixLocked).toBe(true);
     expect(locked.generatedLlmsTxt).not.toContain("SECRET LINE 6");
+    expect(locked.reportAccess?.kitManifest).toHaveLength(10);
     expect(locked.reportAccess?.kitManifest.some((f) => f.filename === "MANIFEST.sha256")).toBe(true);
+    expect(locked.reportAccess?.kitManifest.some((f) => f.filename === "mcp-server-starter.ts")).toBe(true);
+    expect(locked.reportAccess?.kitManifest.some((f) => f.filename === "well-known-mcp-server-card.json")).toBe(true);
 
     const unlocked = redactScanResultForViewer(sampleScan, true);
     expect(unlocked.reportAccess?.unlocked).toBe(true);

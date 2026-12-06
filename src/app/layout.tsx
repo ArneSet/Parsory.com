@@ -56,11 +56,11 @@ const APP_METADATA_BASE = (() => {
 
 export const metadata: Metadata = {
   title: {
-    default: "Parsory — The Sensory Layer for the Agentic Web",
+    default: "Parsory — The Headless Surface Compiler & Sensory Layer",
     template: "%s | Parsory",
   },
   description:
-    "Machine perception, made visible. Audit what AI crawlers and answer engines extract from any URL: raw HTML vs. hydrated DOM, crawler rules, JSON-LD and llms.txt.",
+    "Compile any website into a live, callable MCP server and host-agnostic Headless Agent Surface — Raw HTTP vs. Chromium diagnostics, Generative-UI preview, 10-file Kit & hosted endpoints.",
   metadataBase: APP_METADATA_BASE,
   alternates: {
     canonical: "/",
@@ -85,9 +85,9 @@ export const metadata: Metadata = {
     ],
   },
   openGraph: {
-    title: "Parsory — The Sensory Layer for the Agentic Web",
+    title: "Parsory — The Headless Surface Compiler & Sensory Layer",
     description:
-      "Machine perception, made visible. Agent-readability audits with a 0–100 score, DOM structure maps and a ready-to-ship llms.txt.",
+      "Compile any website into a live, callable MCP server and host-agnostic Headless Agent Surface without rebuilding your human storefront.",
     siteName: "Parsory",
     type: "website",
     images: [
@@ -101,9 +101,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Parsory — The Sensory Layer for the Agentic Web",
+    title: "Parsory — The Headless Surface Compiler & Sensory Layer",
     description:
-      "Machine perception, made visible. Agent-readability audits with a 0–100 score, DOM structure maps and a ready-to-ship llms.txt.",
+      "Compile any website into a live, callable MCP server and host-agnostic Headless Agent Surface without rebuilding your human storefront.",
     images: ["/brand/social/open-graph.png"],
   },
 };
@@ -135,7 +135,12 @@ const ORGANIZATION_JSON_LD = {
       url: LEGAL_ENTITY.websiteUrl,
       publisher: { "@id": "https://parsory.com/#organization" },
       description:
-        "The Sensory Layer for the Agentic Web. Deterministic Playwright agent-readability audits, DOM perception maps, and shippable Fix-Packs.",
+        "The Sensory Layer for the Agentic Web. Deterministic Playwright agent-readability audits, DOM perception maps, and host-agnostic 10-file Headless Transformation Kits.",
+      potentialAction: {
+        "@type": "SearchAction",
+        target: "https://parsory.com/domain/{search_term_string}",
+        "query-input": "required name=search_term_string",
+      },
     },
   ],
 };
@@ -144,13 +149,13 @@ const SOFTWARE_JSON_LD = {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "@id": "https://parsory.com/#application",
-  name: "Parsory Agentic Web Scanner",
+  name: "Parsory Headless Surface Compiler & Hosted MCP Layer",
   applicationCategory: "DeveloperApplication",
   operatingSystem: "Web",
   url: LEGAL_ENTITY.websiteUrl,
   publisher: { "@id": "https://parsory.com/#organization" },
   description:
-    "Audits raw HTTP vs. hydrated Chromium DOM, robots.txt AI crawler rules, /llms.txt manifests, Schema.org JSON-LD graphs, and generates downloadable Fix-Pack ZIP archives.",
+    "Compiles any public website into a live hosted MCP server (/api/surface/<domain>/mcp), auto-synced /llms.txt & Server Card, and a 10-file host-agnostic Headless Transformation Kit.",
   offers: [
     {
       "@type": "Offer",
@@ -162,7 +167,7 @@ const SOFTWARE_JSON_LD = {
     },
     {
       "@type": "Offer",
-      name: "Deep Audit Pass (5 Credits)",
+      name: "Headless Kit Pass (3 Unlocks)",
       price: "8.99",
       priceCurrency: "EUR",
       availability: "https://schema.org/InStock",

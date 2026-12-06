@@ -9,7 +9,7 @@ import { useAccessGate } from "@/hooks/useAccessGate";
 import { useAuthModal } from "@/hooks/useAuthModal";
 import { cn } from "@/lib/utils/cn";
 
-type NavKey = "scanner" | "pricing" | "roadmap" | "index" | "api-docs" | "dashboard";
+type NavKey = "compiler" | "pricing" | "roadmap" | "index" | "api-docs" | "dashboard";
 type WorkspaceTab = "projects" | "history" | "api-keys";
 
 interface NavItem {
@@ -20,7 +20,7 @@ interface NavItem {
 }
 
 const NAV_ITEMS: readonly NavItem[] = [
-  { key: "scanner", label: "Scanner", href: "/" },
+  { key: "compiler", label: "Compiler", href: "/" },
   { key: "pricing", label: "Pricing", href: "/pricing" },
   { key: "roadmap", label: "Roadmap", href: "/roadmap" },
   { key: "index", label: "Public Index", href: "/#public-index" },
@@ -38,9 +38,10 @@ const MOBILE_DRAWER_ID = "parsory-mobile-nav";
 const ACCOUNT_MENU_ID = "parsory-account-menu";
 
 /**
- * Route -> highlighted top-level item. Every /dashboard tab (including
- * ?tab=api-keys) lights "Dashboard"; "API Docs" is reserved for /api-docs.
- * "Public Index" is an in-page anchor and never claims the active state.
+ * Route -> highlighted top-level item. The compiler owns the landing page and
+ * every compiled report (/scan, /domain, /report). Every /dashboard tab
+ * (including ?tab=api-keys) lights "Dashboard"; "API Docs" is reserved for
+ * /api-docs. "Public Index" is an in-page anchor and never claims the active state.
  */
 function resolveActiveNav(pathname: string): NavKey | null {
   if (
@@ -49,7 +50,7 @@ function resolveActiveNav(pathname: string): NavKey | null {
     pathname.startsWith("/domain/") ||
     pathname.startsWith("/report/")
   ) {
-    return "scanner";
+    return "compiler";
   }
   if (pathname === "/pricing" || pathname.startsWith("/pricing/")) return "pricing";
   if (pathname === "/roadmap" || pathname.startsWith("/roadmap/")) return "roadmap";

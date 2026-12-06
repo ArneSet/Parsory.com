@@ -3,20 +3,176 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertTriangle, CheckCircle2, CreditCard, Plus, Sparkles, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CreditCard, Plug, Plus, RadioTower, Sparkles, X } from "lucide-react";
 import { PreCheckoutModal } from "@/components/billing/PreCheckoutModal";
+import { CodeSwitcher } from "@/components/docs/CodeSwitcher";
+import { REMOTE_MCP_CONFIG_FILES, remoteMcpConfigs } from "@/components/docs/remote-mcp-config";
 import { downloadFixPackZip } from "@/components/results/fix-pack";
+import { surfaceEndpoints } from "@/components/results/headless-bridge-model";
+import { SurfaceStatusPill, useSurfaceStatus } from "@/components/results/HostedSurfacePanel";
 import { GHOST_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui/buttons";
+import { CopyButton } from "@/components/ui/CopyButton";
 import { HairlineTabs, hairlineTabIds } from "@/components/ui/HairlineTabs";
-import { EYEBROW_CLASS } from "@/components/ui/panel";
+import { EYEBROW_CLASS, PANEL_CLASS, PanelHeader } from "@/components/ui/panel";
 import { RelativeTime } from "@/components/ui/RelativeTime";
 import { useAuthModal } from "@/hooks/useAuthModal";
+import { FREE_MAX_MONITORED_DOMAINS, PRO_MAX_MONITORED_DOMAINS } from "@/lib/billing/plans";
 import { cn } from "@/lib/utils/cn";
 import type { ApiKeySummary, PaidTier, ProjectSummary, ScanResult, UserProfile } from "@/types/scan";
 import { ApiKeysTab } from "./ApiKeysTab";
 import { DashboardKpis } from "./DashboardKpis";
 import { HistoryTab } from "./HistoryTab";
 import { ProjectsTab } from "./ProjectsTab";
+
+/* -------------------------------------------------------------------------- */
+/* Hosted surfaces & Remote MCP                                               */
+/* -------------------------------------------------------------------------- */
+
+function RemoteMcpCard({ origin, isPro }: { origin: string; isPro: boolean }) {
+  const endpoint = `${origin.replace(/\/+$/, "")}/api/mcp`;
+  return (
+    <section aria-labelledby="remote-mcp-title" className={cn(PANEL_CLASS, "mt-4 p-5")}>
+      <PanelHeader
+        titleId="remote-mcp-title"
+        icon={<Plug className="h-4 w-4 text-[#9BA3B3]" />}
+        title="Connect via Remote MCP"
+        description="Give Claude Desktop, Cursor or VS Code Copilot the parsory_audit_url, parsory_get_report and parsory_generate_headless_kit tools."
+        actions={<CopyButton text={endpoint} label="Copy endpoint" ariaLabel="Copy Remote MCP endpoint URL" />}
+      />
+      <p className="mt-4 flex min-w-0 flex-wrap items-center gap-2 font-mono text-xs">
+        <span className="rounded border border-[#6A5CFF]/40 px-1.5 py-0.5 font-semibold tracking-[0.06em] text-[#A9A1FF]">POST</span>
+        <span className="min-w-0 break-all text-[#E6E9F5]">{endpoint}</span>
+        <span className="text-[#7D8597]">&middot; Authorization: Bearer prs_live_…</span>
+      </p>
+      <CodeSwitcher className="mt-4" caption="Client config" variants={remoteMcpConfigs(endpoint)} />
+      <ul className="mt-3 flex flex-col gap-1 text-xs leading-relaxed text-[#7D8597] sm:flex-row sm:flex-wrap sm:gap-x-4">
+        {REMOTE_MCP_CONFIG_FILES.map((entry) => (
+          <li key={entry.client}>
+            {entry.client}: <code className="font-mono text-[#C9CEDB]">{entry.file}</code> ({entry.note})
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-xs text-[#7D8597]">
+        {isPro ? "Authenticate with a key from the list above." : "Requires a Pro Continuous API key."}
+      </p>
+    </section>
+  );
+}
+
+function DomainQuota({ used, limit, isPro, loaded }: { used: number; limit: number; isPro: boolean; loaded: boolean }) {
+  const full = loaded && used >= limit;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-xl border border-white/[0.07] bg-[#101018] px-4 py-3">
+      <p className="flex items-baseline gap-3">
+        <span className="text-[13px] font-medium text-[#E6E9F5]">Monitored domains</span>
+        <span className="parsory-tabular font-mono text-sm">
+          <span className={full ? "text-[#FF8A3D]" : "text-[#F5F6FA]"}>{loaded ? used : "–"}</span>
+          <span className="text-[#7D8597]"> / {limit}</span>
+        </span>
+      </p>
+      <div aria-hidden="true" className="h-1 w-full overflow-hidden rounded-full bg-white/[0.07] sm:w-48">
+        <div
+          className={cn("h-full rounded-full", full ? "bg-[#FF8A3D]" : "bg-[#6A5CFF]")}
+          style={{ width: `${loaded ? Math.min(100, (used / limit) * 100) : 0}%` }}
+        />
+      </div>
+      <p className="text-xs text-[#7D8597]">
+        {isPro ? "Pro Continuous · any host" : `Free plan · Pro monitors up to ${PRO_MAX_MONITORED_DOMAINS}`}
+      </p>
+    </div>
+  );
+}
+
+function HostedSurfaceRow({ project, origin }: { project: ProjectSummary; origin: string }) {
+  // The surface serves the latest completed public scan: no scan yet means nothing to probe.
+  const status = useSurfaceStatus(project.domain, {
+    enabled: project.lastScanId !== null,
+    fallback: "no-scan",
+    refreshKey: project.lastScanId,
+  });
+  const url = surfaceEndpoints(origin, project.domain).mcp;
+  return (
+    <li className="flex flex-col gap-2.5 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <div className="min-w-0">
+        <p className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="truncate font-mono text-sm font-semibold text-[#F5F6FA]">{project.domain}</span>
+          <SurfaceStatusPill status={status} />
+        </p>
+        <p className="mt-1 truncate font-mono text-[11.5px] text-[#9BA3B3]" title={url}>
+          {url}
+        </p>
+      </div>
+      <CopyButton
+        text={url}
+        label="Copy MCP URL"
+        ariaLabel={`Copy hosted MCP URL for ${project.domain}`}
+        className="self-start sm:self-auto"
+      />
+    </li>
+  );
+}
+
+function HostedSurfacesSection({
+  projects,
+  loaded,
+  isPro,
+  origin,
+  onUpgrade,
+}: {
+  projects: ProjectSummary[];
+  loaded: boolean;
+  isPro: boolean;
+  origin: string;
+  onUpgrade: () => void;
+}) {
+  if (!isPro) {
+    return (
+      <section aria-labelledby="hosted-surfaces-title" className="rounded-2xl border border-[#6A5CFF]/30 bg-[#101018] p-5 sm:p-6">
+        <PanelHeader
+          titleId="hosted-surfaces-title"
+          icon={<RadioTower className="h-4 w-4 text-[#A9A1FF]" />}
+          title="Hosted Live MCP Surfaces"
+          description={`Pro Continuous compiles every monitored domain into a live, read-only MCP endpoint with hosted llms.txt, Server Card and API Catalog, auto-synced from every new scan. Up to ${PRO_MAX_MONITORED_DOMAINS} domains, next to any host.`}
+        />
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <button type="button" onClick={onUpgrade} className={cn(PRIMARY_BUTTON, "h-11 px-4 text-sm")}>
+            <Sparkles aria-hidden="true" className="h-4 w-4" />
+            Launch Hosted Surfaces &middot; 18.95 €/mo
+          </button>
+          <Link href="/api-docs#hosted-surfaces" className={cn(GHOST_BUTTON, "h-11 px-4 text-sm")}>
+            Try the live showcase
+          </Link>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section aria-labelledby="hosted-surfaces-title" className={cn(PANEL_CLASS, "overflow-hidden")}>
+      <div className="px-5 pb-3 pt-5">
+        <PanelHeader
+          titleId="hosted-surfaces-title"
+          icon={<RadioTower className="h-4 w-4 text-[#9BA3B3]" />}
+          title="Hosted Live MCP Surfaces"
+          description="One read-only MCP endpoint per monitored domain, serving its latest completed public scan. Status is probed live."
+        />
+      </div>
+      {!loaded ? (
+        <div aria-hidden="true" className="mx-5 mb-5 h-20 rounded-xl bg-white/[0.03]" />
+      ) : projects.length === 0 ? (
+        <p className="border-t border-white/[0.06] px-5 py-5 text-sm text-[#9BA3B3]">
+          Monitor a domain above and its hosted MCP endpoint appears here.
+        </p>
+      ) : (
+        <ul className="divide-y divide-white/[0.05] border-t border-white/[0.06]">
+          {projects.map((project) => (
+            <HostedSurfaceRow key={project.id} project={project} origin={origin} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 type DashboardTab = "projects" | "history" | "api-keys";
 
@@ -61,6 +217,7 @@ export function DashboardWorkspace({ user, publicOrigin }: { user: UserProfile; 
   const searchParams = useSearchParams();
   const { openAuthModal, refreshUser } = useAuthModal();
 
+  const isPro = user.plan === "pro";
   const tabParam = searchParams.get("tab");
   const checkoutParam = searchParams.get("checkout");
   const activeTab: DashboardTab = tabParam === "history" ? "history" : tabParam === "api-keys" ? "api-keys" : "projects";
@@ -202,7 +359,7 @@ export function DashboardWorkspace({ user, publicOrigin }: { user: UserProfile; 
     }
     if (result.status === 401) {
       openAuthModal({
-        reason: "Your session expired. Verify with a 6-digit code to download this Fix-Pack ZIP.",
+        reason: "Your session expired. Verify with a 6-digit code to download this Headless Kit ZIP.",
         onSuccess: () => {
           void downloadFixPack(scanId, domain);
         },
@@ -308,8 +465,8 @@ export function DashboardWorkspace({ user, publicOrigin }: { user: UserProfile; 
             <span aria-hidden="true" className="text-[#5F6678]">&middot;</span>
             <span className="font-mono text-xs text-[#C9CEDB]">
               {user.plan === "pro"
-                ? "Unlimited deep scans"
-                : `${user.auditPassCredits ?? 0} deep audit credit${(user.auditPassCredits ?? 0) === 1 ? "" : "s"}`}
+                ? "Unlimited kit unlocks"
+                : `${user.auditPassCredits ?? 0} kit unlock${(user.auditPassCredits ?? 0) === 1 ? "" : "s"} left`}
             </span>
             {user.cancelAtPeriodEnd && user.subscriptionCurrentPeriodEnd && (
               <>
@@ -410,58 +567,79 @@ export function DashboardWorkspace({ user, publicOrigin }: { user: UserProfile; 
 
       <div role="tabpanel" id={panelIds.panel} aria-labelledby={panelIds.tab} className="mt-5 outline-none">
         {activeTab === "projects" && (
-          <ProjectsTab
-            projects={projects}
-            loaded={loaded}
-            publicOrigin={publicOrigin}
-            onAdd={addProject}
-            onToggleMonitoring={toggleMonitoring}
-            onDelete={deleteProject}
-            onRescan={triggerScan}
-            onDownloadFixPack={downloadFixPack}
-          />
+          <div className="flex flex-col gap-4">
+            <DomainQuota
+              used={projects.length}
+              limit={isPro ? PRO_MAX_MONITORED_DOMAINS : FREE_MAX_MONITORED_DOMAINS}
+              isPro={isPro}
+              loaded={loaded}
+            />
+            <ProjectsTab
+              projects={projects}
+              loaded={loaded}
+              publicOrigin={publicOrigin}
+              onAdd={addProject}
+              onToggleMonitoring={toggleMonitoring}
+              onDelete={deleteProject}
+              onRescan={triggerScan}
+              onDownloadFixPack={downloadFixPack}
+            />
+            <HostedSurfacesSection
+              projects={projects}
+              loaded={loaded}
+              isPro={isPro}
+              origin={publicOrigin}
+              onUpgrade={() => setCheckoutTier("pro_monthly")}
+            />
+          </div>
         )}
         {activeTab === "history" && <HistoryTab scans={scans} loaded={loaded} onDownloadFixPack={downloadFixPack} />}
         {activeTab === "api-keys" &&
-          (user.plan === "pro" ? (
-            <ApiKeysTab
-              apiKeys={apiKeys}
-              loaded={loaded}
-              apiOrigin={publicOrigin}
-              revealedKey={revealedKey}
-              onDismissRevealed={() => setRevealedKey(null)}
-              onCreate={createApiKey}
-              onRevoke={revokeApiKey}
-            />
+          (isPro ? (
+            <>
+              <ApiKeysTab
+                apiKeys={apiKeys}
+                loaded={loaded}
+                apiOrigin={publicOrigin}
+                revealedKey={revealedKey}
+                onDismissRevealed={() => setRevealedKey(null)}
+                onCreate={createApiKey}
+                onRevoke={revokeApiKey}
+              />
+              <RemoteMcpCard origin={publicOrigin} isPro />
+            </>
           ) : (
-            <section className="rounded-2xl border border-[#6A5CFF]/30 bg-[#101018] p-6 sm:p-8">
-              <p className={EYEBROW_CLASS}>Pro Continuous &middot; CI/CD &amp; Automation</p>
-              <h2 className="mt-2 font-display text-xl font-semibold tracking-[-0.02em] text-[#F5F6FA]">
-                Programmatic API Keys &amp; Automated Gates
-              </h2>
-              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#9BA3B3]">
-                Generate scoped <code className="font-mono text-xs text-[#E6E9F5]">prs_live_...</code>{" "}
-                Bearer tokens to run deterministic Agent-Readability scans inside GitHub Actions,
-                CI pipelines, and the upcoming v1.1 Remote MCP Server — plus continuously monitor
-                up to 5 domains.
-              </p>
-              <div className="mt-5 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setCheckoutTier("pro_monthly")}
-                  className={cn(PRIMARY_BUTTON, "h-11 px-5 text-sm")}
-                >
-                  <Sparkles aria-hidden="true" className="h-4 w-4" />
-                  Upgrade to Pro Continuous &middot; 18.95 €/mo
-                </button>
-                <Link href="/api-docs" className={cn(GHOST_BUTTON, "h-11 px-4 text-sm")}>
-                  Read API Docs
-                </Link>
-              </div>
-              <p className="mt-3 text-xs text-[#7D8597]">
-                Final price pursuant to § 19 UStG (0% VAT) &middot; Cancel anytime via Billing Portal or /kuendigen.
-              </p>
-            </section>
+            <>
+              <section className="rounded-2xl border border-[#6A5CFF]/30 bg-[#101018] p-6 sm:p-8">
+                <p className={EYEBROW_CLASS}>Pro Continuous &middot; CI/CD &amp; Automation</p>
+                <h2 className="mt-2 font-display text-xl font-semibold tracking-[-0.02em] text-[#F5F6FA]">
+                  Programmatic API Keys &amp; Automated Gates
+                </h2>
+                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#9BA3B3]">
+                  Generate scoped <code className="font-mono text-xs text-[#E6E9F5]">prs_live_...</code> Bearer tokens
+                  to run deterministic agent-readability scans in GitHub Actions and CI pipelines, connect the Pro Remote
+                  MCP server (<code className="font-mono text-xs text-[#E6E9F5]">POST /api/mcp</code>) and host live MCP
+                  surfaces for up to {PRO_MAX_MONITORED_DOMAINS} domains.
+                </p>
+                <div className="mt-5 flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setCheckoutTier("pro_monthly")}
+                    className={cn(PRIMARY_BUTTON, "h-11 px-5 text-sm")}
+                  >
+                    <Sparkles aria-hidden="true" className="h-4 w-4" />
+                    Upgrade to Pro Continuous &middot; 18.95 €/mo
+                  </button>
+                  <Link href="/api-docs" className={cn(GHOST_BUTTON, "h-11 px-4 text-sm")}>
+                    Read API Docs
+                  </Link>
+                </div>
+                <p className="mt-3 text-xs text-[#7D8597]">
+                  Final price pursuant to § 19 UStG (0% VAT) &middot; Cancel anytime via Billing Portal or /kuendigen.
+                </p>
+              </section>
+              <RemoteMcpCard origin={publicOrigin} isPro={false} />
+            </>
           ))}
       </div>
 

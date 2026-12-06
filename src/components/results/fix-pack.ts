@@ -1,6 +1,11 @@
-/** Files generated into every Fix-Pack ZIP (mirrors src/lib/scanner/fix-pack.ts). */
+/** Files generated into every Headless Transformation Kit ZIP (mirrors src/lib/scanner/fix-pack.ts). */
 export const FIX_PACK_FILES = [
   "llms.txt",
+  "llms-full.txt",
+  "well-known-mcp-server-card.json",
+  "well-known-api-catalog.json",
+  "mcp-server-starter.ts",
+  "markdown-middleware.ts",
   "schema-org.jsonld",
   "robots-ai-patch.txt",
   "AI_IDE_FIX_PROMPT.md",
@@ -20,13 +25,13 @@ export async function downloadFixPackZip(scanId: string, domain: string): Promis
     const res = await fetch(`/api/scan/${scanId}/fix-pack`, { credentials: "same-origin" });
     if (!res.ok) {
       const data = (await res.json().catch(() => ({}))) as { error?: string };
-      return { ok: false, status: res.status, error: data.error || "Unable to download Fix-Pack ZIP." };
+      return { ok: false, status: res.status, error: data.error || "Unable to download Headless Kit ZIP." };
     }
     const blob = await res.blob();
     const href = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = href;
-    anchor.download = `parsory-fix-pack-${domain}.zip`;
+    anchor.download = `parsory-headless-kit-${domain}.zip`;
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
@@ -34,6 +39,6 @@ export async function downloadFixPackZip(scanId: string, domain: string): Promis
     setTimeout(() => URL.revokeObjectURL(href), 1000);
     return { ok: true };
   } catch {
-    return { ok: false, status: 0, error: "Network error while downloading the Fix-Pack ZIP." };
+    return { ok: false, status: 0, error: "Network error while downloading the Headless Kit ZIP." };
   }
 }

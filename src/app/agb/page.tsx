@@ -5,7 +5,7 @@ import { TermsDe, TermsEn } from "@/components/legal/LegalDocuments";
 export const metadata: Metadata = {
   title: "AGB / Terms of Service",
   description:
-    "Allgemeine Geschäftsbedingungen für Parsory.com — Free Tier, Deep Audit Pass (8,99 €) und Pro Continuous (18,95 €/Monat).",
+    "Allgemeine Geschäftsbedingungen für Parsory.com — Free Tier, Headless Kit Pass (8,99 €) und Pro Continuous (18,95 €/Monat).",
   alternates: { canonical: "/agb" },
 };
 

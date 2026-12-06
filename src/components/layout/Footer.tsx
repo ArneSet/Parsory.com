@@ -7,7 +7,7 @@ import { ParsoryRibbonLogo } from "@/components/brand/ParsoryRibbonLogo";
 import { LEGAL_ENTITY } from "@/config/legal";
 
 const PRODUCT_LINKS = [
-  { label: "Scanner", href: "/" },
+  { label: "Compiler", href: "/" },
   { label: "Pricing", href: "/pricing" },
   { label: "Roadmap", href: "/roadmap" },
   { label: "API Docs", href: "/api-docs" },
@@ -41,7 +41,7 @@ export function Footer() {
               <ParsoryRibbonLogo size={22} showWordmark />
             </Link>
             <p className="max-w-xs text-[13px] leading-relaxed text-[#7D8597]">
-              The sensory layer for the agentic web. Machine perception, made visible.
+              The sensory layer for the agentic web. Headless Surface Compiler &amp; Hosted MCP Layer.
             </p>
             <p className="font-mono text-[11px] text-[#5F6678]">
               {LEGAL_ENTITY.emailPrimary} &middot; Berlin, Germany
@@ -99,7 +99,7 @@ export function Footer() {
 
         <div className="mt-8 flex flex-col gap-1.5 border-t border-white/[0.06] pt-5 text-[12px] text-[#7D8597] sm:flex-row sm:items-center sm:justify-between">
           <span>{LEGAL_ENTITY.productLine}</span>
-          <span className="text-[#5F6678]">Perceive · Parse · Structure · Extract · Understand</span>
+          <span className="text-[#5F6678]">Perceive · Structure · Compile · Deploy · Ambient</span>
         </div>
       </div>
     </footer>

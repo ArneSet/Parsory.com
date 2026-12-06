@@ -16,7 +16,7 @@ export interface PreCheckoutModalProps {
   onClose: () => void;
   /** Optional relative route to return to after Stripe Checkout succeeds. */
   returnPath?: string;
-  /** Optional scan ID to auto-unlock once Deep Audit Pass payment settles. */
+  /** Optional scan ID to auto-unlock once Headless Kit Pass payment settles. */
   returnScanId?: string;
 }
 

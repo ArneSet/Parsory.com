@@ -9,10 +9,12 @@ import { cn } from "@/lib/utils/cn";
 import { accentInk, SENSORY_STORY_LAYERS } from "./layers";
 
 /*
- * Vector twin of the WebGL stack: the same plate footprint, the same layer
- * glyph layouts (from stackLayout) and the same 3/4 camera, projected into
- * an SVG. Every outline is a true projection of the skewed plane, so focus
- * highlights follow the plates instead of floating as screen rectangles.
+ * Vector twin of the WebGL audit stack (Movement I): the same plate
+ * footprint, the same layer glyph layouts (from stackLayout) and the same
+ * 3/4 camera, projected into an SVG. Every outline is a true projection of
+ * the skewed plane, so focus highlights follow the plates instead of
+ * floating as screen rectangles. Movement II's stills are in
+ * StoryFallbackArt.tsx.
  *
  * Pure math, no client JS: renders identically on server and client.
  */
@@ -113,22 +115,24 @@ const LAYER_GLYPHS: readonly Glyph[][] = [
       block.z + block.depth / 2,
     ),
   ),
+  // 04 Extract: the entity graph, four nodes and the edges between them.
   [
     ...ENTITY_LINKS.map(([from, to]) => line([from.x, from.z], [to.x, to.z])),
-    ...ENTITY_NODES.map((node) => circle(node.x, node.z, 0.1)),
+    ...ENTITY_NODES.map((node) => circle(node.x, node.z, node.size * 0.8)),
   ],
+  // 05 Diagnose: three pillars around the beam, and the score rail with today's mark.
   [
     circle(0, 0, 0.16),
-    circle(0, 0, 0.32),
-    line([-0.5, 0], [-0.38, 0]),
-    line([0.38, 0], [0.5, 0]),
-    line([0, -0.5], [0, -0.38]),
-    line([0, 0.38], [0, 0.5]),
+    rect(-0.84, -0.5, -0.5, -0.16),
+    rect(-0.17, 0.26, 0.17, 0.6),
+    rect(0.5, -0.5, 0.84, -0.16),
+    line([-1.0, 0.78], [1.0, 0.78]),
+    line([-0.32, 0.7], [-0.32, 0.86], "danger"),
   ],
 ];
 
 interface IsometricStackArtProps {
-  /** Highlighted layer (0..4); null renders every plate neutral. */
+  /** Highlighted plate (0..4); null, or an act beyond the stack, renders every plate neutral. */
   activeIndex?: number | null;
   /** Vertical gap between plates in world units (0.07 = compact slab). */
   gap?: number;
@@ -151,7 +155,9 @@ export function IsometricStackArt({
     transform: `translateY(${active ? -lift : 0}px)`,
     transition: "transform 420ms cubic-bezier(0.22, 1, 0.36, 1)",
   });
-  const activeLayer = activeIndex === null ? null : SENSORY_STORY_LAYERS[activeIndex];
+  // An index outside the stack highlights nothing instead of reading past the plates.
+  const focused = activeIndex !== null && activeIndex >= 0 && activeIndex < SENSORY_STORY_LAYERS.length ? activeIndex : null;
+  const activeLayer = focused === null ? null : (SENSORY_STORY_LAYERS[focused] ?? null);
   const glyphPoints = (index: number, glyph: Glyph) =>
     toPoints(glyph.points.map(([gx, gz]) => project(gx, plateY(index), gz)));
 
@@ -172,7 +178,7 @@ export function IsometricStackArt({
   const width = Math.max(...xs) + pad + (showIndices ? 34 : 0) - minX;
   const height = Math.max(...ys) + pad - minY;
 
-  const beamActive = activeIndex === SENSORY_STORY_LAYERS.length - 1;
+  const beamActive = focused === SENSORY_STORY_LAYERS.length - 1;
 
   return (
     <svg
@@ -186,7 +192,7 @@ export function IsometricStackArt({
         const layer = SENSORY_STORY_LAYERS[index];
         if (!layer) return null;
         const y = plateY(index);
-        const isActive = index === activeIndex;
+        const isActive = index === focused;
         const top = OUTLINE.map(([x, z]) => project(x, y, z));
         const skirt = OUTLINE.map(([x, z]) => project(x, y - PLATE.thickness * 2, z));
         const stroke = isActive ? layer.accent : "rgba(230, 233, 245, 0.18)";
@@ -264,20 +270,20 @@ export function IsometricStackArt({
         X-ray pass: the focused plate's outline and glyphs again, dashed, on
         top of everything — hidden edges read like a technical drawing.
       */}
-      {activeLayer && activeIndex !== null && (
+      {activeLayer && focused !== null && (
         <g style={liftStyle(true)} opacity={0.6} pointerEvents="none">
           <polygon
-            points={toPoints(OUTLINE.map(([x, z]) => project(x, plateY(activeIndex), z)))}
+            points={toPoints(OUTLINE.map(([x, z]) => project(x, plateY(focused), z)))}
             fill="none"
             stroke={activeLayer.accent}
             strokeDasharray="3 3"
             vectorEffect="non-scaling-stroke"
           />
-          {LAYER_GLYPHS[activeIndex]?.map((glyph, glyphIndex) =>
+          {LAYER_GLYPHS[focused]?.map((glyph, glyphIndex) =>
             glyph.closed ? (
-              <polygon key={glyphIndex} points={glyphPoints(activeIndex, glyph)} fill="none" stroke={accentInk(activeLayer.accent, 0.25)} strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />
+              <polygon key={glyphIndex} points={glyphPoints(focused, glyph)} fill="none" stroke={accentInk(activeLayer.accent, 0.25)} strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />
             ) : (
-              <polyline key={glyphIndex} points={glyphPoints(activeIndex, glyph)} fill="none" stroke={accentInk(activeLayer.accent, 0.25)} strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />
+              <polyline key={glyphIndex} points={glyphPoints(focused, glyph)} fill="none" stroke={accentInk(activeLayer.accent, 0.25)} strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />
             ),
           )}
         </g>

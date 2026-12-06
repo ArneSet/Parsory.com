@@ -1,4 +1,4 @@
-import type { AiBotPolicy } from "@/types/scan";
+import type { AiBotPolicy, ContentSignalPolicy } from "@/types/scan";
 
 export const TRACKED_AI_BOTS = [
   "GPTBot",
@@ -7,6 +7,40 @@ export const TRACKED_AI_BOTS = [
   "PerplexityBot",
   "Google-Extended",
 ] as const;
+
+/**
+ * Parses `Content-Signal` (and legacy `Content-Usage`) directives inside robots.txt,
+ * e.g. `Content-Signal: search=yes, ai-input=yes, ai-train=no`.
+ */
+export function parseContentSignalPolicy(
+  robotsTxt: string | null,
+): ContentSignalPolicy {
+  if (!robotsTxt || !robotsTxt.trim()) {
+    return { present: false, raw: null };
+  }
+
+  for (const rawLine of robotsTxt.split(/\r?\n/)) {
+    const line = rawLine.replace(/#.*$/, "").trim();
+    if (!line) continue;
+    const match = /^content-signal\s*:\s*(.+)$/i.exec(line);
+    if (!match) continue;
+
+    const raw = match[1]!.trim();
+    const policy: ContentSignalPolicy = { present: true, raw };
+
+    for (const part of raw.split(",")) {
+      const [k, v] = part.split("=").map((s) => s.trim().toLowerCase());
+      if (v !== "yes" && v !== "no") continue;
+      if (k === "search") policy.search = v;
+      if (k === "ai-input") policy.aiInput = v;
+      if (k === "ai-train") policy.aiTrain = v;
+    }
+
+    return policy;
+  }
+
+  return { present: false, raw: null };
+}
 
 interface RuleGroup {
   agents: string[];

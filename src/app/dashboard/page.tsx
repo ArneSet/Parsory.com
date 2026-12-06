@@ -6,7 +6,7 @@ import { getPublicAppOrigin } from "@/lib/utils/public-origin";
 export const metadata: Metadata = {
   title: "Dashboard",
   description:
-    "Manage monitored domains, view scan history, re-download Fix-Pack ZIP bundles, and manage Parsory API keys.",
+    "Manage monitored domains, live Hosted MCP surfaces, scan history, Headless Kit ZIP bundles, and Parsory API keys.",
 };
 
 // Rendered per request so snippet origins follow the runtime NEXT_PUBLIC_APP_URL

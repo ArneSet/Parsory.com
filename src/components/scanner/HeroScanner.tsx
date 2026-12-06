@@ -18,8 +18,16 @@ const HeroAmbientCanvas = dynamic(
 
 const DEMO_TARGETS = ["stripe.com", "linear.app", "vercel.com", "example.com"] as const;
 
-/** What the audit covers; `/llms.txt` is a path, so it alone renders in mono. */
-const AUDITED_FOR = ["GPTBot", "OAI-SearchBot", "ClaudeBot", "PerplexityBot", "Google-Extended", "/llms.txt", "Schema.org JSON-LD"] as const;
+/** What the compiler measures and ships; `/llms.txt` is a path, so it alone renders in mono. */
+const COMPILED_SIGNALS = [
+  "Chromium vs. Raw HTTP",
+  "Hosted MCP Surface",
+  "RFC 8288 Link",
+  "Content-Signal",
+  "MCP Server Card",
+  "/llms.txt",
+  "Schema.org JSON-LD",
+] as const;
 
 const FOCUS_LABEL_ID = "hero-scan-focus-label";
 
@@ -35,8 +43,8 @@ export function HeroScanner() {
     error,
     launchScan,
   } = useScanLauncher("full");
-  // The optical plane's horizon sits on the "Audited for" line: a floor
-  // under the content instead of a rule through the command row.
+  // The optical plane's horizon sits on the signals line: a floor under the
+  // content instead of a rule through the command row.
   const horizonRef = useRef<HTMLParagraphElement>(null);
   const [ambientReady, setAmbientReady] = useState(false);
 
@@ -67,18 +75,24 @@ export function HeroScanner() {
         />
       </div>
 
-      <div className="mx-auto w-full max-w-4xl px-4 pb-14 pt-14 text-center sm:px-6 sm:pb-16">
+      <div className="mx-auto w-full max-w-4xl px-4 pb-12 pt-10 text-center sm:px-6 sm:pb-14">
+        <p className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-[12.5px] font-medium text-[#C9CEDB]">
+          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#6A5CFF]" />
+          Headless Surface Compiler &amp; Hosted MCP Layer
+        </p>
+
+        {/* The trailing space keeps the DOM text "Machine perception, made visible." for crawlers and copy-paste. */}
         <h1
           id="hero-heading"
-          className="font-display text-[2.75rem] font-semibold leading-[1.05] tracking-[-0.035em] text-[#F5F6FA] sm:text-6xl lg:text-[4.5rem]"
+          className="mt-5 font-display text-[2.75rem] font-semibold leading-[1.05] tracking-[-0.035em] text-[#F5F6FA] sm:text-6xl lg:text-[4.5rem]"
         >
-          <span className="block">Machine perception,</span>
+          <span className="block">Machine perception,{" "}</span>
           <span className="block">made visible.</span>
         </h1>
 
         <p className="mx-auto mt-6 max-w-[40rem] text-pretty text-[16px] leading-relaxed text-[#9BA3B3] sm:text-[18px]">
-          See what AI crawlers and answer engines actually extract from any URL: raw HTML against the hydrated
-          DOM, crawler rules, JSON-LD and fixes you can ship today.
+          Compile any website into a live MCP server agents can call. Parsory diffs raw HTTP against hydrated
+          Chromium, then hosts what agents need beside your untouched storefront.
         </p>
 
         <div className="mx-auto mt-10 max-w-[40rem]">
@@ -148,10 +162,10 @@ export function HeroScanner() {
 
         <p
           ref={horizonRef}
-          className="mx-auto mt-12 flex max-w-3xl flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[13px] text-[#7D8597]"
+          className="mx-auto mt-10 flex max-w-3xl flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[13px] text-[#7D8597]"
         >
-          <span>Audited for</span>
-          {AUDITED_FOR.map((signal) => (
+          <span>Measures &amp; compiles</span>
+          {COMPILED_SIGNALS.map((signal) => (
             <span key={signal} className={cn("whitespace-nowrap text-[#C9CEDB]", signal.startsWith("/") && "font-mono text-[12px]")}>
               {signal}
             </span>

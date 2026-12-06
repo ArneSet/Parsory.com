@@ -13,6 +13,14 @@ import {
   verifyAccessGateCookie,
 } from "@/lib/security/access-gate";
 
+const AGENT_LINK_HEADER = [
+  '</.well-known/api-catalog>; rel="api-catalog"',
+  '</api-docs>; rel="service-doc"',
+  '</openapi.json>; rel="service-desc"; type="application/openapi+json"',
+  '</llms.txt>; rel="describedby"; type="text/markdown"',
+  '</.well-known/mcp/server-card.json>; rel="https://modelcontextprotocol.io/rel/server-card"',
+].join(", ");
+
 function attachPreviewHeaders(
   response: NextResponse,
   gateActive: boolean,
@@ -131,10 +139,18 @@ export function proxy(request: NextRequest) {
     const response = NextResponse.rewrite(new URL("/llms.txt", request.url));
     response.headers.set("Content-Type", "text/markdown; charset=utf-8");
     response.headers.set("Vary", "Accept");
+    if (!gateActive) {
+      response.headers.set("Link", AGENT_LINK_HEADER);
+    }
     return attachPreviewHeaders(response, gateActive);
   }
 
-  return attachPreviewHeaders(NextResponse.next(), gateActive);
+  const nextRes = NextResponse.next();
+  if (!gateActive && pathname === "/") {
+    nextRes.headers.append("Link", AGENT_LINK_HEADER);
+    nextRes.headers.append("Vary", "Accept");
+  }
+  return attachPreviewHeaders(nextRes, gateActive);
 }
 
 export const config = {

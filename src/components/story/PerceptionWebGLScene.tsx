@@ -6,15 +6,18 @@ import * as THREE from "three";
 import { cn } from "@/lib/utils/cn";
 import { actFromProgress } from "./acts";
 import { DESKTOP_FOV, MOBILE_FOV, sampleCameraPose } from "./cameraChoreography";
-import { focusPositionFromProgress } from "./choreography";
-import { IsometricStackArt } from "./IsometricStackArt";
 import {
-  CONSTELLATION_LINKS, CONSTELLATION_POINTS, constellationTint, createProductArtifacts, isEntityNode, SEMANTIC_CELLS,
-} from "./productArtifacts";
+  auditClockFromProgress, beamReachFromProgress, breakthroughFromProgress, DEPLOY_STATION_Y, focusPositionFromProgress,
+  layerEnergyFromFocus, layerReliefFromEnergy, stackCollapseFromProgress, stackLayerY, stackPresenceFromProgress,
+  stageFromProgress, stationYFromProgress,
+} from "./choreography";
+import { createDeploymentStage } from "./deploymentStage";
+import { createProductArtifacts, PLATE_SHAPE, SEMANTIC_CELLS, SURFACE_Y } from "./productArtifacts";
 import {
   beamFragment, beamVertex, createParticleGeometry, glassFragment, glassVertex,
   hazeFragment, hazeVertex, particleFragment, particleVertex,
 } from "./shaders";
+import { StoryFallbackArt } from "./StoryFallbackArt";
 import type { PerceptionWebGLSceneProps, StoryAct } from "./types";
 import { REDUCED_MOTION_QUERY, useHydrated, useMediaQuery } from "./useMediaQuery";
 
@@ -27,12 +30,14 @@ const TINTS = [INDIGO, INDIGO, AURORA, AURORA, EMBER];
 const UP = new THREE.Vector3(0, 1, 0);
 const RIGHT = new THREE.Vector3(1, 0, 0);
 const GL_OPTIONS = { antialias: true, powerPreference: "high-performance", alpha: false } as const;
+/** The stage never takes the pointer: clicks reach the rail, wheel and touch reach the page. */
+const CANVAS_STYLE = { pointerEvents: "none" } as const;
 
 type CanvasStatus = "loading" | "ready" | "lost";
 
 function createPlateGeometry() {
   const shape = new THREE.Shape();
-  const x = 2.62, z = 1.62, cut = 0.23;
+  const { halfX: x, halfZ: z, cut, depth, bevelSize, bevelThickness } = PLATE_SHAPE;
   shape.moveTo(-x + cut, -z);
   shape.lineTo(x - cut, -z);
   shape.lineTo(x, -z + cut);
@@ -44,9 +49,9 @@ function createPlateGeometry() {
   shape.closePath();
 
   const geometry = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.085, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.035, bevelSegments: 2, steps: 1,
+    depth, bevelEnabled: true, bevelSize, bevelThickness, bevelSegments: 2, steps: 1,
   });
-  return geometry.translate(0, 0, -0.0425).rotateX(-Math.PI / 2);
+  return geometry.translate(0, 0, -depth / 2).rotateX(-Math.PI / 2);
 }
 
 function lineGeometry(segments: number[]) {
@@ -82,7 +87,7 @@ function signalMaterial(color: string, opacity: number) {
   });
 }
 
-// Five paired traces fork from the read head and terminate at the margins of the parse plate.
+// Five paired traces fork from the read head and terminate at the margins of the protocols plate.
 function crawlGeometry() {
   const segments: number[] = [];
   for (const sign of [-1, 1]) {
@@ -116,35 +121,12 @@ function semanticGeometry() {
   return lineGeometry(segments);
 }
 
-function createConstellation(material: THREE.LineBasicMaterial) {
-  const points = CONSTELLATION_POINTS;
-  const segments: number[] = [];
-  for (const [a, b] of CONSTELLATION_LINKS) segments.push(...points[a], ...points[b]);
-
-  const nodes = new THREE.InstancedMesh(
-    new THREE.OctahedronGeometry(1),
-    new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false }),
-    points.length,
-  );
-  const marker = new THREE.Object3D();
-  const tint = new THREE.Color();
-  points.forEach(([x, y, z], i) => {
-    marker.position.set(x, y, z);
-    // The four main nodes carry the entity pills (productArtifacts.ts).
-    marker.scale.setScalar(isEntityNode(i) ? 0.062 : 0.039);
-    marker.updateMatrix();
-    nodes.setMatrixAt(i, marker.matrix);
-    nodes.setColorAt(i, tint.set(constellationTint(i)));
-  });
-  const group = new THREE.Group();
-  group.add(new THREE.LineSegments(lineGeometry(segments), material), nodes);
-  return { group, nodes };
-}
-
 function createSculpture(isMobile: boolean) {
   const root = new THREE.Group();
+  // One clock for every stack material: uProgress is the audit's own 0..1 (it holds at 1 through Movement II).
   const clock = {
-    uTime: { value: 0 }, uProgress: { value: 0 }, uFocus: { value: 0 }, uSpacing: { value: 0.25 },
+    uTime: { value: 0 }, uProgress: { value: 0 }, uFocus: { value: 0 }, uPresence: { value: 1 },
+    uBreak: { value: 0 }, uStationY: { value: 0 }, uLayerY: { value: TINTS.map(() => 0) },
   };
   const shader = (vertexShader: string, fragmentShader: string, extra: THREE.ShaderMaterialParameters = {}) =>
     new THREE.ShaderMaterial({
@@ -154,8 +136,10 @@ function createSculpture(isMobile: boolean) {
 
   const plate = createPlateGeometry();
   const perimeter = new THREE.EdgesGeometry(plate, 18);
-  // Real Parsory artifacts in place of the abstract placeholders (productArtifacts.ts).
+  // Movement I: real Parsory audit artifacts on every plate (productArtifacts.ts).
   const artifacts = createProductArtifacts(isMobile);
+  // Movement II: the open stage below the stack (deploymentStage.ts).
+  const stage = createDeploymentStage(isMobile);
   const strata = TINTS.map((color, i) => {
     const glass = shader(glassVertex, glassFragment, {
       uniforms: { uLayer: { value: i }, uTint: { value: new THREE.Color(color) } },
@@ -164,28 +148,26 @@ function createSculpture(isMobile: boolean) {
     const layer = new THREE.Group();
     layer.add(new THREE.Mesh(plate, glass), new THREE.LineSegments(perimeter, rim));
     const surface = new THREE.Group();
-    surface.position.y = 0.082;
+    surface.position.y = SURFACE_Y;
     layer.add(surface);
     let detail: THREE.LineBasicMaterial | null = null;
-    let nodeMaterial: THREE.MeshBasicMaterial | undefined;
     if (i === 0) {
       // Perceive: the page a crawler reads, crossed by the optical scan bar.
       surface.add(artifacts.pageSurface);
       layer.add(artifacts.scanBar);
+    } else if (i === 3) {
+      // Extract: the entity graph carries its own line art and hovers over the plate.
+      surface.add(artifacts.entityGraph);
     } else {
       detail = signalMaterial(i === 1 ? MINT : color, 0.5);
-      if (i === 3) {
-        const { group, nodes } = createConstellation(detail);
-        surface.add(group);
-        nodeMaterial = nodes.material;
-      } else {
-        const geometry = i === 1 ? crawlGeometry() : i === 2 ? semanticGeometry() : reticleGeometry(0.86);
-        surface.add(new THREE.LineSegments(geometry, detail));
-      }
-      if (i === 1) layer.add(artifacts.pinAnchors);
+      const geometry = i === 1 ? crawlGeometry() : i === 2 ? semanticGeometry() : reticleGeometry(0.86);
+      surface.add(new THREE.LineSegments(geometry, detail));
+      // Protocols: the port row. Diagnose: the 3-pillar verdict on the baseplate.
+      if (i === 1) layer.add(artifacts.protocolPorts);
+      if (i === 4) surface.add(artifacts.diagnosis);
     }
     root.add(layer);
-    return { index: i, layer, surface, rim, detail, nodeMaterial };
+    return { index: i, layer, surface, rim, detail };
   });
 
   const uPointScale = { value: 40 };
@@ -194,13 +176,18 @@ function createSculpture(isMobile: boolean) {
   }));
   // Positions span three different shapes on the GPU; the CPU position bounds describe only one.
   particles.frustumCulled = false;
+  const beamUniforms = { uTop: { value: 1 }, uBottom: { value: -1 }, uLensY: { value: 0 }, uTip: { value: 0 }, uGain: { value: 1 } };
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 1, isMobile ? 32 : 48, 1, true),
-    shader(beamVertex, beamFragment, { blending: THREE.AdditiveBlending }));
+    shader(beamVertex, beamFragment, { blending: THREE.AdditiveBlending, uniforms: beamUniforms }));
+  // The beam grows far past its unit bounds once it fires down to the stage floor.
+  beam.frustumCulled = false;
+  const hazeUniforms = { uStage: { value: 0 }, uWarmth: { value: 0 } };
   const haze = new THREE.Mesh(new THREE.PlaneGeometry(12.8, 10.4), shader(hazeVertex, hazeFragment, {
-    blending: THREE.AdditiveBlending, depthTest: false, fog: false,
+    blending: THREE.AdditiveBlending, depthTest: false, fog: false, uniforms: hazeUniforms,
   }));
   haze.renderOrder = -10;
-  root.add(haze, beam, particles, artifacts.overlay);
+  root.add(haze, beam, particles, stage.root, artifacts.overlay);
+  const layerY = TINTS.map(() => 0);
   const energies = TINTS.map(() => 0);
   const reliefs = TINTS.map(() => 1);
 
@@ -209,35 +196,77 @@ function createSculpture(isMobile: boolean) {
     time: number,
     delta: number,
     camera: THREE.PerspectiveCamera,
+    restQuaternion: THREE.Quaternion,
     width: number,
     height: number,
     pixelRatio: number,
   ) {
     const focus = focusPositionFromProgress(progress);
-    const spacing = 0.25 + 0.72 * THREE.MathUtils.smoothstep(progress, 0, 0.25);
-    clock.uProgress.value = progress;
+    const collapse = stackCollapseFromProgress(progress);
+    const presence = stackPresenceFromProgress(progress);
+    const breakthrough = breakthroughFromProgress(progress);
+    const stationY = stationYFromProgress(progress);
+    clock.uProgress.value = auditClockFromProgress(progress);
     clock.uFocus.value = focus;
     clock.uTime.value = time;
-    clock.uSpacing.value = spacing;
+    clock.uPresence.value = presence;
+    clock.uBreak.value = breakthrough;
+    clock.uStationY.value = stationY;
     uPointScale.value = height * pixelRatio * (isMobile ? 0.050 : 0.033);
-    for (const { index, layer, surface, rim, detail, nodeMaterial } of strata) {
-      const energy = 1 - THREE.MathUtils.smoothstep(Math.abs(index - focus), 0, 1);
-      layer.position.y = (2 - index) * spacing;
-      rim.opacity = 0.20 + 0.63 * energy;
-      if (detail) detail.opacity = 0.16 + 0.72 * energy;
-      surface.scale.y = 0.12 + 0.88 * energy;
-      if (nodeMaterial) nodeMaterial.opacity = 0.22 + 0.78 * energy;
-      energies[index] = energy;
+    for (const { index, layer, surface, rim, detail } of strata) {
+      const energy = layerEnergyFromFocus(index, focus);
+      const y = stackLayerY(index, progress);
+      layerY[index] = y;
+      clock.uLayerY.value[index] = y;
+      layer.position.y = y;
+      layer.visible = presence > 0.001;
+      rim.opacity = (0.20 + 0.63 * energy) * presence;
+      if (detail) detail.opacity = (0.16 + 0.72 * energy) * presence;
+      // Every plate's relief sinks back into the glass as the stack folds for the break.
+      surface.scale.y = Math.max(layerReliefFromEnergy(energy) * (1 - collapse), 0.02);
+      energies[index] = energy * presence;
       reliefs[index] = surface.scale.y;
     }
-    beam.scale.y = 4 * spacing + 1.60;
-    artifacts.update({ progress, time, delta, spacing, energy: energies, relief: reliefs, camera, width, height });
+
+    // The beam spans the stack, then fires down to the hosted surface and stays lit.
+    const reach = beamReachFromProgress(progress);
+    const top = (layerY[0] ?? 0) + 0.8;
+    const bottom = THREE.MathUtils.lerp((layerY[4] ?? 0) - 0.8, DEPLOY_STATION_Y - 0.3, reach);
+    beam.scale.y = top - bottom;
+    beam.position.y = (top + bottom) / 2;
+    beamUniforms.uTop.value = top;
+    beamUniforms.uBottom.value = bottom;
+    const plateBelow = Math.min(Math.floor(focus) + 1, TINTS.length - 1);
+    const focusY = THREE.MathUtils.lerp(layerY[Math.floor(focus)] ?? 0, layerY[plateBelow] ?? 0, focus - Math.floor(focus));
+    beamUniforms.uLensY.value = THREE.MathUtils.lerp(focusY, stationY, breakthrough);
+    beamUniforms.uTip.value = reach > 0.001 && reach < 0.999 ? 1 : 0;
+    beamUniforms.uGain.value = 1 - 0.2 * breakthrough;
+
+    // The haze backlights whichever station the camera frames.
+    haze.position.y = stationY;
+    hazeUniforms.uStage.value = stageFromProgress(progress);
+    hazeUniforms.uWarmth.value = THREE.MathUtils.smoothstep(progress, 0.76, 0.81);
+
+    artifacts.update({ progress, time, delta, layerY, energy: energies, relief: reliefs, collapse, camera, width, height });
+    stage.update({ progress, time, delta, camera, restQuaternion, width, height });
+  }
+
+  /**
+   * Compiles every program and uploads every canvas texture up front. Each
+   * act's artifacts stay invisible until their act, so without this their
+   * shaders compile on the frame they first appear: measured, four programs
+   * stall that frame for ~70ms, right as their set piece comes into view.
+   */
+  function prewarm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
+    for (const texture of [...artifacts.textures, ...stage.textures]) renderer.initTexture(texture);
+    void renderer.compileAsync(root, camera, scene).catch(() => undefined);
   }
 
   function dispose() {
     // Label sprites and canvas textures; meshes and lines are released below.
     artifacts.dispose();
-    // Shared slab and perimeter buffers have five owners. Release each resource exactly once.
+    stage.dispose();
+    // Shared slab, perimeter and quad buffers have several owners. Release each resource exactly once.
     const geometries = new Set<THREE.BufferGeometry>();
     const materials = new Set<THREE.Material>();
     root.traverse(object => {
@@ -251,9 +280,8 @@ function createSculpture(isMobile: boolean) {
     for (const material of materials) material.dispose();
   }
 
-  return { root, haze, animate, dispose };
+  return { root, haze, animate, prewarm, dispose };
 }
-
 type SceneProps = Pick<PerceptionWebGLSceneProps, "progressRef" | "isMobile" | "isVisible"> & {
   onStatus: (status: CanvasStatus) => void;
 };
@@ -262,9 +290,11 @@ function PerceptionStage({ progressRef, isMobile, isVisible, onStatus }: ScenePr
   const mount = useRef<THREE.Group>(null);
   const sculpture = useRef<ReturnType<typeof createSculpture> | null>(null);
   const gl = useThree(state => state.gl);
+  const getState = useThree(state => state.get);
   const rigRef = useRef({
     position: new THREE.Vector3(), target: new THREE.Vector3(), lookAt: new THREE.Vector3(),
     offset: new THREE.Vector3(), pointer: new THREE.Vector2(), time: 0, firstFrame: true,
+    restMatrix: new THREE.Matrix4(), restQuaternion: new THREE.Quaternion(),
   });
 
   useLayoutEffect(() => {
@@ -272,6 +302,8 @@ function PerceptionStage({ progressRef, isMobile, isVisible, onStatus }: ScenePr
     if (!parent) return;
     const model = createSculpture(isMobile);
     parent.add(model.root);
+    const { scene, camera } = getState();
+    model.prewarm(gl, scene, camera);
     sculpture.current = model;
     rigRef.current.firstFrame = true;
     const lost = (event: Event) => {
@@ -287,7 +319,7 @@ function PerceptionStage({ progressRef, isMobile, isVisible, onStatus }: ScenePr
       model.dispose();
       sculpture.current = null;
     };
-  }, [gl, isMobile, onStatus]);
+  }, [gl, getState, isMobile, onStatus]);
 
   // The editorial stage passes pointer events through to links and native scrolling.
   useEffect(() => {
@@ -318,6 +350,8 @@ function PerceptionStage({ progressRef, isMobile, isVisible, onStatus }: ScenePr
     const damping = rig.firstFrame ? 1 : 1 - Math.exp(-delta * 6.5);
     rig.time += Math.min(delta, 0.1);
     sampleCameraPose(progress, isMobile, size.width / size.height, rig.position, rig.target);
+    // The shot's own orientation, before the pointer (or the idle sway) moves the eye.
+    rig.restQuaternion.setFromRotationMatrix(rig.restMatrix.lookAt(rig.position, rig.target, UP));
     const yaw = isMobile ? Math.sin(rig.time * 0.28) * 0.012 : rig.pointer.x * 0.10;
     const pitch = isMobile ? Math.sin(rig.time * 0.37) * 0.006 : rig.pointer.y * 0.045;
     rig.offset.copy(rig.position).sub(rig.target).applyAxisAngle(RIGHT, pitch).applyAxisAngle(UP, yaw);
@@ -331,6 +365,7 @@ function PerceptionStage({ progressRef, isMobile, isVisible, onStatus }: ScenePr
       rig.time,
       Math.min(delta, 0.1),
       camera as THREE.PerspectiveCamera,
+      rig.restQuaternion,
       size.width,
       size.height,
       gl.getPixelRatio(),
@@ -417,6 +452,7 @@ export function PerceptionWebGLScene({ progressRef, isVisible, isMobile }: Perce
               gl={GL_OPTIONS}
               frameloop={isVisible ? "always" : "demand"}
               camera={{ fov: isMobile ? MOBILE_FOV : DESKTOP_FOV, near: 0.1, far: 100 }}
+              style={CANVAS_STYLE}
             >
               <color attach="background" args={[VOID]} />
               <fogExp2 attach="fog" args={[VOID, 0.022]} />
@@ -428,7 +464,7 @@ export function PerceptionWebGLScene({ progressRef, isVisible, isMobile }: Perce
 
       {showVector && (
         <div className="absolute inset-x-0 bottom-[23rem] top-16 flex items-center justify-center px-8 py-2 md:inset-y-0 md:left-auto md:right-0 md:w-[62%] md:px-16 md:py-0">
-          <IsometricStackArt activeIndex={act} gap={0.5} className="h-auto max-h-full w-full max-w-md" />
+          <StoryFallbackArt act={act} className="h-auto max-h-full w-full max-w-md" />
         </div>
       )}
     </div>

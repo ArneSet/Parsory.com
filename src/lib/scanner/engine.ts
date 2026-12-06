@@ -8,10 +8,13 @@ import {
   SsrfBlockedError,
 } from "@/lib/security/ssrf-guard";
 import { normalizeDomain } from "@/lib/utils/url";
-import type { PipelineStage } from "@/types/scan";
+import type { DiscoveredRouteSummary, PipelineStage } from "@/types/scan";
 import { analyzeScannedDocument } from "./analyzer";
 import { buildSemanticDomTree } from "./dom-tree";
-import { evaluateRobotsAiPolicies } from "./robots-parser";
+import {
+  evaluateRobotsAiPolicies,
+  parseContentSignalPolicy,
+} from "./robots-parser";
 import type {
   FullScanExecutionOutput,
   ParseStageOutput,
@@ -91,6 +94,134 @@ async function probeMarkdownNegotiation(
   }
 }
 
+const AGENT_LINK_REL_PATTERN =
+  /^(?:api-catalog|service-doc|service-desc|describedby|llms|mcp|agent-skills|oauth-protected-resource|https:\/\/modelcontextprotocol\.io\/rel\/server-card)$/i;
+
+/**
+ * Extracts RFC 8288 agent-relevant `rel` types from the HTTP `Link` header,
+ * safely handling commas inside `<uri>` targets and quoted parameter values.
+ */
+export function extractAgentLinkRelations(linkHeader: string | undefined): string[] {
+  if (!linkHeader || !linkHeader.trim()) return [];
+  const found = new Set<string>();
+
+  const entryPattern = /<[^>]+>(?:\s*;\s*(?:[^,"']+|"[^"]*")*)*/g;
+  const entries = linkHeader.match(entryPattern) ?? [];
+
+  for (const segment of entries) {
+    const relMatch = /;\s*rel\s*=\s*(?:"([^"]+)"|([^\s;,]+))/i.exec(segment);
+    if (!relMatch) continue;
+    const rawRels = (relMatch[1] ?? relMatch[2] ?? "").trim();
+    for (const rel of rawRels.split(/\s+/)) {
+      if (AGENT_LINK_REL_PATTERN.test(rel)) {
+        found.add(rel.toLowerCase());
+      }
+    }
+  }
+
+  return Array.from(found);
+}
+
+function extractFirstPriceSignal(html: string): string | null {
+  const $ = cheerio.load(html || "");
+  let jsonLdPrice: string | null = null;
+  $('script[type="application/ld+json"]').each((_, el) => {
+    if (jsonLdPrice) return;
+    try {
+      const raw = $(el).text().trim();
+      const match =
+        /"price"\s*:\s*"?(\d+(?:[.,]\d{1,2})?)"?[\s\S]{0,120}?"priceCurrency"\s*:\s*"([A-Z]{3})"/i.exec(
+          raw,
+        ) ||
+        /"priceCurrency"\s*:\s*"([A-Z]{3})"[\s\S]{0,120}?"price"\s*:\s*"?(\d+(?:[.,]\d{1,2})?)"?/i.exec(
+          raw,
+        );
+      if (match) {
+        const isCurrencyFirst = /^[A-Z]{3}$/.test(match[1] ?? "");
+        const price = isCurrencyFirst ? match[2] : match[1];
+        const currency = isCurrencyFirst ? match[1] : match[2];
+        if (price && Number(price.replace(",", ".")) > 0) {
+          jsonLdPrice = `${currency} ${price}`;
+        }
+      }
+    } catch {
+      // ignore invalid JSON-LD
+    }
+  });
+  if (jsonLdPrice) return jsonLdPrice;
+
+  $("script,style,noscript,svg").remove();
+  const text = $("body").text().replace(/\s+/g, " ");
+  const textMatch =
+    /(?:€|\$|£)\s?\d{1,4}(?:[.,]\d{2})?(?:\s?\/\s?(?:mo|month|yr|year|Monat|Jahr))?|\d{1,4}(?:[.,]\d{2})?\s?(?:€|EUR|USD)(?:\s?\/\s?(?:mo|month|yr|year|Monat|Jahr))?/i.exec(
+      text,
+    );
+  return textMatch ? textMatch[0].trim() : null;
+}
+
+/**
+ * Bounded same-origin key-route discovery peek (max 2 fetches: 1 pricing route + 1 docs/API route).
+ * Always routed through `safeFetch` with strict 4s timeout & 256 KB cap.
+ */
+async function probeBoundedKeyRoutes(
+  rawHtml: string,
+  finalUrl: string,
+): Promise<DiscoveredRouteSummary[]> {
+  const parsedBase = new URL(finalUrl);
+  const currentPath = parsedBase.pathname.replace(/\/+$/, "") || "/";
+  const $ = cheerio.load(rawHtml || "");
+
+  let pricingPath: string | null = null;
+  let docsPath: string | null = null;
+
+  $("a[href]").each((_, el) => {
+    if (pricingPath && docsPath) return;
+    const rawHref = $(el).attr("href")?.trim();
+    if (!rawHref || rawHref.startsWith("#") || rawHref.startsWith("mailto:") || rawHref.startsWith("javascript:")) {
+      return;
+    }
+    try {
+      const resolved = new URL(rawHref, finalUrl);
+      if (resolved.origin !== parsedBase.origin) return;
+      const cleanPath = resolved.pathname.replace(/\/+$/, "") || "/";
+      if (cleanPath === currentPath) return;
+
+      if (!pricingPath && /^\/(?:pricing|plans|preise|tarife)(?:\/.*)?$/i.test(cleanPath)) {
+        pricingPath = cleanPath;
+      } else if (!docsPath && /^\/(?:docs|api-docs|developers|documentation|api)(?:\/.*)?$/i.test(cleanPath)) {
+        docsPath = cleanPath;
+      }
+    } catch {
+      // ignore malformed href
+    }
+  });
+
+  const targets: Array<{ kind: "pricing" | "docs"; path: string }> = [];
+  if (pricingPath) targets.push({ kind: "pricing", path: pricingPath });
+  if (docsPath) targets.push({ kind: "docs", path: docsPath });
+  if (targets.length === 0) return [];
+
+  const results = await Promise.all(
+    targets.map(async (target): Promise<DiscoveredRouteSummary | null> => {
+      const probe = await safeProbeOptionalFile(parsedBase.origin, target.path, 4_000);
+      if (!probe.ok) return null;
+      const route$ = cheerio.load(probe.body || "");
+      const routeTitle = route$("title").first().text().replace(/\s+/g, " ").trim() || null;
+      const detectedPrice = extractFirstPriceSignal(probe.body);
+      return {
+        path: target.path,
+        kind: target.kind,
+        status: probe.status,
+        title: routeTitle ? routeTitle.slice(0, 120) : null,
+        hasPricingSignal: Boolean(detectedPrice) || /pricing|plan|€|\$/i.test(probe.body.slice(0, 16_000)),
+        detectedPrice,
+      };
+    }),
+  );
+
+  return results.filter((r): r is DiscoveredRouteSummary => r !== null);
+}
+
 async function runParseStage(targetUrl: string): Promise<ParseStageOutput> {
   // Primary SSRF-hardened raw HTML fetch (no JavaScript)
   const mainRes = await safeFetch(targetUrl, {
@@ -104,23 +235,33 @@ async function runParseStage(targetUrl: string): Promise<ParseStageOutput> {
   const origin = finalParsedUrl.origin;
   const normalizedDomain = normalizeDomain(finalParsedUrl.hostname);
 
-  // Parallel discovery checks on the same verified origin
+  // Parallel open-protocol discovery checks + bounded key-route peek on the same verified origin
   const [
     robotsRes,
     llmsRes,
     llmsFullRes,
     sitemapRes,
     mcpRes,
+    mcpServerCardRes,
+    agentCardRes,
+    apiCatalogRes,
+    agentSkillsRes,
     openApiRes,
     supportsMarkdownAccept,
+    discoveredRoutes,
   ] = await Promise.all([
     safeProbeOptionalFile(origin, "/robots.txt"),
     safeProbeOptionalFile(origin, "/llms.txt"),
     safeProbeOptionalFile(origin, "/llms-full.txt"),
     safeProbeOptionalFile(origin, "/sitemap.xml"),
     safeProbeOptionalFile(origin, "/.well-known/mcp.json"),
+    safeProbeOptionalFile(origin, "/.well-known/mcp/server-card.json"),
+    safeProbeOptionalFile(origin, "/.well-known/agent.json"),
+    safeProbeOptionalFile(origin, "/.well-known/api-catalog"),
+    safeProbeOptionalFile(origin, "/.well-known/agent-skills/index.json"),
     safeProbeOptionalFile(origin, "/openapi.json"),
     probeMarkdownNegotiation(mainRes.url),
+    probeBoundedKeyRoutes(mainRes.body, mainRes.url),
   ]);
 
   const robotsTxt =
@@ -144,13 +285,23 @@ async function runParseStage(targetUrl: string): Promise<ParseStageOutput> {
       sitemapRes.body.includes("<urlset") ||
       sitemapRes.body.includes("<sitemapindex"));
 
-  const hasMcpManifest =
-    mcpRes.ok &&
-    (mcpRes.contentType.toLowerCase().includes("json") ||
-      mcpRes.body.trim().startsWith("{"));
+  const isJsonLike = (res: { ok: boolean; body: string; contentType: string }) =>
+    res.ok &&
+    !res.contentType.toLowerCase().includes("text/html") &&
+    (res.contentType.toLowerCase().includes("json") ||
+      res.body.trim().startsWith("{"));
+
+  const hasMcpManifest = isJsonLike(mcpRes);
+  const hasMcpServerCard = isJsonLike(mcpServerCardRes);
+  const hasAgentCard = isJsonLike(agentCardRes);
+  const hasApiCatalog =
+    isJsonLike(apiCatalogRes) ||
+    (apiCatalogRes.ok && apiCatalogRes.contentType.toLowerCase().includes("linkset"));
+  const hasAgentSkills = isJsonLike(agentSkillsRes);
 
   const hasOpenApiSpec =
     openApiRes.ok &&
+    !openApiRes.contentType.toLowerCase().includes("text/html") &&
     (openApiRes.contentType.toLowerCase().includes("json") ||
       openApiRes.body.includes('"openapi"'));
 
@@ -158,6 +309,8 @@ async function runParseStage(targetUrl: string): Promise<ParseStageOutput> {
     robotsTxt,
     finalParsedUrl.pathname || "/",
   );
+  const contentSignal = parseContentSignalPolicy(robotsTxt);
+  const agentLinkRelations = extractAgentLinkRelations(mainRes.headers["link"]);
 
   const rawTextLength = extractRawTextLength(mainRes.body);
   const wafOrChallengeDetected = detectWafOrChallenge(
@@ -180,11 +333,18 @@ async function runParseStage(targetUrl: string): Promise<ParseStageOutput> {
     xRobotsTag: mainRes.headers["x-robots-tag"] ?? null,
     robotsTxt,
     robotsPolicies,
+    contentSignal,
     llmsTxt,
     hasLlmsFullTxt,
     hasSitemapXml,
     hasMcpManifest,
+    hasMcpServerCard,
+    hasAgentCard,
+    hasApiCatalog,
+    hasAgentSkills,
     hasOpenApiSpec,
+    agentLinkRelations,
+    discoveredRoutes,
   };
 }
 
