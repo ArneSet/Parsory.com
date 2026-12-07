@@ -252,12 +252,12 @@ export function SensoryScrollStory() {
     return () => ctx.revert();
   }, [reducedMotion]);
 
-  // Visibility for the scene's render loop (starts half a viewport early).
+  // Visibility for the scene's render loop (starts slightly early without competing with Hero load on mobile).
   useEffect(() => {
     const runway = runwayRef.current;
     if (!runway) return;
     const observer = new IntersectionObserver(([entry]) => setIsVisible(entry?.isIntersecting ?? false), {
-      rootMargin: "50% 0px 50% 0px",
+      rootMargin: "20% 0px 20% 0px",
     });
     observer.observe(runway);
     return () => observer.disconnect();
