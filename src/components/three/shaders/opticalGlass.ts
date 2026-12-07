@@ -165,7 +165,7 @@ export const OPTICAL_GLASS_FRAGMENT = /* glsl */ `
     /* Soft luminous margin outside the pane (stands in for bloom). */
     float halo = exp(-max(d, 0.0) * 24.0) * (1.0 - inside);
     vec3 haloTint = mix(mix(EMBER, GOLD, 0.3), INDIGO, smoothstep(0.0, 0.75, uvPane.y));
-    float haloAlpha = halo * (0.11 + 0.1 * project);
+    float haloAlpha = halo * (0.11 + 0.1 * project) * (1.0 - smoothstep(0.38, 0.96, d / uPad));
 
     vec3 color = glass * (1.0 - imageAlpha) + image * imageAlpha + light;
     float coverage = bodyAlpha + (1.0 - bodyAlpha) * max(imageAlpha.g, max(imageAlpha.r, imageAlpha.b));

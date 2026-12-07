@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { ROUTE } from "@/components/roadmap/route";
 import {
-  BEACON_FRAGMENT, BEACON_VERTEX, DUST_FRAGMENT, DUST_VERTEX, FLOOR_FRAGMENT, FLOOR_VERTEX, PLATE_FRAGMENT, PLATE_VERTEX,
-  SKY_FRAGMENT, SKY_VERTEX, VEIL_FRAGMENT,
+  BEACON_FRAGMENT, BEACON_VERTEX, DUST_FRAGMENT, DUST_VERTEX, FIN_FRAGMENT, FIN_VERTEX,
+  FLOOR_FRAGMENT, FLOOR_VERTEX, PLATE_FRAGMENT, PLATE_VERTEX, SKY_FRAGMENT, SKY_VERTEX, VEIL_FRAGMENT,
 } from "@/components/three/shaders/expeditionAtmosphere";
 
 /*
@@ -52,6 +52,7 @@ const FLOOR_AHEAD = 440;
 const FLOOR_BEHIND = 80;
 /** Length of the dust field that wraps around the camera. */
 const DUST_SPAN = 72;
+const FIN_SPAN = 168;
 
 /** Deterministic dust (mulberry32), so every mount matches. */
 function createDustGeometry(count: number): THREE.BufferGeometry {
@@ -66,14 +67,63 @@ function createDustGeometry(count: number): THREE.BufferGeometry {
   const positions = new Float32Array(count * 3);
   const seeds = new Float32Array(count);
   for (let i = 0; i < count; i++) {
-    positions[i * 3] = (random() - 0.5) * 26;
-    positions[i * 3 + 1] = ROUTE.floorY + 0.3 + random() * 8.5;
-    positions[i * 3 + 2] = random() * DUST_SPAN;
-    seeds[i] = random();
+    const near = i % 3 === 0;
+    positions[i * 3] = (random() - 0.5) * (near ? 18 : 42);
+    positions[i * 3 + 1] = ROUTE.floorY + 0.4 + random() * (near ? 5 : 14);
+    positions[i * 3 + 2] = random() * DUST_SPAN * (near ? 1 : 1.6);
+    seeds[i] = near ? 0.55 + random() * 0.45 : random() * 0.5;
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 1));
+  return geometry;
+}
+
+/** Each fin and its floor reflection wrap at the same footing in one draw. */
+function createFinGeometry(lite: boolean): THREE.BufferGeometry {
+  const bayCount = lite ? 6 : 10;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const bays: number[] = [];
+  const indices: number[] = [];
+  type Corner = [number, number, number];
+  function face(z: number, reflectance: number, a: Corner, b: Corner, c: Corner, d: Corner) {
+    const i = positions.length / 3;
+    positions.push(...a, ...b, ...c, ...d);
+    uvs.push(0, 0, 1, 0, 1, 1, 0, 1);
+    for (let j = 0; j < 4; j++) bays.push(z, reflectance);
+    indices.push(i, i + 1, i + 2, i, i + 2, i + 3);
+  }
+
+  for (let i = 0; i < bayCount; i++) {
+    for (const side of [-1, 1]) {
+      const outer = i % 3 === 1;
+      const z = i * FIN_SPAN / bayCount + side * 2.4;
+      const x = side * ((outer ? 20 : 12.5) + 1.4 * Math.cos(i * 2.4 + side));
+      const foot = ROUTE.floorY;
+      const height = (outer ? 12 : 7.6) + 1.8 * Math.sin(i * 2.1 + side);
+      const width = side * (outer ? 2.1 : 1.25);
+      const depth = outer ? 4.2 : 2.8;
+      const topX = x + side * height * 0.13;
+      const sill: Corner = [x, foot, 0];
+      const crown: Corner = [topX, foot + height, 0];
+      const outerCrown: Corner = [topX + width, foot + height, 0];
+      const rearCrown: Corner = [topX, foot + height, -depth];
+      face(z, 0.22, sill, [x + width, foot, 0], outerCrown, crown);
+      face(z, 0.86, sill, [x, foot, -depth], rearCrown, crown);
+      face(z, 0.60, crown, outerCrown, [topX + width, foot + height, -depth], rearCrown);
+      if (!lite) {
+        const reflected: Corner = [topX, foot - height, 0];
+        face(z, -0.22, sill, [x + width, foot, 0], [topX + width, foot - height, 0], reflected);
+        face(z, -0.86, sill, [x, foot, -depth], [topX, foot - height, -depth], reflected);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setAttribute("aBay", new THREE.Float32BufferAttribute(bays, 2));
+  geometry.setIndex(indices);
   return geometry;
 }
 
@@ -88,6 +138,10 @@ export function createEnvironment(options: { stations: readonly EnvironmentStati
     return object;
   };
 
+  const guard = {
+    uGuard: { value: new THREE.Vector4(-1e6, -1e6, 1e6, 1e6) },
+    uGuardSoft: { value: 160 },
+  };
   const skyUniforms = {
     uHorizonY: { value: 0 },
     uVanish: { value: new THREE.Vector2() },
@@ -96,14 +150,18 @@ export function createEnvironment(options: { stations: readonly EnvironmentStati
     uTime: { value: 0 },
     uTint: { value: new THREE.Color() },
     uDawn: { value: 0 },
-    uGuard: { value: new THREE.Vector4(-1e6, -1e6, 1e6, 1e6) },
-    uGuardSoft: { value: 160 },
+    ...guard,
   };
-  add(new THREE.Mesh(quad, new THREE.ShaderMaterial({ ...ADDITIVE, vertexShader: SKY_VERTEX, fragmentShader: SKY_FRAGMENT, uniforms: skyUniforms })), -100);
+  add(new THREE.Mesh(quad, new THREE.ShaderMaterial({
+    ...ADDITIVE, vertexShader: SKY_VERTEX, fragmentShader: SKY_FRAGMENT,
+    uniforms: skyUniforms, defines: lite ? { LITE_ROOM: 1 } : {},
+  })), -100);
 
   const floorUniforms = {
     uFrontier: { value: frontierZ },
     uTint: skyUniforms.uTint,
+    uDawn: skyUniforms.uDawn,
+    ...guard,
   };
   const floorDepth = FLOOR_AHEAD + FLOOR_BEHIND;
   const floor = add(
@@ -114,6 +172,15 @@ export function createEnvironment(options: { stations: readonly EnvironmentStati
     -99,
   );
   floor.position.y = ROUTE.floorY;
+
+  add(new THREE.Mesh(createFinGeometry(lite), new THREE.ShaderMaterial({
+    ...ADDITIVE,
+    blending: THREE.NormalBlending,
+    forceSinglePass: true,
+    vertexShader: FIN_VERTEX,
+    fragmentShader: FIN_FRAGMENT,
+    uniforms: { uSpan: { value: FIN_SPAN }, uTint: skyUniforms.uTint, uDawn: skyUniforms.uDawn, ...guard },
+  })), -98);
 
   /* One beacon and one floor plate per station. */
   const stationZ = new Float32Array(stations.map((station) => station.z));
@@ -131,7 +198,7 @@ export function createEnvironment(options: { stations: readonly EnvironmentStati
   const beaconUniforms = {
     uFloorY: { value: ROUTE.floorY },
     // Low markers on the road: seen from an exhibit, the ones ahead stand under it, not inside it.
-    uSize: { value: new THREE.Vector2(0.7, 2.5) },
+    uSize: { value: new THREE.Vector2(1.4, 3.0) },
     uClear: { value: new THREE.Vector2(14, 30) },
   };
   add(
@@ -145,7 +212,7 @@ export function createEnvironment(options: { stations: readonly EnvironmentStati
   plateGeometry.setAttribute("iStation", plateState);
   plateGeometry.setAttribute("iTint", new THREE.InstancedBufferAttribute(plateTint, 3));
   plateGeometry.instanceCount = stations.length;
-  const plateUniforms = { uFloorY: { value: ROUTE.floorY }, uSize: { value: 5 } };
+  const plateUniforms = { uFloorY: { value: ROUTE.floorY }, uSize: { value: 5 }, ...guard };
   add(
     new THREE.Mesh(plateGeometry, new THREE.ShaderMaterial({ ...ADDITIVE, vertexShader: PLATE_VERTEX, fragmentShader: PLATE_FRAGMENT, uniforms: plateUniforms })),
     -97,
@@ -157,6 +224,7 @@ export function createEnvironment(options: { stations: readonly EnvironmentStati
     uCameraZ: { value: 0 },
     uSpan: { value: DUST_SPAN },
     uTint: skyUniforms.uTint,
+    ...guard,
   };
   add(
     new THREE.Points(

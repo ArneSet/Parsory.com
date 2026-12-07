@@ -382,7 +382,8 @@ const SURFACE_FRAGMENT = /* glsl */ `
     // A slow specular sweep across the glass, and its halo.
     float travel = fract(uTime * 0.07 + vSeed) * 5.0 - 2.5;
     color += MIST * exp(-pow((p.x * 0.8 + p.y * 0.5 - travel) / 0.18, 2.0)) * inside * lift * 0.06;
-    color += mix(uAccent, uAccentAlt, 0.5) * exp(-max(d, 0.0) * 9.0) * (1.0 - inside) * 0.1 * lift;
+    float halo = exp(-max(d, 0.0) * 9.0) * (1.0 - smoothstep(0.95, 0.995, max(abs(vP.x), abs(vP.y))));
+    color += mix(uAccent, uAccentAlt, 0.5) * halo * (1.0 - inside) * 0.1 * lift;
 
     gl_FragColor = vec4(color * vShown * vFade * guard(), 1.0);
     ${EXPEDITION_FINISH}

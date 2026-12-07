@@ -211,6 +211,7 @@ export const SPRITE_FRAGMENT = /* glsl */ `
     // Glyph space: y in -1..1, x in -aspect..aspect, so a wide quad carries a wide shape undistorted.
     vec2 p = vec2(vP.x * vAspect, vP.y);
     vec2 box = vec2(vAspect, 1.0);
+    float quadFade = 1.0 - smoothstep(0.86, 0.99, max(abs(vP.x), abs(vP.y)));
     float aa = max(fwidth(p.x), fwidth(p.y)) + 1e-5;
     float r = length(p);
     int shape = int(vShape + 0.5);
@@ -220,7 +221,7 @@ export const SPRITE_FRAGMENT = /* glsl */ `
 
     if (shape == ${SPRITE.glow}) {
       // A pool of light; aux.x tightens it.
-      color = tint * exp(-r * r * (2.4 + vAux.x)) * (1.0 - smoothstep(0.62, 1.0, r));
+      color = tint * exp(-r * r * (2.4 + vAux.x)) * (1.0 - smoothstep(0.62, 1.0, r)) * quadFade;
     } else if (shape == ${SPRITE.node}) {
       // A ring around a core. aux.x: story time at which it raises an alarm; aux.y: how often a packet lands on it.
       float alert = vAux.x > -50.0 ? since(vAux.x, 0.3) : 0.0;
@@ -230,7 +231,7 @@ export const SPRITE_FRAGMENT = /* glsl */ `
         : 0.0;
       float beat = fract(uTime * 0.9 + vSeed);
       float alarm = alert * hair(r - (0.24 + 0.7 * beat), aa * 1.5) * (1.0 - beat);
-      float halo = exp(-r * r * 4.5) * (1.0 - smoothstep(0.7, 1.0, r));
+      float halo = exp(-r * r * 4.5) * (1.0 - smoothstep(0.7, 1.0, r)) * quadFade;
       color = hue * (hair(r - 0.6, aa) * 0.85 + halo * (0.16 + 0.4 * landing + 0.3 * alert));
       color += mix(hue, MIST, 0.6) * solid(r - 0.2, aa) * (0.75 + 0.6 * landing);
       color += DANGER * alarm * 0.9;
@@ -246,7 +247,7 @@ export const SPRITE_FRAGMENT = /* glsl */ `
       float pip = solid(length(p - vec2(size.x - 0.2, size.y * 0.72)) - 0.075, aa);
       color = tint * (hair(d + aa, aa) * 0.9 + inside * 0.05 + rows * inside);
       color += mix(tint * 0.5, MINT, since(vAux.x, 0.3)) * pip;
-      color += tint * exp(-max(d, 0.0) * 9.0) * 0.1 * (1.0 - inside);
+      color += tint * exp(-max(d, 0.0) * 9.0) * 0.1 * (1.0 - inside) * quadFade;
     } else if (shape == ${SPRITE.file}) {
       // A file with a folded corner; it turns mint and earns its check once verified (aux.x).
       vec2 size = box * 0.84;
@@ -267,7 +268,7 @@ export const SPRITE_FRAGMENT = /* glsl */ `
       float check = min(sdSeg(c, vec2(-0.16, 0.0), vec2(-0.04, -0.12)), sdSeg(c, vec2(-0.04, -0.12), vec2(0.2, 0.16)));
       color = hue * (hair(d + aa, aa) * 0.9 + inside * (0.05 + 0.05 * verified) + (hair(crease, aa) * 0.5 + rows * 0.3) * inside);
       color += MINT * bold(check, 0.035, aa) * verified * inside;
-      color += hue * exp(-max(d, 0.0) * 9.0) * 0.08 * (1.0 - inside);
+      color += hue * exp(-max(d, 0.0) * 9.0) * 0.08 * (1.0 - inside) * quadFade;
     } else if (shape == ${SPRITE.bar}) {
       // A measure: an outline that fills to aux.x of its height over the window (aux.y, aux.z).
       vec2 size = box * vec2(0.7, 0.9);
@@ -284,23 +285,23 @@ export const SPRITE_FRAGMENT = /* glsl */ `
       float beat = fract(uTime * 0.55);
       float pulse = hair(r - (0.34 + beat * 0.5), aa * 1.4) * (1.0 - beat) * (1.0 - beat) * lit;
       color = mix(tint, MIST, 0.65) * exp(-r * r * 90.0) * (0.3 + 1.2 * lit);
-      color += tint * (exp(-r * 4.6) * 0.5 * breathe + spokes * 0.22) * lit;
+      color += tint * (exp(-r * 4.6) * 0.5 * breathe + spokes * 0.22) * lit * quadFade;
       color += tint * hair(r - 0.34, aa) * (0.3 + 0.6 * lit) + mix(tint, MIST, 0.4) * pulse * 0.8;
       color *= 1.0 - smoothstep(0.82, 1.0, r);
     } else if (shape == ${SPRITE.port}) {
       // A socket with its pin.
       float d = sdBox(p, vec2(0.5), 0.16);
-      color = tint * (hair(d, aa) * 0.9 + exp(-max(d, 0.0) * 8.0) * 0.12);
+      color = tint * (hair(d, aa) * 0.9 + exp(-max(d, 0.0) * 8.0) * 0.12 * quadFade);
       color += mix(tint, MIST, 0.6) * solid(r - 0.16, aa) * (0.45 + 0.55 * smoothstep(0.6, 1.0, vShown));
     } else if (shape == ${SPRITE.check}) {
       float d = min(sdSeg(p, vec2(-0.5, 0.02), vec2(-0.14, -0.36)), sdSeg(p, vec2(-0.14, -0.36), vec2(0.56, 0.42)));
-      color = tint * (bold(d, 0.085, aa) + exp(-d * 9.0) * 0.14);
+      color = tint * (bold(d, 0.085, aa) + exp(-d * 9.0) * 0.14 * quadFade);
     } else if (shape == ${SPRITE.cross}) {
       float d = min(sdSeg(p, vec2(-0.44), vec2(0.44)), sdSeg(p, vec2(-0.44, 0.44), vec2(0.44, -0.44)));
-      color = tint * (bold(d, 0.085, aa) + exp(-d * 9.0) * 0.14);
+      color = tint * (bold(d, 0.085, aa) + exp(-d * 9.0) * 0.14 * quadFade);
     } else if (shape == ${SPRITE.diamond}) {
       float d = (abs(p.x) + abs(p.y) - 0.62) * 0.7071;
-      color = tint * (hair(d, aa) * 0.9 + solid(r - 0.14, aa) * 0.8 + exp(-max(d, 0.0) * 8.0) * 0.1 * step(0.0, d));
+      color = tint * (hair(d, aa) * 0.9 + solid(r - 0.14, aa) * 0.8 + exp(-max(d, 0.0) * 8.0) * 0.1 * step(0.0, d) * quadFade);
     } else if (shape == ${SPRITE.key}) {
       float shaft = min(
         sdSeg(p, vec2(-0.14, 0.0), vec2(0.72, 0.0)),
@@ -344,7 +345,7 @@ export const SPRITE_FRAGMENT = /* glsl */ `
       // A plain plate: corner radius aux.x, fill aux.y.
       float d = sdBox(p, box * 0.9, vAux.x);
       float inside = solid(d, aa);
-      color = tint * (hair(d + aa, aa) * 0.85 + inside * vAux.y + exp(-max(d, 0.0) * 8.0) * 0.08 * (1.0 - inside));
+      color = tint * (hair(d + aa, aa) * 0.85 + inside * vAux.y + exp(-max(d, 0.0) * 8.0) * 0.08 * (1.0 - inside) * quadFade);
     } else {
       // A counter: aux.y ticks that light left to right over the window (aux.x, aux.z).
       float count = max(vAux.y, 1.0);
@@ -396,7 +397,7 @@ export const ARC_VERTEX = /* glsl */ `
   }
 
   void main() {
-    float extent = iRing.x + iRing.y + 0.22;
+    float extent = iRing.x + iRing.y + 0.44;
     vec2 inPlane = position.xy * extent;
     vec3 offset = rotate(vec3(inPlane, 0.0), iQuat);
     float sway = iSway.x * sin(uTime * iSway.y + iSway.z);
@@ -440,14 +441,21 @@ export const ARC_FRAGMENT = /* glsl */ `
     float halfWidth = max(vRing.y, px * 0.7);
     float d = abs(r - vRing.x) - halfWidth;
     float line = 1.0 - smoothstep(-px, px, d);
-    float glow = exp(-max(d, 0.0) * 14.0) * vStyle.w;
+    float margin = r - vRing.x - vRing.y;
+    float glowGain = vStyle.w * (1.0 - smoothstep(0.22, 0.42, margin));
+    float glow = exp(-max(d, 0.0) * 14.0) * glowGain;
 
     // Drawn on by its beat: the lit part sweeps open, with a glint at its head while it does.
     float drawn = vRing.w * easeOut(vShown);
     float full = step(TAU - 1e-3, vRing.w);
-    float lit = mix(1.0 - smoothstep(drawn - apx * 2.0, drawn, a), 1.0, full * step(0.999, vShown));
+    float closure = full * smoothstep(0.90, 0.99, vShown);
+    float lit = 1.0 - smoothstep(drawn - apx * 2.0, drawn, a);
     float within = mix(1.0 - smoothstep(vRing.w - apx * 2.0, vRing.w, a), 1.0, full);
-    float head = exp(-pow((a - drawn) / 0.07, 2.0)) * sin(vShown * 3.14159265);
+    float headDistance = abs(a - drawn);
+    headDistance = mix(headDistance, min(headDistance, TAU - headDistance), full);
+    float head = exp(-pow(headDistance / 0.07, 2.0)) * sin(vShown * 3.14159265);
+    float headBand = max(vRing.y, px) + px;
+    head *= mix(1.0, 1.0 - smoothstep(headBand, headBand + 3.0 * px, abs(r - vRing.x)), full) * (1.0 - closure);
 
     float dashes = 1.0;
     if (vStyle.x > 0.5) {
@@ -458,8 +466,21 @@ export const ARC_FRAGMENT = /* glsl */ `
       dashes = mix(dashes, vStyle.y, smoothstep(0.12, 0.45, edge));
     }
 
-    float level = max(lit, uLive * 0.34 * within);
-    vec3 color = vTint * (line * dashes + glow * 0.22) * level;
+    float ringLight = line * dashes + glow * 0.22;
+    float drawnLight = ringLight * lit;
+    if (full > 0.5) {
+      // Distance to the nearest point of the lit arc also rounds the ends of its halo.
+      // In the gap, the angular separation contributes a chord to the radial distance.
+      float gapAngle = max(0.0, min(a - drawn, TAU - a));
+      float chord = 2.0 * sin(0.5 * gapAngle);
+      float radial = r - vRing.x;
+      float capD = sqrt(radial * radial + r * vRing.x * chord * chord) - halfWidth;
+      float capLine = 1.0 - smoothstep(-px, px, capD);
+      float capGlow = exp(-max(capD, 0.0) * 14.0) * glowGain;
+      drawnLight = (capLine * dashes + capGlow * 0.22) * smoothstep(0.0, 2.0 * apx, drawn);
+      drawnLight = mix(drawnLight, ringLight, closure);
+    }
+    vec3 color = vTint * max(drawnLight, ringLight * uLive * 0.34 * within);
     color += mix(vTint, MIST, 0.6) * head * (line + glow * 0.5) * within;
     gl_FragColor = vec4(color * vFade * guard(), 1.0);
     ${EXPEDITION_FINISH}
@@ -633,31 +654,37 @@ export const LABEL_FRAGMENT = /* glsl */ `
 
   void main() {
     // A slight negative bias keeps the minified glyphs from going soft.
-    float ink = texture2D(uAtlas, vUv, -0.6).a;
+    float ink = texture2D(uAtlas, vUv, -0.4).a;
     gl_FragColor = vec4(vTint * ink * labelLevel(vShown, vAcross) * vFade * guardText(), 1.0);
     ${EXPEDITION_FINISH}
   }
 `;
 
-/** The shadow under a tag (normal blending): black, as opaque as the tag is lit, feathered into the cell's margin. */
+/** Smoked tag backing in normal blending, with a single-pixel bevel along its foot. */
 export const LABEL_HALO_FRAGMENT = /* glsl */ `
   ${KIT_COMMON}
   ${KIT_GUARD}
+  ${KIT_SDF}
   ${LABEL_LEVEL}
 
   varying vec2 vCell;
   varying float vAspect;
   varying float vAcross;
+  varying vec3 vTint;
   varying float vShown;
   varying float vFade;
 
   void main() {
-    // In units of the cell's height (1.5 em): solid over the glyphs, gone at the cell's edge.
+    // In cell heights, with a device-pixel gutter around the cut glass.
     vec2 p = vec2(vCell.x * vAspect, vCell.y);
-    vec2 d = abs(p) - vec2(0.5 * vAspect - 0.3, 0.2);
-    float away = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
-    float body = 1.0 - smoothstep(0.0, 0.3, away);
-    gl_FragColor = vec4(0.0, 0.0, 0.0, body * labelLevel(vShown, vAcross) * vFade * guardText() * 0.72);
+    float px = max(fwidth(p.y), 1e-4);
+    float d = sdBox(p, vec2(vAspect, 1.0) * 0.5 - px, 0.07);
+    float body = 1.0 - smoothstep(-0.5 * px, 0.5 * px, d);
+    float bevel = smoothstep(-1.5 * px, -0.5 * px, d) * smoothstep(0.22, 0.4, -p.y);
+    bevel *= 1.0 - smoothstep(0.14, 0.58, vAcross);
+    vec3 glass = mix(${linearRgb("#08080E")}, vTint, bevel * 0.14);
+    gl_FragColor = vec4(glass, body * 0.78 * labelLevel(vShown, vAcross) * vFade * guardText());
+    ${EXPEDITION_FINISH}
   }
 `;
 

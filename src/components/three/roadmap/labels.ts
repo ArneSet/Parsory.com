@@ -8,12 +8,12 @@ import { resolveCanvasFonts } from "@/components/three/sensory/outputCardTexture
  * loaded yet: the atlas is painted at once and again when the font arrives.
  */
 
-const ATLAS_WIDTH = 2048;
-const ATLAS_HEIGHT = 512;
-/** Painted close to the size the tags reach on screen, so they are minified by little and stay crisp. */
-const FONT_PX = 26;
-const ROW_PX = 40;
-const PAD_PX = 10;
+const ATLAS_WIDTH = 4096;
+const ATLAS_HEIGHT = 1024;
+const FONT_PX = 52;
+const ROW_PX = 80;
+const PAD_PX = 20;
+const TRACKING_PX = 0.6;
 /** Advance of JetBrains Mono, in ems. */
 const ADVANCE = 0.6;
 
@@ -38,7 +38,8 @@ export function createLabelAtlas() {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.NoColorSpace;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
+  texture.generateMipmaps = true;
 
   const cells: Array<{ text: string; x: number; y: number; width: number }> = [];
   const known = new Map<string, LabelRect>();
@@ -50,7 +51,7 @@ export function createLabelAtlas() {
   function add(text: string): LabelRect {
     const existing = known.get(text);
     if (existing) return existing;
-    const width = Math.ceil(text.length * ADVANCE * FONT_PX + PAD_PX * 2);
+    const width = Math.ceil(text.length * (ADVANCE * FONT_PX + TRACKING_PX) + PAD_PX * 2);
     if (cursorX + width > ATLAS_WIDTH) {
       cursorX = 0;
       cursorY += ROW_PX;
@@ -67,7 +68,7 @@ export function createLabelAtlas() {
       height: ROW_PX / FONT_PX,
       inset: PAD_PX / width,
     };
-    cursorX += width + 4;
+    cursorX += width + 8;
     known.set(text, rect);
     return rect;
   }
@@ -78,12 +79,13 @@ export function createLabelAtlas() {
     if (!ctx) return;
     ctx.clearRect(0, 0, ATLAS_WIDTH, ATLAS_HEIGHT);
     ctx.font = `500 ${FONT_PX}px ${resolveCanvasFonts().mono}`;
+    ctx.letterSpacing = `${TRACKING_PX}px`;
     ctx.textBaseline = "middle";
     ctx.textAlign = "left";
     ctx.fillStyle = "#FFFFFF";
     for (const cell of cells) {
       // A fallback face wider than the cell is squeezed into it, never clipped.
-      ctx.fillText(cell.text, cell.x + PAD_PX, cell.y + ROW_PX / 2 + 1, cell.width - PAD_PX * 2 + 4);
+      ctx.fillText(cell.text, cell.x + PAD_PX, cell.y + ROW_PX / 2 + 2, cell.width - PAD_PX * 2);
     }
     texture.needsUpdate = true;
   }

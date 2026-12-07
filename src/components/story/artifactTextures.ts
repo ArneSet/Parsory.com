@@ -1,23 +1,22 @@
 import * as THREE from "three";
 
 /*
- * Canvas textures for the scene's label pills. Painted with the site's own
+ * Canvas textures for the glass stack's instrument tags. Painted with the site's own
  * JetBrains Mono (self-hosted by next/font, so no runtime font fetch) and
  * repainted once the webfont is ready, since the first paint may still use a
  * fallback face. The optical HUD and the surface plaque of acts 07 and 08 are
  * painted in three/sensory/outputCardTexture.ts.
  */
 
-/** Canvas pixels per layout pixel: everything is painted at 2x for HiDPI. */
-const SCALE = 2;
-const FONT_PX = 30;
+const SCALE = 3;
+const FONT_PX = 29;
 const PILL_HEIGHT = 56;
-const PAD_X = 22;
-const DOT_SPACE = 18;
-const SUFFIX_GAP = 14;
-const MARK_WIDTH = 24;
-/** JetBrains Mono advance per em. */
-const ADVANCE = 0.6;
+const TEXT_X = 23;
+const PAD_RIGHT = 15;
+const SUFFIX_GAP = 22;
+const MARK_WIDTH = 21;
+const TRACKING = 0.4;
+const ADVANCE = FONT_PX * 0.6 + TRACKING;
 
 export interface PillSpec {
   text: string;
@@ -30,9 +29,9 @@ export interface PillSpec {
 }
 
 function pillWidthPx(spec: PillSpec): number {
-  let width = PAD_X * 2 + DOT_SPACE + spec.text.length * FONT_PX * ADVANCE;
+  let width = TEXT_X + spec.text.length * ADVANCE + PAD_RIGHT;
   if (spec.suffix) {
-    width += SUFFIX_GAP + (spec.suffix.kind === "text" ? spec.suffix.text.length * FONT_PX * ADVANCE : MARK_WIDTH);
+    width += SUFFIX_GAP + (spec.suffix.kind === "text" ? spec.suffix.text.length * ADVANCE : MARK_WIDTH);
   }
   return Math.ceil(width);
 }
@@ -61,7 +60,7 @@ export function createPillTexture(spec: PillSpec): THREE.CanvasTexture {
   return canvasTexture(pillWidthPx(spec) * SCALE, PILL_HEIGHT * SCALE);
 }
 
-/** Obsidian pill, hairline accent rim, accent dot, Mist text and an optional status. */
+/** Smoked glass with an accent blade and a contact at the centre of its lower edge. */
 export function paintPill(texture: THREE.CanvasTexture, spec: PillSpec, fontFamily: string): void {
   const canvas = texture.image as HTMLCanvasElement;
   const ctx = canvas.getContext("2d");
@@ -72,47 +71,54 @@ export function paintPill(texture: THREE.CanvasTexture, spec: PillSpec, fontFami
   ctx.clearRect(0, 0, width, height);
 
   ctx.beginPath();
-  ctx.roundRect(2, 2, width - 4, height - 4, (height - 4) / 2);
-  ctx.fillStyle = "rgba(6, 6, 10, 0.9)";
+  ctx.roundRect(1.5, 1.5, width - 3, height - 3, 4);
+  ctx.fillStyle = "rgba(6, 6, 11, 0.86)";
   ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = rgba(spec.accent, 0.62);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = "rgba(230, 233, 245, 0.14)";
   ctx.stroke();
 
-  ctx.beginPath();
-  ctx.arc(PAD_X + 4, height / 2, 4.5, 0, Math.PI * 2);
+  ctx.save();
+  ctx.shadowColor = rgba(spec.accent, 0.45);
+  ctx.shadowBlur = 2 * SCALE;
   ctx.fillStyle = spec.accent;
-  ctx.fill();
+  ctx.fillRect(8, 10, 2.5, height - 20);
+  ctx.restore();
+  ctx.fillStyle = rgba(spec.accent, 0.65);
+  ctx.fillRect(width / 2 - 7, height - 2, 14, 1);
 
-  const textX = PAD_X + DOT_SPACE;
-  ctx.font = `600 ${FONT_PX}px ${fontFamily}`;
+  const mid = height / 2;
+  const textWidth = spec.text.length * ADVANCE;
+  ctx.font = `500 ${FONT_PX}px ${fontFamily}`;
+  ctx.letterSpacing = `${TRACKING}px`;
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#F5F6FA";
-  ctx.fillText(spec.text, textX, height / 2 + 1);
+  ctx.fillText(spec.text, TEXT_X, mid + 1, textWidth);
 
   if (spec.suffix) {
-    const x = textX + ctx.measureText(spec.text).width + SUFFIX_GAP;
-    const mid = height / 2;
+    const x = TEXT_X + textWidth + SUFFIX_GAP;
+    ctx.fillStyle = "rgba(230, 233, 245, 0.22)";
+    ctx.fillRect(Math.round(x - SUFFIX_GAP / 2), mid - 10, 1, 20);
     if (spec.suffix.kind === "text") {
       ctx.fillStyle = spec.suffix.color;
-      ctx.fillText(spec.suffix.text, x, mid + 1);
+      ctx.fillText(spec.suffix.text, x, mid + 1, spec.suffix.text.length * ADVANCE);
     } else {
       ctx.beginPath();
       if (spec.suffix.kind === "check") {
-        ctx.moveTo(x + 2, mid + 1);
-        ctx.lineTo(x + 9, mid + 8);
-        ctx.lineTo(x + 22, mid - 8);
+        ctx.moveTo(x + 1, mid);
+        ctx.lineTo(x + 7, mid + 6);
+        ctx.lineTo(x + 20, mid - 7);
         ctx.strokeStyle = spec.accent;
       } else {
-        ctx.moveTo(x + 4, mid - 8);
-        ctx.lineTo(x + 20, mid + 8);
-        ctx.moveTo(x + 20, mid - 8);
-        ctx.lineTo(x + 4, mid + 8);
+        ctx.moveTo(x + 4, mid - 7);
+        ctx.lineTo(x + 18, mid + 7);
+        ctx.moveTo(x + 18, mid - 7);
+        ctx.lineTo(x + 4, mid + 7);
         ctx.strokeStyle = spec.suffix.color;
       }
-      ctx.lineWidth = 3.5;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
+      ctx.lineWidth = 2;
+      ctx.lineCap = "square";
+      ctx.lineJoin = "miter";
       ctx.stroke();
     }
   }

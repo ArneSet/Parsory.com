@@ -47,6 +47,8 @@ const PORTAL_VERTEX = /* glsl */ `
 
 const PORTAL_FRAGMENT = /* glsl */ `
   uniform vec3 uAccent;
+  uniform vec3 uCentre;
+  uniform vec2 uHalf;
 
   ${KIT_COMMON}
   ${KIT_GUARD}
@@ -82,7 +84,9 @@ const PORTAL_FRAGMENT = /* glsl */ `
     float draft = step(0.5, fract(climb * 28.0)) * 0.2 * drafted * (1.0 - drawn);
     vec3 tint = mix(uAccent, MIST, 0.25);
     vec3 color = tint * frame * (drawn + draft);
-    color += uAccent * (band * 0.13 + exp(-max(d, 0.0) * 7.0) * (1.0 - inside) * 0.12) * drawn;
+    vec2 quad = abs((vP - uCentre.xy) / uHalf);
+    float halo = exp(-max(d, 0.0) * 7.0) * (1.0 - smoothstep(0.84, 0.99, max(quad.x, quad.y)));
+    color += uAccent * (band * 0.13 + halo * (1.0 - inside) * 0.12) * drawn;
     color += MIST * head * (frame + band) * 0.9;
 
     // Once it stands, the opening carries light: more of it with every stream that passes through.

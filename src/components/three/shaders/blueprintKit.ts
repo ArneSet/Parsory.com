@@ -86,6 +86,7 @@ export const BLUEPRINT_VERTEX = /* glsl */ `
 export const BLUEPRINT_FRAGMENT = /* glsl */ `
   uniform float uTime;
   uniform float uOpacity;
+  uniform float uPad;
   uniform vec2 uSize;
 
   varying vec2 vP;
@@ -205,7 +206,7 @@ export const BLUEPRINT_FRAGMENT = /* glsl */ `
 
     /* Soft luminous margin outside the slab (stands in for bloom). */
     float halo = exp(-max(d, 0.0) * 26.0) * (1.0 - inside);
-    float haloAlpha = halo * (0.07 + 0.11 * verified + 0.1 * reading);
+    float haloAlpha = halo * (0.07 + 0.11 * verified + 0.1 * reading) * (1.0 - smoothstep(0.38, 0.96, d / (uPad * uSize.y)));
 
     vec3 color = body + light;
     float coverage = max(bodyAlpha, clamp(max(light.r, max(light.g, light.b)) * 2.6, 0.0, 1.0));

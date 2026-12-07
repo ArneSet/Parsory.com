@@ -11,13 +11,11 @@ import {
 import { Canvas, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { cn } from "@/lib/utils/cn";
+import { OBSIDIAN_SURFACE } from "./shaders/expeditionAtmosphere";
 
 /**
- * Hero backdrop: an understated optical plane. A hairline perspective floor
- * grid recedes into a single horizon line that sits behind the command
- * console; a faint scan plane sweeps toward the viewer, splitting the grid
- * into indigo/ember fringes (micro-refraction) as it passes. While a scan is
- * running the sweep accelerates and brightens.
+ * The hero's optical horizon is registered to the scanner. The sweep refracts
+ * its reflection in brushed obsidian and gains intensity while a scan runs.
  *
  * Progressive enhancement only: renders nothing below 768px, with
  * prefers-reduced-motion, or without WebGL — the CSS .parsory-optical-plane
@@ -98,71 +96,43 @@ const PLANE_FRAGMENT = /* glsl */ `
   const vec3 EMBER = vec3(1.0, 0.541, 0.239);
   const vec3 MIST = vec3(0.902, 0.914, 0.961);
 
-  // Anti-aliased grid coverage for a coordinate whose screen derivative is d.
-  float gridLines(vec2 g, vec2 d) {
-    vec2 dist = abs(fract(g - 0.5) - 0.5) / max(d, vec2(1e-4));
-    return 1.0 - min(min(dist.x, dist.y), 1.0);
-  }
-
-  float hash(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
-  }
+  ${OBSIDIAN_SURFACE}
 
   void main() {
     vec2 uv = vUv;
     float aspect = uResolution.x / max(uResolution.y, 1.0);
-    float horizon = uHorizon + uPointer.y * 0.008;
-    float vanishX = 0.5 + uPointer.x * 0.018;
+    float x = (uv.x - 0.5 - uPointer.x * 0.016) * aspect;
+    float y = uv.y - uHorizon;
+    float px = 1.0 / uResolution.y;
+    float aperture = 1.0 - smoothstep(0.21, 0.49, abs(uv.x - 0.5));
+    vec3 tint = mix(INDIGO, EMBER, smoothstep(-0.3, 0.42, x));
 
-    // Ground-plane projection: depth grows toward the horizon. Everything is
-    // computed branch-free so the derivatives stay well defined.
-    float below = max(horizon - uv.y, 1e-3);
-    float floorMask = step(uv.y, horizon);
-    float depth = 0.16 / below;
-    float lateral = (uv.x - vanishX) * aspect * depth;
-    // Half-cell lateral offset: lines pair up around the vanishing point
-    // instead of one axis line running down through the content.
-    vec2 g = vec2(lateral * 1.9 + 0.5, depth * 1.9 + uTime * 0.035);
-    vec2 d = fwidth(g);
+    // The sweep bends the reflected light and the grain in the same patch of stone.
+    float depth = 0.32 / max(-y, 0.012);
+    vec2 ground = vec2(x * depth, depth);
+    float travel = mix(0.008, uHorizon + 0.04, uSweep * uSweep);
+    float crest = -y - travel + travel * (0.16 * x * x + 0.03 * x * uPointer.x);
+    float width = 0.005 + travel * 0.045;
+    float wave = exp(-pow(abs(crest) / width, 2.0)) * smoothstep(0.0, 0.13, uSweep);
+    float refraction = wave * (0.18 + 0.82 * uScan);
+    ground.y += refraction * (0.10 + 0.06 * uPointer.y);
+    float polish = brushedObsidian(ground);
+    float reflection = exp(-abs(ground.x - 0.12 * uPointer.x) * 1.45);
+    float floorMask = smoothstep(0.0, 0.024, -y);
+    vec3 col = tint * (reflection * (0.052 + 0.095 * polish) + polish * 0.017);
+    col += mix(tint, MIST, 0.28) * refraction * (0.08 + 0.12 * polish) * exp(-x * x * 2.4);
+    col *= floorMask;
 
-    // Scan plane: a band travelling from the horizon toward the viewer.
-    float bandDepth = mix(9.0, 0.35, uSweep);
-    float bandWidth = 0.1 * bandDepth + 0.04;
-    float band = exp(-pow((depth - bandDepth) / bandWidth, 2.0)) * floorMask;
-    float bandPower = 0.22 + 0.78 * uScan;
+    float dome = exp(-abs(y) * 7.5 - x * x * 1.5);
+    float shelf = y - 0.082 - 0.023 * sin(3.1 * x + uTime * 0.045);
+    float ridge = ridgeSilhouette(vec2(x, y) * 2.0, 4.3, 2.0 * px);
+    float sky = smoothstep(-0.004, 0.007, y) * (1.0 - ridge * 0.65 * smoothstep(0.1, 0.42, abs(x)));
+    col += mix(INDIGO, tint, 0.28) * (0.11 * dome + 0.025 * exp(-shelf * shelf * 140.0)) * sky;
 
-    // Micro-refraction: the plane bends the grid and splits it into fringes.
-    float shift = band * bandPower * 0.08;
-    float gridR = gridLines(g + vec2(0.0, shift), d);
-    float gridG = gridLines(g, d);
-    float gridB = gridLines(g - vec2(0.0, shift), d);
-
-    float density = 1.0 - smoothstep(0.22, 0.8, max(d.x, d.y));
-    float nearFade = smoothstep(0.0, 0.2, horizon - uv.y);
-    float sideFade = 1.0 - smoothstep(0.26, 0.56, abs(uv.x - 0.5));
-    float gridMask = floorMask * density * nearFade * sideFade;
-
-    vec3 fringe = mix(INDIGO, EMBER, smoothstep(0.25, 0.75, uv.x));
-    vec3 col = vec3(gridR, gridG, gridB) * MIST * 0.085 * gridMask;
-    col += fringe * band * bandPower * 0.05 * sideFade;
-    col += vec3(gridR * 0.9, 0.0, gridB) * fringe * band * bandPower * 0.32 * gridMask;
-
-    // Horizon hairline with a whisper of bloom, fading toward the edges.
-    float px = (uv.y - horizon) * uResolution.y;
-    float hairline = exp(-px * px * 0.45);
-    float bloom = exp(-abs(px) * 0.05);
-    float horizonMask = 1.0 - smoothstep(0.12, 0.5, abs(uv.x - vanishX));
-    vec3 horizonColor = mix(fringe, MIST, 0.45 * (1.0 - smoothstep(0.0, 0.25, abs(uv.x - vanishX))));
-    col += horizonColor * (hairline * (0.42 + 0.3 * uScan) + bloom * (0.03 + 0.05 * uScan)) * horizonMask;
-
-    // Faint indigo haze just above the horizon.
-    float sky = max(uv.y - horizon, 0.0);
-    col += INDIGO * exp(-sky * 7.0) * (1.0 - step(uv.y, horizon)) * horizonMask * 0.045;
-
-    // Dither against banding, then emit premultiplied light.
-    col += (hash(gl_FragCoord.xy + fract(uTime)) - 0.5) / 255.0;
+    float line = exp(-pow(abs(y) / px, 2.0) * 0.55);
+    col += mix(tint, MIST, 0.34 * exp(-x * x * 8.0)) * (line * (0.44 + 0.20 * uScan) + 0.058 * exp(-abs(y) * 95.0));
+    float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
+    col = (col + dither / 255.0) * aperture * smoothstep(0.03, 0.55, uv.y / max(uHorizon, 0.001));
     col = clamp(col, 0.0, 1.0);
     gl_FragColor = vec4(col, max(col.r, max(col.g, col.b)));
   }
@@ -293,24 +263,28 @@ export function HeroAmbientCanvas({
 
   // Keep the horizon running through the vertical centre of the anchor.
   useEffect(() => {
-    const container = containerRef.current;
     const anchor = anchorRef?.current;
-    if (!container || !anchor || !canRender) return;
+    const hero = anchor?.closest("section");
+    if (!hero || !anchor) return;
     const measure = () => {
-      const box = container.getBoundingClientRect();
+      const box = hero.getBoundingClientRect();
       const target = anchor.getBoundingClientRect();
       if (box.height <= 0) return;
       const centre = target.top + target.height * 0.5 - box.top;
-      horizonRef.current = Math.min(0.8, Math.max(0.2, 1 - centre / box.height));
+      horizonRef.current = THREE.MathUtils.clamp(1 - centre / box.height, 0, 1);
+      hero.style.setProperty("--optical-horizon", `${(1 - horizonRef.current) * 100}%`);
     };
     measure();
     const observer = new ResizeObserver(measure);
-    observer.observe(container);
+    observer.observe(hero);
     observer.observe(anchor);
     // Status rows / errors re-centre the hero content without resizing the anchor.
     if (anchor.parentElement) observer.observe(anchor.parentElement);
-    return () => observer.disconnect();
-  }, [anchorRef, canRender]);
+    return () => {
+      observer.disconnect();
+      hero.style.removeProperty("--optical-horizon");
+    };
+  }, [anchorRef]);
 
   if (!canRender) return null;
 

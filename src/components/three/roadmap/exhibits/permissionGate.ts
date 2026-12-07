@@ -49,6 +49,7 @@ const IRIS_VERTEX = /* glsl */ `
 const IRIS_FRAGMENT = /* glsl */ `
   uniform vec3 uAccent;
   uniform vec3 uAccentAlt;
+  uniform float uReach;
 
   ${KIT_COMMON}
   ${KIT_GUARD}
@@ -92,10 +93,11 @@ const IRIS_FRAGMENT = /* glsl */ `
     color += metal * seams * 0.42;
     color += mix(uAccent, MIST, 0.5) * hair(lip, px) * withinRim * (0.75 + 0.5 * open);
     color += metal * (hair(r - RIM, px) + hair(r - RIM - 0.1, px) * 0.4);
-    color += uAccent * exp(-max(r - RIM, 0.0) * 6.0) * (1.0 - withinRim) * 0.14;
+    float haloFade = 1.0 - smoothstep(mix(RIM, uReach, 0.3), mix(RIM, uReach, 0.96), r);
+    color += uAccent * exp(-max(r - RIM, 0.0) * 6.0) * (1.0 - withinRim) * 0.14 * haloFade;
     // Closed, a glint waits in the keyhole. Open, the backend's light comes through.
     color += mix(uAccentAlt, MIST, 0.4) * exp(-r * r * 26.0) * (1.0 - open) * 0.9;
-    color += mix(uAccent, uAccentAlt, 0.5) * solid(lip, px) * exp(-r * 1.3) * 0.085 * open;
+    color += mix(uAccent, uAccentAlt, 0.5) * solid(lip, px) * exp(-r * 1.3) * 0.085 * open * haloFade;
 
     gl_FragColor = vec4(color * arrived * vFade * guard(), 1.0);
     ${EXPEDITION_FINISH}
