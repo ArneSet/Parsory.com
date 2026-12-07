@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, Color } from "three";
 
 /** Store every destination once. Scrolling only changes shader uniforms. */
 export function createParticleGeometry(isMobile: boolean): BufferGeometry {
-  const count = isMobile ? 1400 : 4000;
+  const count = isMobile ? 700 : 4000;
   const chaos = new Float32Array(count * 3);
   const layers = new Float32Array(count * 3);
   const rise = new Float32Array(count * 4);
@@ -211,7 +211,11 @@ export const glassFragment = /* glsl */ `
     float fresnel = pow(max(0.0, 1.0 - abs(dot(normalize(vNormal), normalize(vEye)))), 3.2);
     float focusAmount = 1.0 - smoothstep(0.05, 0.99, abs(uLayer - uFocus));
     float radius = length(p);
-    float trace = grid(p * vec2(4.0, 5.0)) * 0.10 + grid(p * 1.25) * 0.13;
+    #ifdef LITE_GLASS
+      float trace = grid(p * 1.25) * 0.14;
+    #else
+      float trace = grid(p * vec2(4.0, 5.0)) * 0.10 + grid(p * 1.25) * 0.13;
+    #endif
     float wavePosition = fract(uTime * 0.145 + uLayer * 0.14 + uProgress * 0.42) * 7.4 - 3.7;
     float waveDist = p.x + 0.28 * p.y - wavePosition;
     float wave = exp(-abs(waveDist) * 8.0) + stroke(waveDist, 0.013, fwidth(waveDist)) * 0.70;

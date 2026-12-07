@@ -23,12 +23,16 @@ import { EXPEDITION_FINISH, EXPEDITION_PALETTE, linearRgb } from "./expeditionKi
 export const OBSIDIAN_SURFACE = /* glsl */ `
   // Long polishing strokes in the stone. Remove each frequency as it becomes subpixel.
   float brushedObsidian(vec2 p) {
-    float grain = p.y * 23.0 + p.x * 0.72 + 2.4 * sin(p.x * 1.3 + p.y * 0.48);
-    float footprint = fwidth(grain);
-    float coarse = sin(grain) * (1.0 - smoothstep(0.7, 3.0, footprint));
-    float fine = sin(grain * 2.7 + p.x) * (1.0 - smoothstep(0.7, 3.0, footprint * 2.7));
-    float grainStrength = 0.58 + 0.34 * sin(p.x * 1.9 - p.y * 0.62);
-    return 0.60 + grainStrength * (0.11 * coarse + 0.06 * fine) + 0.065 * sin(p.x * 0.7 + p.y * 0.42);
+    #ifdef LITE_ROOM
+      return 0.62 + 0.08 * sin(p.x * 0.7 + p.y * 0.42);
+    #else
+      float grain = p.y * 23.0 + p.x * 0.72 + 2.4 * sin(p.x * 1.3 + p.y * 0.48);
+      float footprint = fwidth(grain);
+      float coarse = sin(grain) * (1.0 - smoothstep(0.7, 3.0, footprint));
+      float fine = sin(grain * 2.7 + p.x) * (1.0 - smoothstep(0.7, 3.0, footprint * 2.7));
+      float grainStrength = 0.58 + 0.34 * sin(p.x * 1.9 - p.y * 0.62);
+      return 0.60 + grainStrength * (0.11 * coarse + 0.06 * fine) + 0.065 * sin(p.x * 0.7 + p.y * 0.42);
+    #endif
   }
 
   // Stepped crowns on two scales occlude the light at the foot of the sky.
@@ -115,11 +119,16 @@ export const SKY_FRAGMENT = /* glsl */ `
 
     float relief = smoothstep(0.055, 0.43, abs(x));
     vec2 skyline = vec2(x, abs(y));
-    float farRidge = ridgeSilhouette(skyline + vec2(0.31, -0.02), 8.5, uPixel);
     float nearRidge = ridgeSilhouette(skyline * vec2(1.0, 0.61), 3.8, uPixel);
-    float transmission = (1.0 - 0.40 * farRidge * relief) * (1.0 - 0.78 * nearRidge * relief);
-    float shelf = y - 0.19 - 0.055 * sin(x * 2.7 + uTime * 0.025);
-    float upperMist = exp(-shelf * shelf * 56.0) * exp(-x * x * 0.82);
+    #ifdef LITE_ROOM
+      float transmission = 1.0 - 0.78 * nearRidge * relief;
+      float upperMist = 0.0;
+    #else
+      float farRidge = ridgeSilhouette(skyline + vec2(0.31, -0.02), 8.5, uPixel);
+      float transmission = (1.0 - 0.40 * farRidge * relief) * (1.0 - 0.78 * nearRidge * relief);
+      float shelf = y - 0.19 - 0.055 * sin(x * 2.7 + uTime * 0.025);
+      float upperMist = exp(-shelf * shelf * 56.0) * exp(-x * x * 0.82);
+    #endif
     float lowerMist = exp(-abs(y) * mix(20.0, 5.6, above));
     vec3 light = dusk * (0.047 * lowerMist + 0.016 * upperMist) * exp(-x * x * 0.26);
     light += warm * exp(-abs(y) * mix(32.0, 9.0, uDawn)) * reach * (0.009 + 0.20 * uDawn);

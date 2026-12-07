@@ -988,7 +988,7 @@ export function createProductArtifacts(isMobile: boolean) {
   /* Callouts: one sprite each, stems per act in one dynamic line buffer. */
   const layouts = createLabelLayouts(isMobile);
   const views: LabelView[] = layouts.map((layout) => {
-    const texture = createPillTexture(layout.def.spec);
+    const texture = createPillTexture(layout.def.spec, isMobile);
     textures.push(texture);
     const material = new THREE.SpriteMaterial({
       map: texture, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false, opacity: 0,

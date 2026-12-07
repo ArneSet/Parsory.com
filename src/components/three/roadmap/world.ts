@@ -54,7 +54,7 @@ export function createExpeditionWorld(options: {
 }) {
   const { phases, timeline, lite, stacked } = options;
   const root = new THREE.Group();
-  const atlas = createLabelAtlas();
+  const atlas = createLabelAtlas(lite);
   // The floor's reflection: every exhibit's twin, flipped about the plain.
   const mirror = new THREE.Group();
   mirror.scale.y = -1;

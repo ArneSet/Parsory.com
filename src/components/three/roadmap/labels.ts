@@ -8,12 +8,6 @@ import { resolveCanvasFonts } from "@/components/three/sensory/outputCardTexture
  * loaded yet: the atlas is painted at once and again when the font arrives.
  */
 
-const ATLAS_WIDTH = 4096;
-const ATLAS_HEIGHT = 1024;
-const FONT_PX = 52;
-const ROW_PX = 80;
-const PAD_PX = 20;
-const TRACKING_PX = 0.6;
 /** Advance of JetBrains Mono, in ems. */
 const ADVANCE = 0.6;
 
@@ -31,14 +25,23 @@ export interface LabelRect {
 
 const EMPTY: LabelRect = { u0: 0, v0: 0, u1: 0, v1: 0, width: 0, height: 0, inset: 0 };
 
-export function createLabelAtlas() {
+export function createLabelAtlas(lite = false) {
+  // Desktop uses a 2x Retina 4096x1024 atlas; mobile/touch drops to 2048x512 (4x less VRAM & upload time, identical world ratio).
+  const atlasWidth = lite ? 2048 : 4096;
+  const atlasHeight = lite ? 512 : 1024;
+  const fontPx = lite ? 26 : 52;
+  const rowPx = lite ? 40 : 80;
+  const padPx = lite ? 10 : 20;
+  const trackingPx = lite ? 0.3 : 0.6;
+  const gutterPx = lite ? 4 : 8;
+
   const canvas = document.createElement("canvas");
-  canvas.width = ATLAS_WIDTH;
-  canvas.height = ATLAS_HEIGHT;
+  canvas.width = atlasWidth;
+  canvas.height = atlasHeight;
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.NoColorSpace;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
-  texture.anisotropy = 8;
+  texture.anisotropy = lite ? 2 : 8;
   texture.generateMipmaps = true;
 
   const cells: Array<{ text: string; x: number; y: number; width: number }> = [];
@@ -51,24 +54,24 @@ export function createLabelAtlas() {
   function add(text: string): LabelRect {
     const existing = known.get(text);
     if (existing) return existing;
-    const width = Math.ceil(text.length * (ADVANCE * FONT_PX + TRACKING_PX) + PAD_PX * 2);
-    if (cursorX + width > ATLAS_WIDTH) {
+    const width = Math.ceil(text.length * (ADVANCE * fontPx + trackingPx) + padPx * 2);
+    if (cursorX + width > atlasWidth) {
       cursorX = 0;
-      cursorY += ROW_PX;
+      cursorY += rowPx;
     }
     // A full atlas leaves the tag out rather than overwrite another.
-    if (width > ATLAS_WIDTH || cursorY + ROW_PX > ATLAS_HEIGHT) return EMPTY;
+    if (width > atlasWidth || cursorY + rowPx > atlasHeight) return EMPTY;
     cells.push({ text, x: cursorX, y: cursorY, width });
     const rect: LabelRect = {
-      u0: cursorX / ATLAS_WIDTH,
-      v0: 1 - (cursorY + ROW_PX) / ATLAS_HEIGHT,
-      u1: (cursorX + width) / ATLAS_WIDTH,
-      v1: 1 - cursorY / ATLAS_HEIGHT,
-      width: width / FONT_PX,
-      height: ROW_PX / FONT_PX,
-      inset: PAD_PX / width,
+      u0: cursorX / atlasWidth,
+      v0: 1 - (cursorY + rowPx) / atlasHeight,
+      u1: (cursorX + width) / atlasWidth,
+      v1: 1 - cursorY / atlasHeight,
+      width: width / fontPx,
+      height: rowPx / fontPx,
+      inset: padPx / width,
     };
-    cursorX += width + 8;
+    cursorX += width + gutterPx;
     known.set(text, rect);
     return rect;
   }
@@ -77,15 +80,15 @@ export function createLabelAtlas() {
     if (disposed) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    ctx.clearRect(0, 0, ATLAS_WIDTH, ATLAS_HEIGHT);
-    ctx.font = `500 ${FONT_PX}px ${resolveCanvasFonts().mono}`;
-    ctx.letterSpacing = `${TRACKING_PX}px`;
+    ctx.clearRect(0, 0, atlasWidth, atlasHeight);
+    ctx.font = `500 ${fontPx}px ${resolveCanvasFonts().mono}`;
+    ctx.letterSpacing = `${trackingPx}px`;
     ctx.textBaseline = "middle";
     ctx.textAlign = "left";
     ctx.fillStyle = "#FFFFFF";
     for (const cell of cells) {
       // A fallback face wider than the cell is squeezed into it, never clipped.
-      ctx.fillText(cell.text, cell.x + PAD_PX, cell.y + ROW_PX / 2 + 2, cell.width - PAD_PX * 2);
+      ctx.fillText(cell.text, cell.x + padPx, cell.y + rowPx / 2 + (lite ? 1 : 2), cell.width - padPx * 2);
     }
     texture.needsUpdate = true;
   }
@@ -93,7 +96,7 @@ export function createLabelAtlas() {
   /** Paints now, and again once the self-hosted face is ready. */
   function paintWhenReady() {
     paint();
-    void document.fonts.load(`500 ${FONT_PX}px ${resolveCanvasFonts().mono}`).then(paint, () => undefined);
+    void document.fonts.load(`500 ${fontPx}px ${resolveCanvasFonts().mono}`).then(paint, () => undefined);
   }
 
   function dispose() {
