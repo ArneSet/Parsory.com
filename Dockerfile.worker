@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1.7
 # Multi-arch (linux/arm64 + linux/amd64) Native Apple Silicon Playwright Scanner Worker
-# Matches exact playwright@1.65.1 version installed in package.json
+# Matches exact playwright@1.65.2 version installed in package.json
 
-FROM mcr.microsoft.com/playwright:v1.65.1-noble AS worker
+FROM mcr.microsoft.com/playwright:v1.65.2-noble AS worker
 WORKDIR /app
 
 ENV NODE_ENV=production

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { resolveCanvasFonts } from "@/components/three/sensory/outputCardTexture";
 import { createPillTexture, paintPill, pillAspect, type PillSpec } from "./artifactTextures";
-import { actIndexFromProgress, KIT_DROP_START, STAGE_CUES, STORY_ACT_COUNT } from "./choreography";
+import { actIndexFromProgress, KIT_DROP_START, KIT_VERIFY_START, STAGE_CUES, STORY_ACT_COUNT } from "./choreography";
 import { AGENT_NODE_RADIUS, agentNodePosition, kitFloatY, stageLabelDefs, STATION_Y, type StationId } from "./stageLayout";
 
 /*
@@ -935,7 +935,7 @@ export function stepVisibility(visibility: number[], act: number, delta: number)
 export function calloutActFromProgress(progress: number): number {
   const act = actIndexFromProgress(progress);
   if (act === 4) return progress < 0.6 ? act : -1;
-  if (act === 5) return progress >= STAGE_CUES.kitVerify[0] && progress < KIT_DROP_START ? act : -1;
+  if (act === 5) return progress >= KIT_VERIFY_START && progress < KIT_DROP_START ? act : -1;
   if (act === 6) return progress >= STAGE_CUES.ignite[0] ? act : -1;
   return act;
 }

@@ -140,38 +140,35 @@
     border: 1px solid var(--line-hairline-soft);
   }
 
-  /*
-   * Static optical plane: the hero's no-WebGL / reduced-motion backdrop. A fine
-   * perspective floor grid that recedes into a single horizon hairline.
-   */
+  /* The scanner and its static reflection share a measured optical horizon. */
   .parsory-optical-plane {
     pointer-events: none;
     position: absolute;
-    inset: auto -25% 0 -25%;
-    height: 58%;
-    perspective: 520px;
-    perspective-origin: 50% 0%;
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 62%, transparent 100%);
-    mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 62%, transparent 100%);
+    inset: 0;
+    background:
+      radial-gradient(ellipse 42% 18% at 45% var(--optical-horizon, 72%), rgb(88 78 169 / 0.18), transparent),
+      radial-gradient(ellipse 29% 10% at 67% var(--optical-horizon, 72%), rgb(177 103 66 / 0.10), transparent);
+    mask-image: linear-gradient(to bottom, #000 var(--optical-horizon, 72%), transparent 100%);
+
+    @media (width < 768px), (prefers-reduced-motion: reduce) {
+      /* Restore the fallback when a previously WebGL-capable viewport switches modes. */
+      &.opacity-0 { opacity: 1 !important; }
+    }
   }
 
   .parsory-optical-plane::before {
     content: "";
     position: absolute;
-    inset: 0;
-    transform-origin: 50% 0%;
-    transform: rotateX(64deg);
-    background-image:
-      linear-gradient(rgba(230, 233, 245, 0.07) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(230, 233, 245, 0.07) 1px, transparent 1px);
-    background-size: 56px 56px;
-    background-position: center top;
+    inset: var(--optical-horizon, 72%) 0 0;
+    background:
+      radial-gradient(ellipse 29% 70% at 54% 3%, rgb(183 123 93 / 0.10), transparent),
+      radial-gradient(ellipse 40% 42% at 39% 12%, rgb(91 84 163 / 0.13), transparent);
   }
 
   .parsory-optical-plane::after {
     content: "";
     position: absolute;
-    inset: 0 0 auto 0;
+    inset: var(--optical-horizon, 72%) 0 auto;
     height: 1px;
     background: linear-gradient(
       90deg,

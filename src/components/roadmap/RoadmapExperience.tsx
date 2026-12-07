@@ -1,509 +1,642 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { ArrowRight, Check, Layers, Radio, ShieldCheck, Sparkles } from "lucide-react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { ArrowRight } from "lucide-react";
+import { scrollDestinationY, scrollPageTo, useSmoothScroll } from "@/components/story/smooth-scroll";
+import { MOBILE_QUERY, REDUCED_MOTION_QUERY, useMediaQuery } from "@/components/story/useMediaQuery";
+import type { StageFrame } from "@/components/three/RoadmapHorizonCanvas";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui/buttons";
 import { InlineCopy } from "@/components/ui/InlineCopy";
-import { EYEBROW_CLASS, PANEL_CLASS } from "@/components/ui/panel";
 import { cn } from "@/lib/utils/cn";
-import { HORIZON_FRAME, NORTH_STAR_RISE } from "./horizon";
-import { ROADMAP_PHASES, roadmapPhaseAnchor, type RoadmapPhase, type RoadmapStatus } from "./phases";
+import {
+  liveFrontierIndex, phaseIndexFromHash, ROADMAP_ARC, ROADMAP_COPY, ROADMAP_PHASES, roadmapPhaseAnchor,
+  type RoadmapPhase, type RoadmapStatus,
+} from "./phases";
+import { RoadmapFallbackArt } from "./RoadmapFallbackArt";
+import {
+  beatsShown, focusProgress, INTRO_STOP, railPositionFromProgress, runwayHeight, stopFromProgress, timelineFromPhases,
+} from "./timeline";
 
-// The WebGL horizon is client-only and progressively enhances the CSS horizon below.
+// The expedition is client-only: it needs WebGL, the real viewport and the reader's motion preference.
 const RoadmapHorizonCanvas = dynamic(
   () => import("@/components/three/RoadmapHorizonCanvas").then((mod) => mod.RoadmapHorizonCanvas),
   { ssr: false },
 );
 
-const LAST_PHASE = ROADMAP_PHASES.length - 1;
-/** How long a selected milestone holds focus while the page scrolls to its card. */
-const JUMP_HOLD_MS = 1400;
-
-const STATUS_CHIP: Record<RoadmapStatus, string> = {
-  live: "border-[#34D399]/35 bg-[#34D399]/10 text-[#34D399]",
-  next: "border-[#6A5CFF]/40 bg-[#6A5CFF]/10 text-[#C4BDFF]",
-  planned: "border-white/[0.12] bg-white/[0.04] text-[#C9CEDB]",
-  vision: "border-[#FF8A3D]/35 bg-[#FF8A3D]/10 text-[#FFB27A]",
-};
-
-const PRINCIPLES = [
-  {
-    icon: Layers,
-    tint: "text-[#A9A1FF]",
-    title: "Zero-disruption bridge",
-    body: "Your frontend stays untouched for humans. The machine-native layer goes in beside it, in minutes.",
-  },
-  {
-    icon: ShieldCheck,
-    tint: "text-[#34D399]",
-    title: "Browser-verified, deterministic",
-    body: "Raw HTTP against headless Chromium exposes real hydration gaps, and every artifact ships with a SHA-256 checksum.",
-  },
-  {
-    icon: Radio,
-    tint: "text-[#FFB27A]",
-    title: "Host-agnostic, zero lock-in",
-    body: "Vercel, Shopify, WordPress, AWS, Cloudflare or bare metal: the surface works wherever your site lives.",
-  },
-] as const;
-
-/** The stage is the viewport below the navbar; the horizon is laid out in fractions of its height. */
-const STAGE_HEIGHT = "(100svh - var(--nav-height))";
-const stageHeights = (fraction: number) => `calc(${STAGE_HEIGHT} * ${fraction.toFixed(4)})`;
-
-/*
- * Where each phase's stratum sits on the static horizon, nearest first: how
- * far below the horizon and how wide. Phones stack them in pixels under the
- * milestone strip; from 768px they take the WebGL strata's own places.
- */
-const FALLBACK_STRATA = [
-  { compactBelow: 46, compactSpan: 58, below: 0.26, span: 0.92 },
-  { compactBelow: 30, compactSpan: 42, below: 0.105, span: 0.49 },
-  { compactBelow: 19, compactSpan: 30, below: 0.046, span: 0.33 },
-  { compactBelow: 11, compactSpan: 21, below: 0.015, span: 0.25 },
-  { compactBelow: 5, compactSpan: 14, below: 0.003, span: 0.2 },
-] as const;
-
-const { arc: ARC } = HORIZON_FRAME;
-/** How far down the arc's own box the horizon cuts it off. */
-const ARC_HORIZON_CUT = ((ARC.radius - ARC.centreBelow) / (ARC.radius * 2)) * 100;
-const ARC_MASK = `linear-gradient(to bottom, #000 0%, #000 ${(ARC_HORIZON_CUT * 0.8).toFixed(1)}%, transparent ${ARC_HORIZON_CUT.toFixed(1)}%)`;
-
-const FALLBACK_FRAME = {
-  "--axis-wide": `calc(50% + min(${(HORIZON_FRAME.axisShift * 100).toFixed(2)}%, ${HORIZON_FRAME.axisShiftMaxPx}px))`,
-  "--horizon-wide": stageHeights(HORIZON_FRAME.horizon),
+/* Everything below is sized from the phase list: nothing here knows how many milestones there are. */
+const TIMELINE = timelineFromPhases(ROADMAP_PHASES);
+const COUNT = ROADMAP_PHASES.length;
+const EXIT_STOP = COUNT;
+const FRONTIER = liveFrontierIndex(ROADMAP_PHASES);
+const RUNWAY_STYLE = {
+  "--runway-compact": runwayHeight(TIMELINE, "compact").toFixed(1),
+  "--runway-wide": runwayHeight(TIMELINE, "wide").toFixed(1),
 } as CSSProperties;
 
-const HORIZON_HAIRLINE =
-  "bg-[linear-gradient(90deg,transparent_4%,rgba(106,92,255,0.5)_32%,rgba(230,233,245,0.6)_54%,rgba(255,138,61,0.45)_76%,transparent_96%)]";
+/** Below this width the exhibit stands above the copy instead of beside it. */
+const STACKED_QUERY = "(max-width: 1023px)";
+/** Seconds the scrubbed scene trails the scroll position (light inertia). */
+const SCRUB_SECONDS = 0.6;
+/** Longest a rail jump may hold its destination's copy before the scroll position decides again. */
+const JUMP_HOLD_MS = 1800;
+/** Keys that scroll the page natively. */
+const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "]);
+/** Height of one milestone on the desktop rail, in rem. */
+const RAIL_ROW = 2.75;
 
-/**
- * The CSS obsidian horizon: the whole stage on phones, with reduced motion
- * and without WebGL, and the first paint everywhere else. It follows the
- * phase in focus too. On phones the horizon is the milestone strip's own
- * lower edge, with the five strata stacked right beneath it and nothing
- * crossing the copy; from 768px it takes the canvas's framing.
- */
-function HorizonFallback({ active, faded }: { active: number; faded: boolean }) {
+const STATUS_TONE: Record<RoadmapStatus, string> = {
+  live: "text-[#34D399]",
+  next: "text-[#A9A1FF]",
+  planned: "text-[#C9CEDB]",
+  horizon: "text-[#FFB27A]",
+};
+
+const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
+const counter = (index: number) => `${String(index + 1).padStart(2, "0")} / ${String(COUNT).padStart(2, "0")}`;
+
+function announcementFor(stop: number): string {
+  if (stop === INTRO_STOP) return `${ROADMAP_COPY.eyebrow}. ${ROADMAP_COPY.headline}`;
+  const phase = ROADMAP_PHASES[stop];
+  if (!phase) return `${ROADMAP_COPY.exit.headline} ${ROADMAP_COPY.exit.body}`;
+  return `${phase.version}, ${phase.horizon}, ${phase.statusLabel}: ${phase.title}`;
+}
+
+/** One milestone, frameless: everything a reader or a crawler needs, with the deliverable in play brought forward. */
+function PhaseChapter({ phase, index, active, side, shown }: {
+  phase: RoadmapPhase;
+  index: number;
+  active: boolean;
+  side: "before" | "after";
+  /** How many deliverables have come to light; the last of them is the one in play. */
+  shown: number;
+}) {
+  const anchor = roadmapPhaseAnchor(phase);
   return (
-    <div
-      style={FALLBACK_FRAME}
-      className={cn(
-        "absolute inset-0 transition-opacity duration-700 ease-out [--axis:50%] [--horizon:2.75rem] motion-reduce:transition-none md:[--axis:var(--axis-wide)] md:[--horizon:var(--horizon-wide)]",
-        faded && "opacity-0",
-      )}
+    <article
+      id={anchor}
+      aria-labelledby={`${anchor}-title`}
+      data-active={active}
+      data-side={side}
+      aria-hidden={!active}
+      inert={!active}
+      className="parsory-chapter self-end lg:self-start"
     >
-      <div className="absolute inset-x-0 top-[var(--horizon)] h-[36svh] bg-[radial-gradient(58%_100%_at_var(--axis)_0%,rgba(106,92,255,0.16),rgba(6,6,10,0)_72%)] lg:bg-[radial-gradient(46%_100%_at_var(--axis)_0%,rgba(106,92,255,0.17),rgba(6,6,10,0)_72%)]" />
-      {/* Perspective floor grid receding into the horizon. */}
-      <div className="absolute inset-x-0 bottom-0 top-[var(--horizon)] overflow-hidden [mask-image:linear-gradient(to_bottom,transparent_0%,#000_16%,#000_58%,transparent_100%)] [perspective-origin:var(--axis)_0%] [perspective:520px]">
-        <div className="absolute inset-x-[-40%] inset-y-0 origin-top bg-[linear-gradient(rgba(230,233,245,0.06)_1px,transparent_1px),linear-gradient(90deg,rgba(230,233,245,0.06)_1px,transparent_1px)] bg-[length:56px_56px] bg-[position:center_top] [transform:rotateX(64deg)]" />
-      </div>
-      {/* The orbital arc, with the North Star where it crosses the optical axis. */}
-      <div
-        className="absolute hidden -translate-x-1/2 rounded-full border border-[#8A7CFF]/30 md:block"
-        style={{
-          left: `calc(var(--axis) + ${stageHeights(ARC.centreRight)})`,
-          top: `calc(var(--horizon) - ${stageHeights(ARC.radius - ARC.centreBelow)})`,
-          width: stageHeights(ARC.radius * 2),
-          height: stageHeights(ARC.radius * 2),
-          maskImage: ARC_MASK,
-          WebkitMaskImage: ARC_MASK,
-        }}
-      />
-      <div
-        className="absolute left-[var(--axis)] hidden h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#FFC871] shadow-[0_0_14px_3px_rgba(255,200,113,0.45)] md:block"
-        style={{ top: `calc(var(--horizon) - ${stageHeights(NORTH_STAR_RISE)})` }}
-      />
-      {/* Horizon hairline (on phones the milestone strip carries it). */}
-      <div className={cn("absolute inset-x-0 top-[var(--horizon)] hidden h-px md:block", HORIZON_HAIRLINE)} />
-      {/* Five strata, nearest first. */}
-      {ROADMAP_PHASES.map((phase, index) => {
-        const stratum = FALLBACK_STRATA[index];
-        if (!stratum) return null;
-        const focused = index === active;
-        const style = {
-          "--below-compact": `${stratum.compactBelow}px`,
-          "--below": stageHeights(stratum.below),
-          "--span-compact": `${stratum.compactSpan}%`,
-          "--span": `min(${stageHeights(stratum.span)}, 92%)`,
-          backgroundImage: `linear-gradient(90deg, transparent, ${phase.accent} 18%, ${phase.accent} 82%, transparent)`,
-          boxShadow: focused ? `0 0 18px 1px ${phase.accent}66` : undefined,
-        } as CSSProperties;
-        return (
-          <div
-            key={phase.id}
-            style={style}
-            className={cn(
-              "absolute left-[var(--axis)] top-[calc(var(--horizon)+var(--below-compact))] w-[var(--span-compact)] -translate-x-1/2 rounded-full transition-[opacity,height] duration-500 ease-out motion-reduce:transition-none md:top-[calc(var(--horizon)+var(--below))] md:w-[var(--span)]",
-              focused ? "h-[2px] opacity-100" : index < active ? "h-px opacity-[0.16]" : "h-px opacity-[0.42]",
-            )}
-          />
-        );
-      })}
-    </div>
+      <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px] leading-tight">
+        <span className="font-mono font-semibold tabular-nums text-[#F5F6FA]">{phase.version}</span>
+        <span className="font-mono tabular-nums text-[#9BA3B3]">{phase.horizon}</span>
+        <span className={cn("font-medium", STATUS_TONE[phase.status])}>{phase.statusLabel}</span>
+        <span className="text-[#8E95A8]">
+          <span aria-hidden="true" className="mr-3 text-[#4B5263]">
+            /
+          </span>
+          <span className="sr-only">Stage </span>
+          <span className="font-mono tabular-nums">{counter(index)}</span>
+          <span className="mx-1.5">&middot;</span>
+          {phase.arcDetail}
+        </span>
+      </p>
+      <h2
+        id={`${anchor}-title`}
+        className="mt-2.5 text-balance font-display text-[length:clamp(1.5rem,min(3vw,5vh),2.7rem)] font-semibold leading-[1.06] tracking-[-0.035em] text-[#F5F6FA] lg:mt-4"
+      >
+        {phase.title}
+      </h2>
+      <p className="mt-2.5 max-w-[46ch] text-pretty text-[14px] leading-[1.5] text-[#B2B8C9] lg:mt-4 lg:text-[16px] lg:leading-[1.55]">
+        {phase.thesis}
+      </p>
+      <ul className="mt-3.5 space-y-1.5 text-[13px] leading-[1.45] lg:mt-6 lg:space-y-2.5 lg:text-[14px] lg:leading-[1.5]">
+        {phase.deliverables.map((item, at) => {
+          const state = at === shown - 1 ? "current" : at < shown ? "done" : "upcoming";
+          return (
+            <li key={item} data-state={state} className="flex gap-2.5 lg:gap-3">
+              <span aria-hidden="true" className="mt-[0.7em] h-px w-[18px] shrink-0">
+                <span
+                  className={cn(
+                    "block h-full origin-left transition-[transform,background-color] duration-300 ease-out motion-reduce:transition-none",
+                    state === "upcoming" && "bg-white/[0.26]",
+                  )}
+                  style={{
+                    transform: `scaleX(${state === "current" ? 1 : 0.5})`,
+                    backgroundColor: state === "upcoming" ? undefined : phase.accent,
+                  }}
+                />
+              </span>
+              <span
+                className={cn(
+                  "min-w-0 transition-colors duration-300 motion-reduce:transition-none",
+                  state === "current" ? "font-medium text-[#F5F6FA]" : state === "done" ? "text-[#A6AEBF]" : "text-[#636B7E]",
+                  // On a phone only the deliverable in play is set in full; the others keep their opening line.
+                  state !== "current" && "max-lg:[@media(max-height:940px)]:line-clamp-1",
+                )}
+              >
+                <InlineCopy text={item} codeClassName="break-words text-current" />
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </article>
   );
 }
 
-function StatusChip({ phase }: { phase: RoadmapPhase }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-0.5 text-[12px] font-medium",
-        STATUS_CHIP[phase.status],
-      )}
-    >
-      {phase.status === "live" && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />}
-      {phase.statusLabel}
-    </span>
-  );
-}
-
 /**
- * The roadmap as one scrolling horizon: five phase cards in document order
- * (all of them in the HTML, readable without JavaScript) over a pinned
- * stage. The card crossing the middle of the viewport is the phase in
- * focus; the milestone selector jumps to a card and moves the focus at once.
- * Either way the stage's camera travels to that phase's stratum.
+ * The roadmap as one scroll-driven expedition. A runway whose length follows
+ * the phase list pins a full-viewport stage: the WebGL world behind
+ * (RoadmapHorizonCanvas), frameless editorial copy in front. One
+ * ScrollTrigger feeds two clocks:
+ *
+ *   scene clock   the scrubbed playhead (`progressRef`, mutated per frame)
+ *                 flies the camera and plays every exhibit with light
+ *                 inertia;
+ *   reader clock  the offset the reader has committed to picks the chapter
+ *                 and the deliverable in play, so the copy never trails its
+ *                 subject.
+ *
+ * Every chapter is in the HTML: the intro, each milestone with its version,
+ * horizon, status, arc, thesis and deliverables, and the exit. Only the one
+ * the scroll has reached is shown (globals.css, .parsory-chapter). The rail
+ * jumps to any milestone, and `#roadmap-v1-1` style links land on theirs.
+ *
+ * Wide layout: copy on the left, exhibit on the right, rail on the right
+ * edge. Stacked layout: exhibit above, copy below, rail along the bottom.
  */
 export function RoadmapExperience() {
-  const [active, setActive] = useState(0);
-  const [canvasReady, setCanvasReady] = useState(false);
-  /** Spoken confirmation of a milestone jump; reading through the cards stays silent. */
-  const [announcement, setAnnouncement] = useState("");
-  const cardRefs = useRef<Array<HTMLElement | null>>([]);
-  /** Milestone a selector jump is travelling to; a timer ends the hold if the scroll never arrives. */
-  const jumpRef = useRef<{ index: number; timer: number } | null>(null);
+  const runwayRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const chaptersRef = useRef<HTMLDivElement>(null);
+  const railRef = useRef<HTMLElement>(null);
+  const railFillRef = useRef<HTMLSpanElement>(null);
+  const barFillRef = useRef<HTMLSpanElement>(null);
+  const progressRef = useRef(0);
+  const frameRef = useRef<StageFrame | null>(null);
+  /** Reader-clock progress of the last scroll update. */
+  const readerRef = useRef(0);
+  const shownRef = useRef({ stop: INTRO_STOP, beats: 0 });
+  /** Stop a rail jump is travelling to: its copy holds until the scroll arrives. */
+  const jumpRef = useRef<{ stop: number; timer: number } | null>(null);
+  const [view, setView] = useState({ stop: INTRO_STOP, beats: 0 });
+  const [isVisible, setIsVisible] = useState(true);
+  const stacked = useMediaQuery(STACKED_QUERY);
+  const touch = useMediaQuery(MOBILE_QUERY);
+  const reducedMotion = useMediaQuery(REDUCED_MOTION_QUERY);
 
-  useEffect(() => {
-    const cards = cardRefs.current.filter((card): card is HTMLElement => card !== null);
-    if (!cards.length) return;
-    // A thin band across the middle of the viewport is the focus line.
-    const onLine = new Set<number>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        let next = -1;
-        for (const entry of entries) {
-          const index = cards.indexOf(entry.target as HTMLElement);
-          if (index < 0) continue;
-          if (entry.isIntersecting) {
-            onLine.add(index);
-            next = index;
-          } else {
-            onLine.delete(index);
-          }
-        }
-        if (next < 0) {
-          if (onLine.size > 0) return;
-          // Nothing on the line (the gap between two cards, or a jump past
-          // them all): the card nearest to it has the focus.
-          const middle = window.innerHeight / 2;
-          let nearest = Infinity;
-          cards.forEach((card, index) => {
-            const box = card.getBoundingClientRect();
-            const distance = Math.abs((box.top + box.bottom) / 2 - middle);
-            if (distance < nearest) {
-              nearest = distance;
-              next = index;
-            }
-          });
-        }
-        const jump = jumpRef.current;
-        if (jump) {
-          // Cards passed on the way to a selected milestone never take the focus.
-          if (next !== jump.index) return;
-          window.clearTimeout(jump.timer);
-          jumpRef.current = null;
-        }
-        setActive(next);
-      },
-      { rootMargin: "-48% 0px -48% 0px", threshold: 0 },
-    );
-    cards.forEach((card) => observer.observe(card));
-    return () => {
-      observer.disconnect();
-      if (jumpRef.current) window.clearTimeout(jumpRef.current.timer);
-      jumpRef.current = null;
-    };
+  useSmoothScroll(!touch && !reducedMotion);
+
+  const show = useCallback((stop: number, beats: number) => {
+    const current = shownRef.current;
+    if (current.stop === stop && current.beats === beats) return;
+    shownRef.current = { stop, beats };
+    setView({ stop, beats });
   }, []);
 
-  const selectPhase = (index: number) => {
-    const card = cardRefs.current[index];
-    if (!card) return;
-    if (jumpRef.current) window.clearTimeout(jumpRef.current.timer);
-    jumpRef.current = {
-      index,
-      timer: window.setTimeout(() => {
-        jumpRef.current = null;
-      }, JUMP_HOLD_MS),
+  /** Shows whatever the reader clock points at. */
+  const showReader = useCallback(() => {
+    const progress = readerRef.current;
+    const stop = stopFromProgress(TIMELINE, progress);
+    show(stop, beatsShown(TIMELINE, stop, progress));
+  }, [show]);
+
+  /** Ends a rail jump's hold; the reader clock decides again. */
+  const releaseJump = useCallback(() => {
+    const jump = jumpRef.current;
+    if (!jump) return;
+    window.clearTimeout(jump.timer);
+    jumpRef.current = null;
+  }, []);
+
+  // Scene clock -> progressRef and the rail fill; reader clock -> chapter and deliverable.
+  useEffect(() => {
+    const runway = runwayRef.current;
+    if (!runway) return;
+    gsap.registerPlugin(ScrollTrigger);
+
+    const applyScene = (value: number) => {
+      progressRef.current = value;
+      // The fill meets each tick exactly where a jump to that milestone lands.
+      const filled = COUNT > 1 ? railPositionFromProgress(TIMELINE, value) / (COUNT - 1) : 0;
+      if (railFillRef.current) railFillRef.current.style.transform = `scaleY(${filled.toFixed(4)})`;
+      if (barFillRef.current) barFillRef.current.style.transform = `scaleX(${filled.toFixed(4)})`;
     };
-    setActive(index);
+
+    const applyReader = (trigger: ScrollTrigger) => {
+      const span = Math.max(trigger.end - trigger.start, 1);
+      const progress = clamp01((scrollDestinationY() - trigger.start) / span);
+      readerRef.current = progress;
+      const jump = jumpRef.current;
+      if (jump) {
+        // Still travelling: chapters passed on the way never flash their copy.
+        if (stopFromProgress(TIMELINE, progress) !== jump.stop) return;
+        releaseJump();
+      }
+      showReader();
+    };
+
+    // A fixed 0 -> 1 tween on a plain object: a refresh can never re-record its start value mid-flight.
+    const playhead = { value: 0 };
+    const ctx = gsap.context(() => {
+      gsap.to(playhead, {
+        value: 1,
+        ease: "none",
+        onUpdate: () => applyScene(playhead.value),
+        scrollTrigger: {
+          trigger: runway,
+          start: "top top",
+          end: "bottom bottom",
+          scrub: reducedMotion ? true : SCRUB_SECONDS,
+          onUpdate: applyReader,
+          // Refreshes reposition the tween with callbacks suppressed: re-sync.
+          onRefresh: (trigger) => {
+            applyScene(playhead.value);
+            applyReader(trigger);
+          },
+        },
+      });
+    }, runway);
+
+    // Any scroll input of the reader's own ends a rail jump's hold at once.
+    const takeOver = () => {
+      if (!jumpRef.current) return;
+      releaseJump();
+      showReader();
+    };
+    const takeOverByKey = (event: KeyboardEvent) => {
+      if (SCROLL_KEYS.has(event.key)) takeOver();
+    };
+    window.addEventListener("wheel", takeOver, { passive: true });
+    window.addEventListener("touchstart", takeOver, { passive: true });
+    window.addEventListener("keydown", takeOverByKey);
+
+    // Webfonts can still move the layout after mount.
+    let disposed = false;
+    void document.fonts.ready.then(() => {
+      if (!disposed) ScrollTrigger.refresh();
+    });
+
+    return () => {
+      disposed = true;
+      window.removeEventListener("wheel", takeOver);
+      window.removeEventListener("touchstart", takeOver);
+      window.removeEventListener("keydown", takeOverByKey);
+      releaseJump();
+      ctx.revert();
+    };
+  }, [reducedMotion, releaseJump, showReader]);
+
+  // Rendering pauses once the stage has scrolled away.
+  useEffect(() => {
+    const runway = runwayRef.current;
+    if (!runway) return;
+    const observer = new IntersectionObserver(([entry]) => setIsVisible(entry?.isIntersecting ?? false), {
+      rootMargin: "25% 0px 25% 0px",
+    });
+    observer.observe(runway);
+    return () => observer.disconnect();
+  }, []);
+
+  /**
+   * Tells the stage which part of the frame the copy leaves free: beside the
+   * copy column in the wide layout, above the chapter in play in the stacked
+   * one. The lens follows, so every exhibit stands clear of the words.
+   */
+  const measure = useCallback(() => {
+    const stage = stageRef.current;
+    const cell = chaptersRef.current;
+    if (!stage || !cell) return;
+    const bounds = stage.getBoundingClientRect();
+    const copy = cell.getBoundingClientRect();
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const nav = (Number.parseFloat(getComputedStyle(stage).getPropertyValue("--nav-height")) || 3.5) * rem;
+    let frame: StageFrame;
+    if (window.matchMedia(STACKED_QUERY).matches) {
+      // Chapters share one cell and sit on its floor: the one in play may be shorter than the cell.
+      const active = cell.querySelector<HTMLElement>('[data-active="true"]');
+      const copyTop = copy.bottom - bounds.top - (active?.offsetHeight ?? copy.height);
+      stage.style.setProperty("--copy-top", `${Math.round(copyTop)}px`);
+      frame = { x: 14, y: nav + 10, width: bounds.width - 28, height: copyTop - 18 - (nav + 10) };
+    } else {
+      const rail = railRef.current?.getBoundingClientRect();
+      const left = copy.right - bounds.left + 36;
+      const right = (rail && rail.width > 0 ? rail.left - bounds.left : bounds.width) - 28;
+      frame = { x: left, y: nav + 22, width: right - left, height: bounds.height - nav - 22 - 30 };
+    }
+    frame.width = Math.max(frame.width, 120);
+    frame.height = Math.max(frame.height, 120);
+    frameRef.current = frame;
+  }, []);
+
+  useEffect(() => {
+    measure();
+  }, [measure, view, stacked]);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    const cell = chaptersRef.current;
+    if (!stage || !cell) return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(stage);
+    observer.observe(cell);
+    return () => observer.disconnect();
+  }, [measure]);
+
+  /**
+   * Frames a stop inside the pinned stage. The copy and the rail switch on
+   * the click itself and hold while the page travels there.
+   */
+  const jumpTo = useCallback(
+    (stop: number, instant = false) => {
+      const runway = runwayRef.current;
+      if (!runway) return;
+      const top = runway.getBoundingClientRect().top + window.scrollY;
+      const distance = Math.max(runway.offsetHeight - window.innerHeight, 0);
+      const target = top + distance * focusProgress(TIMELINE, stop);
+      releaseJump();
+      if (instant) {
+        window.scrollTo({ top: target, behavior: "auto" });
+        return;
+      }
+      jumpRef.current = {
+        stop,
+        timer: window.setTimeout(() => {
+          jumpRef.current = null;
+          showReader();
+        }, JUMP_HOLD_MS),
+      };
+      show(stop, ROADMAP_PHASES[stop] ? 1 : 0);
+      scrollPageTo(target);
+    },
+    [releaseJump, show, showReader],
+  );
+
+  // Deep links: #roadmap-v1-1 lands on that milestone, on load and whenever the hash changes.
+  useEffect(() => {
+    const land = (instant: boolean) => {
+      const index = phaseIndexFromHash(window.location.hash);
+      if (index >= 0) jumpTo(index, instant);
+    };
+    const frame = requestAnimationFrame(() => land(true));
+    const onHashChange = () => land(false);
+    window.addEventListener("hashchange", onHashChange);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("hashchange", onHashChange);
+    };
+  }, [jumpTo]);
+
+  const selectPhase = (index: number) => {
     const phase = ROADMAP_PHASES[index];
-    if (phase) setAnnouncement(`In focus: ${phase.version}, ${phase.horizon}, ${phase.statusLabel}. ${phase.title}`);
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // Centre the card on the focus line; one taller than the viewport starts at its heading instead.
-    const clearance = Number.parseFloat(getComputedStyle(card).scrollMarginTop) || 0;
-    const tall = card.offsetHeight > window.innerHeight - clearance - 24;
-    card.scrollIntoView({ block: tall ? "start" : "center", behavior: reduced ? "auto" : "smooth" });
+    if (phase) window.history.replaceState(window.history.state, "", `#${roadmapPhaseAnchor(phase)}`);
+    jumpTo(index);
   };
 
-  return (
-    <div className="relative isolate">
-      {/* Stage: pinned under the navbar, behind the page, for the whole roadmap. */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none sticky top-[var(--nav-height)] -z-10 h-[calc(100svh-var(--nav-height))] w-full overflow-hidden bg-[#06060A]"
-      >
-        <HorizonFallback active={active} faded={canvasReady} />
-        <RoadmapHorizonCanvas activePhaseIndex={active} onReady={() => setCanvasReady(true)} />
-        {/*
-          Legibility: phones keep the band under the milestone strip clear and
-          quieten the rest; wide layouts read the copy column on obsidian and
-          open the horizon to its right.
-        */}
-        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(6,6,10,0)_6.5rem,rgba(6,6,10,0.78)_11rem,rgba(6,6,10,0.86)_100%)] md:bg-[linear-gradient(180deg,rgba(6,6,10,0.72)_0%,rgba(6,6,10,0.5)_40%,rgba(6,6,10,0.82)_100%)] lg:bg-[linear-gradient(90deg,#06060A_0%,rgba(6,6,10,0.92)_30%,rgba(6,6,10,0.4)_50%,rgba(6,6,10,0)_64%)]" />
-        <div className="absolute inset-x-0 bottom-0 h-40 bg-[linear-gradient(to_top,#06060A,rgba(6,6,10,0))]" />
-      </div>
+  const { stop, beats } = view;
+  const sideOf = (chapter: number): "before" | "after" => (chapter < stop ? "before" : "after");
 
-      <div className="relative -mt-[calc(100svh-var(--nav-height))]">
-        {/* Milestone selector, narrow layouts: a pinned strip under the navbar, its lower edge the horizon. */}
-        <nav
-          aria-label="Roadmap milestones"
-          className="sticky top-[var(--nav-height)] z-30 bg-[#06060A] lg:hidden"
-        >
-          <span aria-hidden="true" className={cn("pointer-events-none absolute inset-x-0 bottom-0 h-px", HORIZON_HAIRLINE)} />
-          <ol className="mx-auto flex w-full max-w-7xl gap-1 overflow-x-auto px-3 [scrollbar-width:none] sm:px-5 [&::-webkit-scrollbar]:hidden">
-            {ROADMAP_PHASES.map((phase, index) => {
-              const isActive = index === active;
-              return (
-                <li key={phase.id} className="shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => selectPhase(index)}
-                    aria-current={isActive ? "step" : undefined}
-                    aria-label={`Go to ${phase.version}, ${phase.horizon}: ${phase.statusLabel}`}
+  return (
+    <div className="relative -mt-[var(--nav-height)]">
+      {/* Runway: its scroll distance is the expedition's timeline, and it grows with the phase list. */}
+      <div
+        ref={runwayRef}
+        data-roadmap-runway=""
+        style={RUNWAY_STYLE}
+        className="relative h-[calc(var(--runway-compact)*1svh)] bg-[#06060A] lg:h-[calc(var(--runway-wide)*1vh)]"
+      >
+        {/* The stage: the whole viewport, pinned for the length of the road. */}
+        <div ref={stageRef} className="sticky top-0 h-svh w-full overflow-hidden lg:h-screen">
+          {/* First paint, and the backdrop of the still art: the plain's own glow on the horizon. */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-[radial-gradient(70%_46%_at_50%_34%,rgba(106,92,255,0.09),rgba(6,6,10,0)_72%)] lg:bg-[radial-gradient(52%_50%_at_70%_56%,rgba(106,92,255,0.09),rgba(6,6,10,0)_72%)]"
+          />
+          <RoadmapHorizonCanvas
+            phases={ROADMAP_PHASES}
+            timeline={TIMELINE}
+            progressRef={progressRef}
+            frameRef={frameRef}
+            isVisible={isVisible}
+            lite={touch}
+            stacked={stacked}
+            fallback={<RoadmapFallbackArt stop={stop} shown={beats} />}
+          />
+
+          {/* Stacked legibility: the plain darkens under the copy, from just above the chapter in play. */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 top-[calc(var(--copy-top,45%)-3.5rem)] bg-[linear-gradient(to_bottom,rgba(6,6,10,0)_0%,rgba(6,6,10,0.8)_3.5rem,#06060A_7rem,#06060A_100%)] lg:hidden"
+          />
+
+          {/* Editorial overlay: frameless and transparent to the pointer (the rail and the exit links opt back in). */}
+          <div className="pointer-events-none absolute inset-0 flex flex-col justify-end pt-[var(--nav-height)] lg:justify-center">
+            <div className="mx-auto w-full max-w-7xl px-5 sm:px-6 lg:px-8">
+              <div ref={chaptersRef} className="relative isolate grid max-lg:mx-auto max-lg:max-w-[40rem] lg:w-[min(36rem,42vw)]">
+                {/* The only legibility aid on the wide layout: a soft radial vignette, no box. */}
+                <div
+                  aria-hidden="true"
+                  className="absolute -inset-x-[20%] -inset-y-[16%] -z-10 hidden bg-[radial-gradient(closest-side,rgba(6,6,10,0.84),rgba(6,6,10,0.5)_58%,rgba(6,6,10,0))] lg:block"
+                />
+
+                <header
+                  data-active={stop === INTRO_STOP}
+                  data-side={sideOf(INTRO_STOP)}
+                  aria-hidden={stop !== INTRO_STOP}
+                  inert={stop !== INTRO_STOP}
+                  className="parsory-chapter self-end lg:self-start"
+                >
+                  <p className="text-[13px] font-medium text-[#8E95A8]">{ROADMAP_COPY.eyebrow}</p>
+                  <h1 className="mt-3 text-balance font-display text-[length:clamp(2.1rem,min(4.6vw,7.4vh),4rem)] font-semibold leading-[1.04] tracking-[-0.035em] text-[#F5F6FA] lg:mt-4">
+                    {ROADMAP_COPY.headline}
+                  </h1>
+                  <p className="mt-4 max-w-[46ch] text-pretty text-[15px] leading-[1.55] text-[#B2B8C9] lg:mt-5 lg:text-[17px]">
+                    {ROADMAP_COPY.lede}
+                  </p>
+                  <p className="mt-5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[12px] text-[#9BA3B3] lg:mt-7 lg:text-[13px]">
+                    <span className="sr-only">The arc: </span>
+                    {ROADMAP_PHASES.map((phase, index) => (
+                      <span key={phase.id} className="flex items-center gap-x-2">
+                        {index > 0 && (
+                          <span aria-hidden="true" className="text-[#4B5263]">
+                            &rarr;
+                          </span>
+                        )}
+                        <span style={{ color: index <= FRONTIER ? phase.accent : undefined }}>{ROADMAP_ARC[index]}</span>
+                        {index < COUNT - 1 && <span className="sr-only">, then</span>}
+                      </span>
+                    ))}
+                  </p>
+                  <p className="mt-6 flex items-center gap-3 text-[13px] text-[#8E95A8] lg:mt-9">
+                    <span aria-hidden="true" className="h-px w-8 bg-white/[0.28]" />
+                    {ROADMAP_COPY.hint}
+                  </p>
+                </header>
+
+                {ROADMAP_PHASES.map((phase, index) => (
+                  <PhaseChapter
+                    key={phase.id}
+                    phase={phase}
+                    index={index}
+                    active={index === stop}
+                    side={sideOf(index)}
+                    shown={index === stop ? beats : index < stop ? phase.deliverables.length : 0}
+                  />
+                ))}
+
+                {/*
+                  The exit shares the chapters' cell, but only its words fade the way a chapter does. The links
+                  sit on a layer of their own that is composited from the first paint (at an opacity no display
+                  can show), so bringing them in is a compositor fade: no rounded, shadowed surface has to be
+                  built in the middle of the camera's glide, which cost a dropped frame.
+                */}
+                <section
+                  aria-labelledby="roadmap-exit-title"
+                  data-active={stop === EXIT_STOP}
+                  aria-hidden={stop !== EXIT_STOP}
+                  inert={stop !== EXIT_STOP}
+                  className="self-end [grid-area:1/1] lg:self-start"
+                >
+                  <div data-active={stop === EXIT_STOP} data-side={sideOf(EXIT_STOP)} className="parsory-chapter">
+                    <p className="text-[13px] font-medium text-[#8E95A8]">{ROADMAP_COPY.exit.eyebrow}</p>
+                    <h2
+                      id="roadmap-exit-title"
+                      className="mt-2.5 text-balance font-display text-[length:clamp(1.5rem,min(3vw,5vh),2.7rem)] font-semibold leading-[1.06] tracking-[-0.035em] text-[#F5F6FA] lg:mt-4"
+                    >
+                      {ROADMAP_COPY.exit.headline}
+                    </h2>
+                    <p className="mt-3 max-w-[44ch] text-pretty text-[15px] leading-[1.55] text-[#B2B8C9] lg:mt-5 lg:text-[17px]">
+                      {ROADMAP_COPY.exit.body}
+                    </p>
+                  </div>
+                  <div
                     className={cn(
-                      "relative flex min-h-11 items-center gap-2 px-3 font-mono text-[13px] tabular-nums outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#6A5CFF]/80",
-                      isActive ? "text-[#F5F6FA]" : "text-[#8A93A5]",
+                      "mt-6 flex flex-wrap items-center gap-3 transition-[opacity,transform] [will-change:opacity,transform] motion-reduce:translate-y-0 motion-reduce:transition-none lg:mt-8",
+                      stop === EXIT_STOP
+                        ? "pointer-events-auto translate-y-0 opacity-100 delay-[110ms] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                        : "translate-y-3.5 opacity-[0.004] duration-100 ease-in",
                     )}
                   >
-                    <span
-                      aria-hidden="true"
-                      className="h-1.5 w-1.5 rounded-full transition-opacity duration-200"
-                      style={{ backgroundColor: phase.accent, opacity: isActive ? 1 : 0.45 }}
-                    />
-                    {phase.version}
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "absolute inset-x-3 bottom-0 h-[2px] rounded-full bg-[#F5F6FA] transition-opacity duration-200",
-                        isActive ? "opacity-100" : "opacity-0",
-                      )}
-                    />
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
-
-        <div className="mx-auto w-full max-w-7xl px-4 pb-24 sm:px-6 lg:grid lg:grid-cols-[minmax(0,40rem)_minmax(0,1fr)] lg:gap-x-12 lg:px-8">
-          <div className="min-w-0 pt-[4.75rem] md:pt-14 lg:pt-16">
-            <header>
-              <p className={EYEBROW_CLASS}>Product roadmap &middot; 2026 &rarr; 2028</p>
-              <h1 className="mt-3 text-balance font-display text-[2.25rem] font-semibold leading-[1.06] tracking-[-0.04em] text-[#F5F6FA] sm:text-5xl">
-                Opening the second door to the Agentic OS.
-              </h1>
-              <p className="mt-4 max-w-xl text-pretty text-[15px] leading-relaxed text-[#9BA3B3] sm:text-base">
-                Parsory never asks you to abandon or rebuild your human website. It compiles the headless layer
-                beside it, turning existing websites and apps into services that Claude, ChatGPT, Microsoft
-                Copilot and the Generative UI of smart glasses can perceive, operate and transact with.
-              </p>
-            </header>
-
-            <section
-              aria-label="Engineering principles"
-              className="mt-9 grid gap-px overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.07] sm:grid-cols-3"
-            >
-              {PRINCIPLES.map(({ icon: Icon, tint, title, body }) => (
-                <div key={title} className="bg-[#101018] p-5">
-                  <div className="flex items-center gap-2 text-[13px] font-medium text-[#E6E9F5]">
-                    <Icon aria-hidden="true" className={cn("h-4 w-4 shrink-0", tint)} />
-                    {title}
+                    <Link href={ROADMAP_COPY.exit.primary.href} className={cn(PRIMARY_BUTTON, "h-11 px-5 text-sm")}>
+                      {ROADMAP_COPY.exit.primary.label}
+                      <ArrowRight aria-hidden="true" className="h-4 w-4" />
+                    </Link>
+                    <Link href={ROADMAP_COPY.exit.secondary.href} className={cn(SECONDARY_BUTTON, "h-11 px-5 text-sm")}>
+                      {ROADMAP_COPY.exit.secondary.label}
+                    </Link>
                   </div>
-                  <p className="mt-1.5 text-[13px] leading-relaxed text-[#9BA3B3]">{body}</p>
-                </div>
-              ))}
-            </section>
-
-            <ol className="mt-12 space-y-6 sm:mt-16 lg:space-y-10">
-              {ROADMAP_PHASES.map((phase, index) => {
-                const isActive = index === active;
-                const titleId = `${roadmapPhaseAnchor(phase)}-title`;
-                return (
-                  <li key={phase.id}>
-                    <article
-                      id={roadmapPhaseAnchor(phase)}
-                      ref={(element) => {
-                        cardRefs.current[index] = element;
-                      }}
-                      aria-labelledby={titleId}
-                      data-active={isActive}
-                      className={cn(
-                        PANEL_CLASS,
-                        "scroll-mt-28 p-6 transition-[border-color] duration-500 sm:p-8",
-                        isActive && "border-white/[0.18]",
-                      )}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="absolute inset-y-7 left-0 w-[2px] rounded-full transition-opacity duration-500"
-                        style={{ backgroundColor: phase.accent, opacity: isActive ? 1 : 0 }}
-                      />
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <p className="flex items-center gap-3">
-                          <span className="font-mono text-sm font-semibold tabular-nums text-[#F5F6FA]">{phase.version}</span>
-                          <span aria-hidden="true" className="text-[#444A59]">
-                            &middot;
-                          </span>
-                          <span className="font-mono text-xs tabular-nums text-[#9BA3B3]">{phase.horizon}</span>
-                        </p>
-                        <StatusChip phase={phase} />
-                      </div>
-
-                      <h2
-                        id={titleId}
-                        className="mt-4 text-balance font-display text-xl font-semibold tracking-[-0.025em] text-[#F5F6FA] sm:text-2xl"
-                      >
-                        {phase.title}
-                      </h2>
-                      <p className="mt-2 text-pretty text-sm leading-relaxed text-[#9BA3B3]">{phase.thesis}</p>
-
-                      <ul className="mt-5 space-y-2.5 border-t border-white/[0.06] pt-5 text-[13.5px] leading-relaxed text-[#C9CEDB]">
-                        {phase.deliverables.map((item) => (
-                          <li key={item} className="flex items-start gap-2.5">
-                            {phase.status === "live" ? (
-                              <Check aria-hidden="true" className="mt-[3px] h-4 w-4 shrink-0 text-[#34D399]" strokeWidth={2.25} />
-                            ) : (
-                              <span
-                                aria-hidden="true"
-                                className="mx-[5px] mt-[8px] h-1.5 w-1.5 shrink-0 rounded-full border"
-                                style={{ borderColor: phase.accent }}
-                              />
-                            )}
-                            <span className="min-w-0">
-                              <InlineCopy text={item} codeClassName="break-words text-[#E6E9F5]" />
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </article>
-                  </li>
-                );
-              })}
-            </ol>
-
-            <section
-              aria-labelledby="roadmap-cta-title"
-              className={cn(PANEL_CLASS, "mt-12 flex flex-col justify-between gap-6 p-6 sm:p-8 lg:mt-16")}
-            >
-              <div>
-                <p className={EYEBROW_CLASS}>Start with v1.0 today</p>
-                <h2
-                  id="roadmap-cta-title"
-                  className="mt-2 text-balance font-display text-xl font-semibold tracking-[-0.02em] text-[#F5F6FA]"
-                >
-                  See your domain the way agents do.
-                </h2>
-                <p className="mt-1.5 text-pretty text-sm leading-relaxed text-[#9BA3B3]">
-                  Run a free Dual-Fetch analysis in seconds, then compile the Headless Kit and go live as a
-                  hosted MCP surface.
-                </p>
+                </section>
               </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <Link href="/" className={cn(PRIMARY_BUTTON, "h-11 px-5 text-sm")}>
-                  Analyze a domain
-                  <ArrowRight aria-hidden="true" className="h-4 w-4" />
-                </Link>
-                <Link href="/pricing" className={cn(SECONDARY_BUTTON, "h-11 px-5 text-sm")}>
-                  <Sparkles aria-hidden="true" className="h-4 w-4" />
-                  View pricing
-                </Link>
-              </div>
-            </section>
-          </div>
 
-          {/*
-            Milestone selector, wide layouts: pinned in the stage's sky, above
-            the horizon it steers, so it never sits on a stratum.
-          */}
-          <div className="hidden lg:block">
-            <nav
-              aria-label="Roadmap milestones"
-              className="sticky top-[var(--nav-height)] flex h-[calc(100svh-var(--nav-height))] items-start justify-end pt-8"
-            >
-              <div className="relative">
-                {/* A soft obsidian field, so the orbital arc dims as it passes behind the labels. */}
-                <span aria-hidden="true" className="absolute -inset-x-6 -inset-y-4 -z-10 rounded-[2rem] bg-[#06060A]/85 blur-xl" />
-                <span aria-hidden="true" className="absolute bottom-[1.375rem] right-0 top-[1.375rem] w-px bg-white/[0.1]">
-                  <span
-                    className="absolute inset-0 origin-top bg-[#F5F6FA]/50 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-                    style={{ transform: `scaleY(${active / LAST_PHASE})` }}
-                  />
+              {/* Milestone rail, stacked layout: one tick per milestone along the bottom edge. */}
+              <nav aria-label="Roadmap milestones" className="pointer-events-auto relative mt-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden">
+                <span aria-hidden="true" className="absolute inset-x-0 top-0 h-px bg-white/[0.1]">
+                  <span ref={barFillRef} className="absolute inset-0 origin-left bg-[#F5F6FA]/55" style={{ transform: "scaleX(0)" }} />
                 </span>
-                <ol className="flex flex-col">
+                <ol className="grid" style={{ gridTemplateColumns: `repeat(${COUNT}, minmax(0, 1fr))` }}>
                   {ROADMAP_PHASES.map((phase, index) => {
-                    const isActive = index === active;
+                    const active = index === stop;
                     return (
                       <li key={phase.id}>
                         <button
                           type="button"
                           onClick={() => selectPhase(index)}
-                          aria-current={isActive ? "step" : undefined}
-                          aria-label={`Go to ${phase.version}, ${phase.horizon}: ${phase.statusLabel}`}
-                          className="group flex h-11 w-full items-center justify-end gap-4 rounded-md pl-3 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#6A5CFF]/80"
+                          aria-current={active ? "step" : undefined}
+                          aria-label={`Go to ${phase.version}, ${phase.horizon}: ${phase.title}`}
+                          className="relative flex h-11 w-full items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#6A5CFF]/80"
                         >
-                          <span className="text-right">
-                            <span
-                              className={cn(
-                                "block font-mono text-[13px] tabular-nums transition-colors duration-300",
-                                isActive ? "text-[#F5F6FA]" : "text-[#8A93A5] group-hover:text-[#C9CEDB]",
-                              )}
-                            >
-                              {phase.version}
-                            </span>
-                            <span
-                              className={cn(
-                                "block text-[12px] transition-colors duration-300",
-                                isActive ? "text-[#C9CEDB]" : "text-[#7D8597]",
-                              )}
-                            >
-                              {phase.horizon} &middot; {phase.statusLabel}
-                            </span>
-                          </span>
                           <span
                             aria-hidden="true"
-                            className={cn(
-                              "block h-px w-7 origin-right transition-[scale,background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
-                              isActive ? "scale-x-100" : "scale-x-[0.4] bg-white/[0.4] group-hover:scale-x-[0.65]",
-                            )}
-                            style={isActive ? { backgroundColor: phase.accent } : undefined}
+                            className={cn("absolute left-1/2 top-0 w-px -translate-x-1/2 transition-[height,background-color] duration-300", active ? "h-2.5" : "h-1.5 bg-white/[0.36]")}
+                            style={active ? { backgroundColor: phase.accent } : undefined}
                           />
+                          <span
+                            className={cn(
+                              "font-mono text-[11px] tabular-nums transition-colors duration-300",
+                              active ? "text-[#F5F6FA]" : index <= FRONTIER ? "text-[#C9CEDB]" : "text-[#8A93A5]",
+                            )}
+                          >
+                            {phase.version}
+                          </span>
                         </button>
                       </li>
                     );
                   })}
                 </ol>
-              </div>
-            </nav>
+              </nav>
+            </div>
           </div>
+
+          {/* Milestone rail, wide layout: a hairline down the right edge, solid as far as the product ships. */}
+          <nav
+            ref={railRef}
+            aria-label="Roadmap milestones"
+            className="pointer-events-auto absolute right-5 top-1/2 hidden -translate-y-1/2 lg:block xl:right-7"
+          >
+            <span
+              aria-hidden="true"
+              className="absolute right-0 w-px"
+              style={{ top: `${RAIL_ROW / 2}rem`, height: `${Math.max(COUNT - 1, 0) * RAIL_ROW + 1.6}rem` }}
+            >
+              {/* Planned road: dashed, and it runs on past the last milestone. */}
+              <span className="absolute inset-0 bg-[repeating-linear-gradient(to_bottom,rgba(255,255,255,0.2)_0,rgba(255,255,255,0.2)_3px,transparent_3px,transparent_7px)] [mask-image:linear-gradient(to_bottom,#000_calc(100%-1.6rem),transparent)]" />
+              {/* Shipped road: solid. */}
+              <span className="absolute inset-x-0 top-0 bg-white/[0.24]" style={{ height: `${Math.max(FRONTIER, 0) * RAIL_ROW}rem` }} />
+              <span className="absolute inset-x-0 top-0" style={{ height: `${Math.max(COUNT - 1, 0) * RAIL_ROW}rem` }}>
+                <span ref={railFillRef} className="absolute inset-0 origin-top bg-[#F5F6FA]/60" style={{ transform: "scaleY(0)" }} />
+              </span>
+            </span>
+            <ol className="flex flex-col">
+              {ROADMAP_PHASES.map((phase, index) => {
+                const active = index === stop;
+                return (
+                  <li key={phase.id}>
+                    <button
+                      type="button"
+                      onClick={() => selectPhase(index)}
+                      aria-current={active ? "step" : undefined}
+                      aria-label={`Go to ${phase.version}, ${phase.horizon}: ${phase.title}`}
+                      className="group flex w-full items-center justify-end gap-3 rounded-md pl-3 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#6A5CFF]/80"
+                      style={{ height: `${RAIL_ROW}rem` }}
+                    >
+                      <span className="text-right leading-tight">
+                        <span
+                          className={cn(
+                            "block font-mono text-[12px] tabular-nums transition-colors duration-300",
+                            active ? "text-[#F5F6FA]" : "text-[#8A93A5] group-hover:text-[#C9CEDB]",
+                          )}
+                        >
+                          {phase.version}
+                        </span>
+                        <span
+                          className={cn(
+                            "block text-[11px] transition-[color,opacity] duration-300",
+                            active ? "opacity-100" : "text-[#7D8597] opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100",
+                          )}
+                          style={active ? { color: phase.accent } : undefined}
+                        >
+                          {phase.arc}
+                        </span>
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "block h-px w-6 origin-right transition-[scale,background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                          active ? "scale-x-100" : "scale-x-[0.4] bg-white/[0.4] group-hover:scale-x-[0.65]",
+                        )}
+                        style={active ? { backgroundColor: phase.accent } : undefined}
+                      />
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
+
+          <p className="sr-only" aria-live="polite">
+            {announcementFor(stop)}
+          </p>
         </div>
       </div>
-
-      <p className="sr-only" aria-live="polite">
-        {announcement}
-      </p>
     </div>
   );
 }

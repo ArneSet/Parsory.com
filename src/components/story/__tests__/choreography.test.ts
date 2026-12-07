@@ -18,8 +18,11 @@ import {
   focusPositionFromProgress,
   horizonFromProgress,
   inCue,
+  KIT_DROP_END,
   KIT_DROP_START,
   KIT_STATION_Y,
+  KIT_VERIFY_END,
+  KIT_VERIFY_START,
   kitDropFromProgress,
   kitPrintFromProgress,
   kitVerifiedFromProgress,
@@ -287,33 +290,42 @@ describe("the break and the stations", () => {
     }
   });
 
-  it("prints the kit only once the camera has all but arrived, and holds it whole at rest", () => {
+  it("prints the kit only once the camera has all but arrived, then scrubs SHA-256 verification purely with scroll", () => {
     expect(kitPrintFromProgress(MOVEMENT_BREAK)).toBe(0);
     for (const progress of samples(2000)) {
       // Nothing prints while the camera is still more than a third of the way from the kit.
       if (kitPrintFromProgress(progress) > 0) expect(stationYFromProgress(progress)).toBeLessThan(KIT_STATION_Y * 0.66);
     }
+    expect(kitPrintFromProgress(KIT_VERIFY_START)).toBe(1);
+    expect(kitVerifiedFromProgress(KIT_VERIFY_START)).toBe(0);
+    // At act 06 focus the verification pass is visibly mid-sweep, waiting for further scroll.
     expect(kitPrintFromProgress(ACT_FOCUS_PROGRESS[5])).toBe(1);
     expect(kitDropFromProgress(ACT_FOCUS_PROGRESS[5])).toBe(0);
-    expect(kitVerifiedFromProgress(ACT_FOCUS_PROGRESS[5])).toBe(0);
-    expect(inCue(ACT_FOCUS_PROGRESS[5], STAGE_CUES.kitVerify)).toBe(true);
-    // The checksum pass starts on a printed kit.
-    expect(kitPrintFromProgress(STAGE_CUES.kitVerify[0])).toBeGreaterThan(0.9);
+    expect(kitVerifiedFromProgress(ACT_FOCUS_PROGRESS[5])).toBeGreaterThan(0.2);
+    expect(kitVerifiedFromProgress(ACT_FOCUS_PROGRESS[5])).toBeLessThan(0.6);
+    // Verification completes cleanly before the first file folds into the beam.
+    expect(KIT_VERIFY_END).toBeLessThan(KIT_DROP_START);
+    expect(kitVerifiedFromProgress(KIT_VERIFY_END)).toBe(1);
   });
 
-  it("never lets a file leave the kit unverified, and sends the files ahead of the camera", () => {
-    // Scrolling on has completed the pass by the time the first file drops...
+  it("never lets a file leave unverified, and rides the stream slowly down alongside the camera into the core", () => {
     expect(kitDropFromProgress(KIT_DROP_START)).toBe(0);
     expect(kitVerifiedFromProgress(KIT_DROP_START)).toBe(1);
-    // ...and the pass stays on for as long as any file is still on stage.
+    expect(KIT_DROP_END - KIT_DROP_START).toBeGreaterThanOrEqual(0.065);
+    // Every file stays verified across the entire drop.
     for (const progress of samples(2000)) {
-      const onStage = kitPrintFromProgress(progress) === 1 && kitDropFromProgress(progress) < 1;
-      if (onStage) expect(inCue(progress, STAGE_CUES.kitVerify), `@ ${progress}`).toBe(true);
+      if (kitDropFromProgress(progress) > 0) expect(kitVerifiedFromProgress(progress), `@ ${progress}`).toBe(1);
     }
-    // The camera is still on the kit when the first file leaves, and the kit is gone before it lands.
+    // Camera is still on the kit when file 1 begins folding, and files remain visible mid-descent.
     expect(stationYFromProgress(KIT_DROP_START)).toBe(KIT_STATION_Y);
-    expect(kitDropFromProgress(ACT_STARTS[6] + 0.02)).toBe(1);
-    expect(stationYFromProgress(ACT_STARTS[6] + 0.02)).toBeGreaterThan(DEPLOY_STATION_Y + 2);
+    const midDescent = (KIT_DROP_START + KIT_DROP_END) / 2;
+    expect(kitDropFromProgress(midDescent)).toBeGreaterThan(0.25);
+    expect(kitDropFromProgress(midDescent)).toBeLessThan(0.75);
+    expect(stationYFromProgress(midDescent)).toBeLessThan(KIT_STATION_Y - 1);
+    expect(stationYFromProgress(midDescent)).toBeGreaterThan(DEPLOY_STATION_Y + 1);
+    // The last file absorbs into the core just as the core ignites.
+    expect(kitDropFromProgress(KIT_DROP_END)).toBe(1);
+    expect(KIT_DROP_END).toBeLessThanOrEqual(ACT_FOCUS_PROGRESS[6]);
   });
 
   it("brings the hosted surface in only once the camera has all but landed, around a core that is already there", () => {

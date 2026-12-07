@@ -56,15 +56,15 @@ export const BLUEPRINT_VERTEX = /* glsl */ `
   varying float vPresence;
 
   void main() {
-    // Born from the beam outward. Leaving, in file order: each file folds
-    // into the beam, then rides it down and out of view.
+    // Born from the beam outward. Leaving, in file order: each file glides
+    // calmly into the beam, then rides it smoothly down into the hosted core.
     float born = smoothstep(0.0, 1.0, clamp(uPrint * 2.1 - aOrder * 1.1, 0.0, 1.0));
-    float gone = clamp(uDrop * 1.9 - (aTab / uCount) * 0.9, 0.0, 1.0);
-    float fold = smoothstep(0.0, 0.6, gone);
-    float fall = smoothstep(0.3, 1.0, gone);
+    float gone = clamp(uDrop * 1.55 - (aTab / uCount) * 0.55, 0.0, 1.0);
+    float fold = smoothstep(0.0, 0.42, gone);
+    float fall = smoothstep(0.18, 1.0, gone);
 
     vec2 quad = position.xy * (uSize + 2.0 * uPad * uSize.y);
-    vec2 scaled = quad * mix(0.84, 1.0, born) * mix(1.0, 0.16, fold);
+    vec2 scaled = quad * mix(0.84, 1.0, born) * mix(1.0, 0.24, fold);
     float c = cos(aYaw);
     float s = sin(aYaw);
     vec3 turned = vec3(scaled.x * c, scaled.y, -scaled.x * s);
@@ -73,12 +73,12 @@ export const BLUEPRINT_VERTEX = /* glsl */ `
     center.z = mix(0.2, center.z, born);
     center.y += uFloat + 0.012 * sin(uTime * 0.8 + aTab * 1.7);
     center.xz = mix(center.xz, vec2(0.0, 0.12), fold);
-    center.y = mix(center.y, center.y * 0.35, fold) - fall * fall * 7.5;
+    center.y = mix(center.y, center.y * 0.28, fold) - smoothstep(0.0, 1.0, fall) * 10.0;
 
     vP = quad;
     vTab = aTab;
     vVerified = clamp(uVerify * (uCount + 1.0) - aTab, 0.0, 1.0);
-    vPresence = born * (1.0 - smoothstep(0.82, 1.0, gone));
+    vPresence = born * (1.0 - smoothstep(0.84, 1.0, gone));
     gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(center + turned, 1.0);
   }
 `;
@@ -86,6 +86,7 @@ export const BLUEPRINT_VERTEX = /* glsl */ `
 export const BLUEPRINT_FRAGMENT = /* glsl */ `
   uniform float uTime;
   uniform float uOpacity;
+  uniform float uPad;
   uniform vec2 uSize;
 
   varying vec2 vP;
@@ -205,7 +206,7 @@ export const BLUEPRINT_FRAGMENT = /* glsl */ `
 
     /* Soft luminous margin outside the slab (stands in for bloom). */
     float halo = exp(-max(d, 0.0) * 26.0) * (1.0 - inside);
-    float haloAlpha = halo * (0.07 + 0.11 * verified + 0.1 * reading);
+    float haloAlpha = halo * (0.07 + 0.11 * verified + 0.1 * reading) * (1.0 - smoothstep(0.38, 0.96, d / (uPad * uSize.y)));
 
     vec3 color = body + light;
     float coverage = max(bodyAlpha, clamp(max(light.r, max(light.g, light.b)) * 2.6, 0.0, 1.0));

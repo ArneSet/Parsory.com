@@ -72,7 +72,7 @@ export function AgentReadinessIndex({ entries }: { entries: PublicIndexEntry[] }
   const ranked = rankPublicIndex(entries);
 
   return (
-    <section id="public-index" aria-labelledby="public-index-heading" className="relative border-t border-white/[0.07]">
+    <section id="public-index" aria-labelledby="public-index-heading" className="relative bg-[#06060A]">
       <div className="mx-auto w-full max-w-7xl px-4 py-24 sm:px-6 lg:px-8 lg:py-32">
         <div className="flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
           <div className="max-w-2xl">

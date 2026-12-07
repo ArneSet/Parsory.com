@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
+import { CODE_HEADER_CLASS, CODE_PRE_CLASS, CODE_SURFACE_CLASS } from "@/components/ui/CodeBlock";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { HairlineTabs, hairlineTabIds } from "@/components/ui/HairlineTabs";
 import { HighlightedCode } from "@/components/ui/HighlightedCode";
@@ -16,8 +17,9 @@ export interface CodeVariant {
 }
 
 /**
- * One example in several languages: hairline tabs over a single obsidian
- * code well with copy. The first variant is selected on first render.
+ * One example in several languages: hairline tabs in the same header band
+ * as `CodeBlock`, over a single obsidian code well with copy. The first
+ * variant is selected on first render.
  */
 export function CodeSwitcher({ variants, caption, className }: { variants: readonly CodeVariant[]; caption: string; className?: string }) {
   const idBase = useId();
@@ -28,8 +30,9 @@ export function CodeSwitcher({ variants, caption, className }: { variants: reado
   const ids = hairlineTabIds(idBase, variant.id);
 
   return (
-    <div className={cn("min-w-0 overflow-hidden rounded-xl border border-white/[0.07] bg-[#0B0B12] [--code-bg:#0B0B12]", className)}>
-      <div className="flex items-end justify-between gap-3 pl-2 pr-1.5">
+    <div className={cn(CODE_SURFACE_CLASS, className)}>
+      {/* No bottom border on the band itself: the panel's top hairline carries the tab indicator. */}
+      <div className={cn("flex min-h-11 items-stretch justify-between gap-3 pl-2 pr-1.5 sm:min-h-10", CODE_HEADER_CLASS)}>
         <HairlineTabs
           tabs={variants.map((item) => ({ id: item.id, label: item.label }))}
           value={variant.id}
@@ -38,13 +41,14 @@ export function CodeSwitcher({ variants, caption, className }: { variants: reado
           ariaLabel={`${caption} language`}
           bordered={false}
         />
-        <div className="flex items-center gap-3 pb-1.5">
-          <span className="hidden truncate text-xs text-[#7D8597] sm:inline">{caption}</span>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="hidden truncate font-mono text-[11px] text-[#B5BCCB] sm:inline">{caption}</span>
+          <span aria-hidden="true" className="hidden h-3.5 w-px shrink-0 bg-white/[0.08] sm:block" />
           <CopyButton text={variant.code} ariaLabel={`Copy ${caption} (${variant.label})`} />
         </div>
       </div>
       <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} className="border-t border-white/[0.06]">
-        <pre className="overflow-x-auto px-4 py-3.5 font-mono text-[12px] leading-[1.7]">
+        <pre className={cn(CODE_PRE_CLASS, "px-4")}>
           <HighlightedCode code={variant.code} language={variant.language} lines={lines} />
         </pre>
       </div>

@@ -9,6 +9,7 @@ import { FIX_PACK_FILES } from "@/components/results/fix-pack";
 import { SHOWCASE_SURFACE_DOMAIN, SURFACE_TOOLS } from "@/components/results/headless-bridge-model";
 import { PRIMARY_BUTTON } from "@/components/ui/buttons";
 import { CodeBlock } from "@/components/ui/CodeBlock";
+import { CopyButton } from "@/components/ui/CopyButton";
 import { EYEBROW_CLASS } from "@/components/ui/panel";
 import { renderParsoryBadgeSvg } from "@/lib/scanner/badge";
 import { cn } from "@/lib/utils/cn";
@@ -25,6 +26,8 @@ export const dynamic = "force-dynamic";
 
 const SCAN_ID = "3f6c2a9e-8d41-4b7a-9c1e-5a2f0d7b6e14";
 
+type HttpMethod = "GET" | "POST";
+
 const TOC: readonly TocItem[] = [
   { id: "overview", label: "Overview" },
   { id: "authentication", label: "Authentication" },
@@ -37,6 +40,13 @@ const TOC: readonly TocItem[] = [
   { id: "badges", label: "SVG badges" },
   { id: "ci-gate", label: "CI/CD gate" },
   { id: "errors", label: "Rate limits & errors" },
+];
+
+/** The three highest-intent entry points, one jump from the top of the page. */
+const QUICK_JUMPS: ReadonlyArray<{ method: HttpMethod; path: string; href: string; note: string }> = [
+  { method: "POST", path: "/api/v1/scan", href: "#create-scan", note: "Queue a scan" },
+  { method: "POST", path: "/api/surface/{domain}/mcp", href: "#hosted-surfaces", note: "Call a hosted surface" },
+  { method: "POST", path: "/api/mcp", href: "#remote-mcp", note: "Pro Remote MCP" },
 ];
 
 const SCAN_FIELDS = [
@@ -64,6 +74,14 @@ const SURFACE_ARTIFACTS = [
   { path: "/api/surface/{domain}/llms-full.txt", type: "text/markdown", note: "Full structured reference: outline, entities and routes" },
   { path: "/api/surface/{domain}/server-card.json", type: "application/json", note: "MCP Server Card pointing agents at the hosted endpoint" },
   { path: "/api/surface/{domain}/api-catalog", type: "application/linkset+json", note: "RFC 9727 API Catalog linking card, docs and endpoint" },
+] as const;
+
+/** One rewrite per manifest: the path agents request on your domain → the hosted surface file. */
+const SURFACE_REWRITES = [
+  { source: "/llms.txt", file: "llms.txt" },
+  { source: "/llms-full.txt", file: "llms-full.txt" },
+  { source: "/.well-known/mcp/server-card.json", file: "server-card.json" },
+  { source: "/.well-known/api-catalog", file: "api-catalog" },
 ] as const;
 
 const REMOTE_MCP_TOOLS = [
@@ -97,7 +115,7 @@ const ERRORS = [
 function DocSection({ id, eyebrow, title, children }: { id: string; eyebrow?: ReactNode; title: ReactNode; children: ReactNode }) {
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-24 border-t border-white/[0.06] pt-10">
-      {eyebrow && <div className="mb-2">{eyebrow}</div>}
+      {eyebrow && <div className="mb-3">{eyebrow}</div>}
       <h2 id={`${id}-title`} className="text-xl font-semibold tracking-[-0.015em] text-[#F5F6FA]">
         {title}
       </h2>
@@ -106,44 +124,123 @@ function DocSection({ id, eyebrow, title, children }: { id: string; eyebrow?: Re
   );
 }
 
-function Endpoint({ method, path }: { method: "GET" | "POST"; path: string }) {
+/** Indigo for writes, signal mint for reads: tints, never solid fills. */
+const METHOD_BADGE: Record<HttpMethod, string> = {
+  POST: "border-[#6A5CFF]/35 bg-[#6A5CFF]/12 text-[#BEB7FF]",
+  GET: "border-[#34D399]/30 bg-[#34D399]/10 text-[#6EE7B7]",
+};
+
+function MethodBadge({ method }: { method: HttpMethod }) {
   return (
-    <p className="flex flex-wrap items-center gap-2 font-mono text-xs">
-      <span
-        className={cn(
-          "rounded border px-1.5 py-0.5 font-semibold tracking-[0.06em]",
-          method === "POST" ? "border-[#6A5CFF]/40 text-[#A9A1FF]" : "border-white/[0.14] text-[#C9CEDB]",
+    <span
+      className={cn(
+        "inline-flex h-5 shrink-0 items-center rounded-[5px] border px-1.5 font-mono text-[10.5px] font-semibold tracking-[0.04em]",
+        METHOD_BADGE[method],
+      )}
+    >
+      {method}
+    </span>
+  );
+}
+
+/** Path with its `{param}` segments tinted, so the templated parts read at a glance. */
+function EndpointPath({ path }: { path: string }) {
+  return (
+    <>
+      {path
+        .split(/(\{[^}]+\})/)
+        .filter(Boolean)
+        .map((part, index) =>
+          part.startsWith("{") ? (
+            <span key={index} className="text-[#C4A1FF]">
+              {part}
+            </span>
+          ) : (
+            <span key={index}>{part}</span>
+          ),
         )}
-      >
-        {method}
+    </>
+  );
+}
+
+/** Endpoint strip above a section title; one click selects the whole path for copying. */
+function Endpoint({ method, path }: { method: HttpMethod; path: string }) {
+  return (
+    <p className="inline-flex max-w-full items-center gap-2.5 rounded-lg border border-white/[0.07] bg-[#0E0E17] px-3 py-1.5 font-mono text-[12px]">
+      <MethodBadge method={method} />
+      <span className="min-w-0 select-all break-all text-[#F5F6FA]">
+        <EndpointPath path={path} />
       </span>
-      <span className="break-all text-[#E6E9F5]">{path}</span>
     </p>
   );
 }
 
 function InlineCode({ children }: { children: ReactNode }) {
-  return <code className="rounded border border-white/[0.08] px-1 py-px font-mono text-[12px] text-[#E6E9F5]">{children}</code>;
+  return (
+    <code className="rounded-[5px] border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[12px] text-[#ECEFF9]">
+      {children}
+    </code>
+  );
 }
 
-function FieldTable({ caption, rows }: { caption: string; rows: ReadonlyArray<{ name: string; type: string; note: string }> }) {
+type CellTone = "name" | "type" | "prose";
+
+const CELL_TONE: Record<CellTone, string> = {
+  name: "font-mono font-semibold text-[#ECEFF9]",
+  type: "font-mono text-[#A9A1FF]",
+  prose: "text-[#9BA3B3]",
+};
+
+interface RefColumn {
+  label: string;
+  tone: CellTone;
+  /** Column share from `xl` (`xl:w-[..]`); the last column takes the rest. */
+  width?: string;
+}
+
+/**
+ * Every reference table on the page: a recessed header row and a whisper of
+ * row hover. From `xl` (the full 768px article column) the columns keep fixed
+ * proportions; below it they size to content and the table scrolls sideways
+ * past `minWidth`, so mono paths and tool names never wrap mid-token.
+ */
+function RefTable({
+  caption,
+  columns,
+  rows,
+  minWidth,
+}: {
+  caption: string;
+  columns: readonly RefColumn[];
+  rows: ReadonlyArray<{ key: string; cells: readonly ReactNode[] }>;
+  minWidth: string;
+}) {
   return (
     <div className="min-w-0 overflow-x-auto rounded-xl border border-white/[0.07]">
-      <table className="w-full min-w-[32rem] text-left text-xs">
+      <table className={cn("w-full text-left text-xs xl:table-fixed", minWidth)}>
         <caption className="sr-only">{caption}</caption>
-        <thead className="border-b border-white/[0.07] text-xs text-[#8A93A5]">
+        <colgroup>
+          {columns.map((column) => (
+            <col key={column.label} className={column.width} />
+          ))}
+        </colgroup>
+        <thead className="border-b border-white/[0.07] bg-[#0C0C14] text-[11.5px] text-[#8A93A5]">
           <tr>
-            <th scope="col" className="px-4 py-2.5 font-medium">Field</th>
-            <th scope="col" className="px-4 py-2.5 font-medium">Type</th>
-            <th scope="col" className="px-4 py-2.5 font-medium">Notes</th>
+            {columns.map((column) => (
+              <th key={column.label} scope="col" className="px-4 py-2.5 font-medium">
+                {column.label}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody className="divide-y divide-white/[0.05]">
           {rows.map((row) => (
-            <tr key={row.name}>
-              <td className="px-4 py-2.5 align-top font-mono font-semibold text-[#E6E9F5]">{row.name}</td>
-              <td className="px-4 py-2.5 align-top font-mono text-[#A9A1FF]">{row.type}</td>
-              <td className="px-4 py-2.5 align-top text-[#9BA3B3]">{row.note}</td>
+            <tr key={row.key} className="transition-colors duration-150 hover:bg-white/[0.015]">
+              {row.cells.map((cell, index) => (
+                <td key={index} className={cn("px-4 py-2.5 align-top", CELL_TONE[columns[index]?.tone ?? "prose"])}>
+                  {cell}
+                </td>
+              ))}
             </tr>
           ))}
         </tbody>
@@ -152,16 +249,30 @@ function FieldTable({ caption, rows }: { caption: string; rows: ReadonlyArray<{ 
   );
 }
 
+/** Two-column name → note list (kit files, surface tools) in the same skin as `RefTable`. */
+function RefList({ rows, columns }: { rows: ReadonlyArray<{ key: string; name: ReactNode; note: ReactNode }>; columns: string }) {
+  return (
+    <ul className="divide-y divide-white/[0.05] overflow-hidden rounded-xl border border-white/[0.07]">
+      {rows.map((row) => (
+        <li key={row.key} className={cn("grid gap-1 px-4 py-2.5 transition-colors duration-150 hover:bg-white/[0.015] sm:gap-4", columns)}>
+          <span className="font-mono text-xs text-[#ECEFF9]">{row.name}</span>
+          <span className="text-xs text-[#9BA3B3]">{row.note}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function ApiDocsPage() {
   const base = getPublicAppOrigin();
 
-  // `code`: the value is literal (URL / header) and renders in mono.
+  // `code`: the value is literal (URL / header) and renders in mono; `copy`: one-click copy.
   const quickFacts = [
-    { label: "Base URL", value: base, code: true },
-    { label: "Auth", value: "Authorization: Bearer prs_live_…", code: true },
-    { label: "Rate limit", value: "60 scans per hour per key", code: false },
-    { label: "Remote MCP", value: `${base}/api/mcp`, code: true },
-    { label: "Formats", value: "JSON, JSON-RPC 2.0, Server-Sent Events, SVG and ZIP", code: false },
+    { label: "Base URL", value: base, code: true, copy: true },
+    { label: "Auth", value: "Authorization: Bearer prs_live_…", code: true, copy: false },
+    { label: "Rate limit", value: "60 scans per hour per key", code: false, copy: false },
+    { label: "Remote MCP", value: `${base}/api/mcp`, code: true, copy: true },
+    { label: "Formats", value: "JSON, JSON-RPC 2.0, Server-Sent Events, SVG and ZIP", code: false, copy: false },
   ];
 
   const createScan = [
@@ -248,6 +359,7 @@ events.addEventListener("stage", (event) => {
     },
   ];
 
+  // SSE frames carry their JSON on a single `data:` line by spec, so this one scrolls.
   const streamEvent = `event: stage
 data: {"scanId":"${SCAN_ID}","status":"perceive","stage":"perceive","progress":50,"message":"Rendering hydrated DOM in sandboxed Chromium","timestamp":"2026-11-29T14:02:12.931Z"}`;
 
@@ -272,15 +384,18 @@ const zip = await res.blob(); // application/zip, ${FIX_PACK_FILES.length} files
     },
   ];
 
-  const surfaceRequest = `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_overview","arguments":{}}}`;
   const surfaceCall = [
     {
       id: "curl",
       label: "cURL",
       language: "shell" as const,
+      // Quoted heredoc: a readable two-line payload, no shell expansion.
       code: `curl -s -X POST ${base}/api/surface/${SHOWCASE_SURFACE_DOMAIN}/mcp \\
   -H "Content-Type: application/json" \\
-  -d '${surfaceRequest}'`,
+  -d @- <<'JSON'
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+ "params": {"name": "get_overview", "arguments": {}}}
+JSON`,
     },
     {
       id: "ts",
@@ -308,25 +423,30 @@ const payload = JSON.parse(result.content[0].text);`,
     "content": [
       {
         "type": "text",
-        "text": "{\\"compiledBy\\": \\"parsory\\", \\"mode\\": \\"read-only-compiled-surface\\", \\"domain\\": \\"${SHOWCASE_SURFACE_DOMAIN}\\", …}"
+        "text": "{\\"compiledBy\\": \\"parsory\\", \\"mode\\": \\"read-only-compiled-surface\\", …}"
       }
     ]
   }
 }`;
 
+  // Pretty-printed so every line fits the article column (no sideways scroll at desktop widths).
   const surfaceBase = `${base}/api/surface/example.com`;
-  const vercelRewrites = `{
-  "rewrites": [
-    { "source": "/llms.txt", "destination": "${surfaceBase}/llms.txt" },
-    { "source": "/llms-full.txt", "destination": "${surfaceBase}/llms-full.txt" },
-    { "source": "/.well-known/mcp/server-card.json", "destination": "${surfaceBase}/server-card.json" },
-    { "source": "/.well-known/api-catalog", "destination": "${surfaceBase}/api-catalog" }
-  ]
-}`;
-  const nginxRewrites = `location = /llms.txt { proxy_pass ${surfaceBase}/llms.txt; proxy_ssl_server_name on; }
-location = /llms-full.txt { proxy_pass ${surfaceBase}/llms-full.txt; proxy_ssl_server_name on; }
-location = /.well-known/mcp/server-card.json { proxy_pass ${surfaceBase}/server-card.json; proxy_ssl_server_name on; }
-location = /.well-known/api-catalog { proxy_pass ${surfaceBase}/api-catalog; proxy_ssl_server_name on; }`;
+  const vercelRewrites = JSON.stringify(
+    {
+      rewrites: SURFACE_REWRITES.map((rewrite) => ({
+        source: rewrite.source,
+        destination: `${surfaceBase}/${rewrite.file}`,
+      })),
+    },
+    null,
+    2,
+  );
+  const nginxRewrites = SURFACE_REWRITES.map(
+    (rewrite) => `location = ${rewrite.source} {
+    proxy_pass ${surfaceBase}/${rewrite.file};
+    proxy_ssl_server_name on;
+}`,
+  ).join("\n\n");
 
   const remoteMcpEndpoint = `${base}/api/mcp`;
   const remoteMcpList = `curl -s -X POST ${remoteMcpEndpoint} \\
@@ -335,7 +455,9 @@ location = /.well-known/api-catalog { proxy_pass ${surfaceBase}/api-catalog; pro
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`;
 
   const badgeMarkdown = `[![Parsory Agent-Readiness](${base}/api/badge/example.com)](${base}/domain/example.com)`;
-  const badgeHtml = `<a href="${base}/domain/example.com" target="_blank" rel="noopener noreferrer"><img src="${base}/api/badge/example.com" alt="Parsory Agent-Readiness Score" /></a>`;
+  const badgeHtml = `<a href="${base}/domain/example.com" target="_blank" rel="noopener noreferrer">
+  <img src="${base}/api/badge/example.com" alt="Parsory Agent-Readiness Score" />
+</a>`;
   // Illustrative badge from the real renderer: never a live, failing domain.
   const badgePreview = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(renderParsoryBadgeSvg({ domain: "example.app", score: 94 }))}`;
 
@@ -353,281 +475,330 @@ for _ in $(seq 1 40); do
   sleep 3
 done
 
-SCORE=$(curl -sS "${base}/api/scan/$SCAN_ID" | jq -r '.scan.agentReadabilityScore // 0')
+SCORE=$(curl -sS "${base}/api/scan/$SCAN_ID" \\
+  | jq -r '.scan.agentReadabilityScore // 0')
 echo "Agent Readability: $SCORE/100"
-[ "$SCORE" -ge 85 ] || { echo "Below the Agent-Ready tier (85)"; exit 1; }`;
+if [ "$SCORE" -lt 85 ]; then
+  echo "Below the Agent-Ready tier (85)"
+  exit 1
+fi`;
 
   const errorShape = `{ "error": "API rate limit exceeded (60 scans / hour per key)." }`;
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 pb-24 pt-10 sm:px-6 sm:pt-14">
-      <div className="grid gap-10 lg:grid-cols-[14.5rem_minmax(0,1fr)] lg:gap-12">
-        <aside className="hidden lg:block">
-          <div className="sticky top-[calc(var(--nav-height)+2rem)]">
-            <DocsToc items={TOC} variant="rail" />
-          </div>
-        </aside>
+    <div className="relative">
+      {/* Observatory horizon: a faint indigo dome and ember warmth under the nav. Pure CSS; the
+          content wrapper is `relative` so it paints above without creating a stacking context. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[36rem] bg-[radial-gradient(52%_60%_at_58%_0%,rgba(106,92,255,0.10),rgba(6,6,10,0)_72%)]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[26rem] bg-[radial-gradient(22%_44%_at_86%_0%,rgba(255,138,61,0.04),rgba(6,6,10,0)_70%)]"
+      />
 
-        <article className="min-w-0 max-w-3xl">
-          <header id="overview" className="scroll-mt-24">
-            <p className={EYEBROW_CLASS}>Developer API</p>
-            <h1 className="mt-3 text-balance font-display text-3xl font-semibold leading-[1.08] tracking-[-0.035em] text-[#F5F6FA] sm:text-[2.75rem]">
-              Parsory API reference
-            </h1>
-            <p className="mt-4 max-w-2xl text-pretty text-[15px] leading-relaxed text-[#9BA3B3]">
-              Queue deterministic agent-readability scans from CI/CD, release checks or monitoring, stream the
-              pipeline live, pull typed results, Headless Kits and score badges, and call hosted MCP surfaces or the
-              Pro Remote MCP server.
-            </p>
-            <dl className="mt-7 divide-y divide-white/[0.06] rounded-xl border border-white/[0.07] bg-[#101018]">
-              {quickFacts.map((fact) => (
-                <div key={fact.label} className="grid gap-1 px-4 py-3 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-4">
-                  <dt className="text-[13px] font-medium text-[#8A93A5]">{fact.label}</dt>
-                  <dd className={cn("text-[14px] text-[#E6E9F5]", fact.code && "break-all font-mono text-[13px]")}>{fact.value}</dd>
-                </div>
-              ))}
-            </dl>
-            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
-              <GatedLink
-                href="/dashboard?tab=api-keys"
-                reason="Private Preview — verify your whitelisted email to manage API keys."
-                className={cn(PRIMARY_BUTTON, "h-11 px-5 text-sm")}
+      <div className="relative mx-auto w-full max-w-6xl px-4 pb-24 pt-10 sm:px-6 sm:pt-14">
+        <div className="grid gap-10 lg:grid-cols-[14.5rem_minmax(0,1fr)] lg:gap-12">
+          <aside className="hidden lg:block">
+            <div className="sticky top-[calc(var(--nav-height)+2rem)]">
+              <DocsToc items={TOC} variant="rail" />
+            </div>
+          </aside>
+
+          <article className="min-w-0 max-w-3xl">
+            <header id="overview" className="scroll-mt-24">
+              <p className={EYEBROW_CLASS}>Developer API</p>
+              <h1 className="mt-3 text-balance font-display text-3xl font-semibold leading-[1.08] tracking-[-0.035em] text-[#F5F6FA] sm:text-[2.75rem]">
+                Parsory API reference
+              </h1>
+              <p className="mt-4 max-w-2xl text-pretty text-[15px] leading-relaxed text-[#9BA3B3]">
+                Queue deterministic agent-readability scans from CI/CD, release checks or monitoring, stream the
+                pipeline live, pull typed results, Headless Kits and score badges, and call hosted MCP surfaces or the
+                Pro Remote MCP server.
+              </p>
+
+              {/* API & MCP quick reference: the two endpoints people paste first carry a copy action. */}
+              <section
+                aria-labelledby="quick-reference-title"
+                className="mt-7 overflow-hidden rounded-xl border border-white/[0.07] bg-[#0D0D15] shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]"
               >
-                Create an API key
-                <ArrowRight aria-hidden="true" className="h-4 w-4 transition-transform duration-200 group-hover/btn:translate-x-0.5" />
-              </GatedLink>
-              <p className="text-xs text-[#7D8597]">Keys are shown once and stored hashed.</p>
-            </div>
-            <div className="mt-8 lg:hidden">
-              <DocsToc items={TOC} variant="chips" />
-            </div>
-          </header>
-
-          <div className="mt-12 space-y-12">
-            <DocSection id="authentication" title="Authentication">
-              <p>
-                Programmatic scans authenticate with a Bearer token. Create <InlineCode>prs_live_…</InlineCode> keys
-                in the dashboard and send them in the <InlineCode>Authorization</InlineCode> header. Store keys as CI
-                secrets; revoking one takes effect immediately.
-              </p>
-              <CodeBlock label="Header" language="plain" code="Authorization: Bearer prs_live_your_api_key" />
-              <p>
-                Reading results needs no key for public scans. Private scans are visible only to their owner&apos;s
-                signed-in session, and the Headless Kit download always requires that session.
-              </p>
-            </DocSection>
-
-            <DocSection id="create-scan" eyebrow={<Endpoint method="POST" path="/api/v1/scan" />} title="Queue a scan">
-              <p>
-                Queues an SSRF-hardened deterministic scan of any public URL and returns immediately with links to
-                poll, stream or open the report.
-              </p>
-              <FieldTable caption="Request body fields" rows={SCAN_FIELDS} />
-              <CodeSwitcher caption="Request" variants={createScan} />
-              <CodeBlock label="Response · 202 Accepted" language="json" code={scanResponse} />
-            </DocSection>
-
-            <DocSection id="get-scan" eyebrow={<Endpoint method="GET" path="/api/scan/{id}" />} title="Fetch the typed result">
-              <p>
-                Returns the full scan: scores, the 10 deterministic checks, DOM structure map, entities, machine-readable
-                JSON and the generated <InlineCode>llms.txt</InlineCode>. Poll every few seconds until{" "}
-                <InlineCode>status</InlineCode> is <InlineCode>completed</InlineCode> or <InlineCode>failed</InlineCode>.
-              </p>
-              <CodeSwitcher caption="Request" variants={getScan} />
-              <CodeBlock label="Response · 200 (abridged)" language="json" code={resultResponse} />
-            </DocSection>
-
-            <DocSection id="stream" eyebrow={<Endpoint method="GET" path="/api/scan/{id}/stream" />} title="Stream pipeline events">
-              <p>
-                Server-Sent Events across <InlineCode>parse → perceive → analyze → signalize</InlineCode>. Each stage
-                arrives as a <InlineCode>stage</InlineCode> event; the stream closes after the terminal event or 60
-                seconds, so reconnect or fall back to polling the result.
-              </p>
-              <CodeSwitcher caption="Subscribe" variants={stream} />
-              <CodeBlock label="Event · text/event-stream" language="plain" code={streamEvent} />
-            </DocSection>
-
-            <DocSection id="fix-pack" eyebrow={<Endpoint method="GET" path="/api/scan/{id}/fix-pack" />} title="Download the Headless Kit ZIP">
-              <p>
-                Builds the {FIX_PACK_FILES.length}-file Headless Transformation Kit for a completed scan as{" "}
-                <InlineCode>application/zip</InlineCode>. The endpoint is session-authenticated: it works in the browser
-                after the 6-digit email sign-in, not with API keys (use <InlineCode>parsory_generate_headless_kit</InlineCode>{" "}
-                over Remote MCP for automation).
-              </p>
-              <ul className="divide-y divide-white/[0.05] rounded-xl border border-white/[0.07]">
-                {FIX_PACK_FILES.map((file) => (
-                  <li key={file} className="grid gap-1 px-4 py-2.5 sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-4">
-                    <span className="font-mono text-xs text-[#E6E9F5]">{file}</span>
-                    <span className="text-xs text-[#9BA3B3]">{FIX_PACK_NOTES[file]}</span>
-                  </li>
-                ))}
-              </ul>
-              <CodeSwitcher caption="Download" variants={fixPack} />
-              <p className="text-xs">
-                Errors: <InlineCode>401</InlineCode> with <InlineCode>{'"code": "AUTH_REQUIRED"'}</InlineCode> without a
-                session, <InlineCode>402</InlineCode> with <InlineCode>{'"code": "PAYMENT_REQUIRED"'}</InlineCode> until the
-                report is unlocked, <InlineCode>400</InlineCode> for a malformed id, <InlineCode>404</InlineCode> for an
-                unknown scan, <InlineCode>409</InlineCode> while the scan is still running and <InlineCode>429</InlineCode>{" "}
-                when downloads are rate limited.
-              </p>
-            </DocSection>
-
-            <DocSection
-              id="hosted-surfaces"
-              eyebrow={<Endpoint method="POST" path="/api/surface/{domain}/mcp" />}
-              title="Hosted Live MCP Surfaces"
-            >
-              <p>
-                Pro Continuous compiles every monitored domain into a hosted, read-only agent surface: a Streamable HTTP
-                MCP endpoint (JSON-RPC 2.0, protocol <InlineCode>2025-03-26</InlineCode>) plus the manifests agents look
-                for. It always serves the domain&apos;s latest completed public scan, so every new scan updates it. Callers
-                need no key; CORS is open and each IP may send 120 requests per minute per domain.
-              </p>
-              <div className="min-w-0 overflow-x-auto rounded-xl border border-white/[0.07]">
-                <table className="w-full min-w-[36rem] text-left text-xs">
-                  <caption className="sr-only">Hosted surface endpoints</caption>
-                  <thead className="border-b border-white/[0.07] text-xs text-[#8A93A5]">
-                    <tr>
-                      <th scope="col" className="px-4 py-2.5 font-medium">Endpoint</th>
-                      <th scope="col" className="px-4 py-2.5 font-medium">Content</th>
-                      <th scope="col" className="px-4 py-2.5 font-medium">Purpose</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/[0.05]">
-                    {SURFACE_ARTIFACTS.map((row) => (
-                      <tr key={row.path}>
-                        <td className="px-4 py-2.5 align-top font-mono text-[#E6E9F5]">{row.path}</td>
-                        <td className="px-4 py-2.5 align-top font-mono text-[#A9A1FF]">{row.type}</td>
-                        <td className="px-4 py-2.5 align-top text-[#9BA3B3]">{row.note}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <ul className="divide-y divide-white/[0.05] rounded-xl border border-white/[0.07]">
-                {SURFACE_TOOLS.map((tool) => (
-                  <li key={tool.name} className="grid gap-1 px-4 py-2.5 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-4">
-                    <span className="font-mono text-xs text-[#E6E9F5]">
-                      {tool.name}
-                      {tool.name === "search_content" && <span className="text-[#7D8597]">(query)</span>}
-                    </span>
-                    <span className="text-xs text-[#9BA3B3]">{tool.summary}</span>
-                  </li>
-                ))}
-              </ul>
-              <p>
-                <InlineCode>{SHOWCASE_SURFACE_DOMAIN}</InlineCode> is an open showcase that is always live, so you can call
-                it right now. Any other domain answers <InlineCode>402</InlineCode> (
-                <InlineCode>HOSTED_SURFACE_PRO_REQUIRED</InlineCode>) until a Pro Continuous account monitors it, and{" "}
-                <InlineCode>404</InlineCode> (<InlineCode>NO_SCAN_FOUND</InlineCode>) before its first completed public scan.
-              </p>
-              <CodeSwitcher caption="Live showcase call" variants={surfaceCall} />
-              <CodeBlock label="Response · 200 (abridged)" language="json" code={surfaceResponse} />
-              <p>
-                Serve the manifests from your own domain with one rewrite per file. Your DNS and host stay as they are;
-                the Server Card points agents at the hosted endpoint.
-              </p>
-              <CodeBlock label="vercel.json" language="json" code={vercelRewrites} />
-              <CodeBlock label="nginx.conf" language="plain" code={nginxRewrites} />
-            </DocSection>
-
-            <DocSection id="remote-mcp" eyebrow={<Endpoint method="POST" path="/api/mcp" />} title="Pro Remote MCP server">
-              <p>
-                Parsory itself as an MCP server for your agents and IDEs: audit URLs, read full reports and generate
-                Headless Kits from Claude Desktop, Cursor or VS Code Copilot. Streamable HTTP, JSON-RPC 2.0, authenticated
-                with a Pro Continuous API key (<InlineCode>Authorization: Bearer prs_live_…</InlineCode>).
-              </p>
-              <div className="min-w-0 overflow-x-auto rounded-xl border border-white/[0.07]">
-                <table className="w-full min-w-[34rem] text-left text-xs">
-                  <caption className="sr-only">Remote MCP tools</caption>
-                  <thead className="border-b border-white/[0.07] text-xs text-[#8A93A5]">
-                    <tr>
-                      <th scope="col" className="px-4 py-2.5 font-medium">Tool</th>
-                      <th scope="col" className="px-4 py-2.5 font-medium">Arguments</th>
-                      <th scope="col" className="px-4 py-2.5 font-medium">Returns</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/[0.05]">
-                    {REMOTE_MCP_TOOLS.map((tool) => (
-                      <tr key={tool.name}>
-                        <td className="px-4 py-2.5 align-top font-mono font-semibold text-[#E6E9F5]">{tool.name}</td>
-                        <td className="px-4 py-2.5 align-top font-mono text-[#A9A1FF]">{tool.args}</td>
-                        <td className="px-4 py-2.5 align-top text-[#9BA3B3]">{tool.note}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <CodeSwitcher caption="mcp.json" variants={remoteMcpConfigs(remoteMcpEndpoint)} />
-              <ul className="space-y-1 text-xs">
-                {REMOTE_MCP_CONFIG_FILES.map((entry) => (
-                  <li key={entry.client}>
-                    {entry.client}: <InlineCode>{entry.file}</InlineCode> ({entry.note})
-                  </li>
-                ))}
-              </ul>
-              <CodeBlock label="curl · tools/list" language="shell" code={remoteMcpList} />
-              <p className="text-xs">
-                Errors: <InlineCode>401</InlineCode> (<InlineCode>-32001</InlineCode>) for a missing or revoked key,{" "}
-                <InlineCode>402</InlineCode> (<InlineCode>-32002</InlineCode>) without Pro Continuous and{" "}
-                <InlineCode>429</InlineCode> (<InlineCode>-32029</InlineCode>) above the hourly per-key limit.
-              </p>
-            </DocSection>
-
-            <DocSection id="badges" eyebrow={<Endpoint method="GET" path="/api/badge/{domain}" />} title="Embed an SVG score badge">
-              <p>
-                A cacheable SVG with the latest completed public score of any domain, tinted by tier and cached for five
-                minutes.
-              </p>
-              <figure className="rounded-xl border border-white/[0.07] bg-[#0B0B12]">
-                <div className="flex min-h-28 items-center justify-center px-4 py-8">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={badgePreview} alt="Example badge: example.app, 94 out of 100, Agent-Ready" width={238} height={28} className="h-7 w-auto max-w-full" />
+                <div className="flex min-h-10 items-center border-b border-white/[0.06] bg-white/[0.02] px-4">
+                  <h2 id="quick-reference-title" className="text-[12px] font-medium text-[#B5BCCB]">
+                    API &amp; MCP quick reference
+                  </h2>
                 </div>
-                <figcaption className="border-t border-white/[0.06] px-4 py-2.5 text-xs text-[#8A93A5]">
-                  Illustrative badge · rendered by the production badge renderer
-                </figcaption>
-              </figure>
-              <CodeBlock label="Markdown" language="markdown" code={badgeMarkdown} />
-              <CodeBlock label="HTML" language="html" code={badgeHtml} />
-            </DocSection>
+                <dl className="divide-y divide-white/[0.06]">
+                  {quickFacts.map((fact) => (
+                    <div
+                      key={fact.label}
+                      className="grid gap-1 px-4 py-2.5 sm:min-h-12 sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:items-center sm:gap-4"
+                    >
+                      <dt className="text-[12.5px] font-medium text-[#8A93A5]">{fact.label}</dt>
+                      <dd className="flex min-w-0 items-center justify-between gap-3">
+                        <span
+                          className={cn(
+                            "min-w-0",
+                            fact.code ? "break-all font-mono text-[13px] text-[#F5F6FA]" : "text-[13.5px] text-[#E6E9F5]",
+                          )}
+                        >
+                          {fact.value}
+                        </span>
+                        {fact.copy && <CopyButton text={fact.value} ariaLabel={`Copy ${fact.label}`} />}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
 
-            <DocSection id="ci-gate" title="Gate a release on agent readability">
-              <p>
-                Queue a scan, poll until it finishes, then fail the pipeline below the Agent-Ready tier (85). Requires{" "}
-                <InlineCode>curl</InlineCode> and <InlineCode>jq</InlineCode>.
-              </p>
-              <CodeBlock label="ci/parsory-gate.sh" language="shell" code={ciScript} lineNumbers />
-            </DocSection>
-
-            <DocSection id="errors" title="Rate limits & errors">
-              <p>
-                API keys can queue 60 scans per hour each; anonymous web scans are limited per IP. Errors return JSON with
-                an <InlineCode>error</InlineCode> message (and a <InlineCode>code</InlineCode> where one helps).
-              </p>
-              <CodeBlock label="Error body" language="json" code={errorShape} />
-              <div className="min-w-0 overflow-x-auto rounded-xl border border-white/[0.07]">
-                <table className="w-full min-w-[28rem] text-left text-xs">
-                  <caption className="sr-only">HTTP status codes</caption>
-                  <thead className="border-b border-white/[0.07] text-xs text-[#8A93A5]">
-                    <tr>
-                      <th scope="col" className="w-20 px-4 py-2.5 font-medium">Status</th>
-                      <th scope="col" className="px-4 py-2.5 font-medium">Meaning</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/[0.05]">
-                    {ERRORS.map((item) => (
-                      <tr key={item.code}>
-                        <td className="px-4 py-2.5 align-top font-mono font-semibold text-[#E6E9F5]">{item.code}</td>
-                        <td className="px-4 py-2.5 align-top text-[#9BA3B3]">{item.meaning}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
+                <GatedLink
+                  href="/dashboard?tab=api-keys"
+                  reason="Private Preview — verify your whitelisted email to manage API keys."
+                  className={cn(PRIMARY_BUTTON, "h-11 px-5 text-sm")}
+                >
+                  Create an API key
+                  <ArrowRight aria-hidden="true" className="h-4 w-4 transition-transform duration-200 group-hover/btn:translate-x-0.5" />
+                </GatedLink>
+                <p className="text-xs text-[#7D8597]">Keys are shown once and stored hashed.</p>
               </div>
-            </DocSection>
-          </div>
-        </article>
+
+              <nav aria-label="Key endpoints" className="mt-6">
+                <ul className="grid divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.07] sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.3fr)_minmax(0,0.8fr)] sm:divide-x sm:divide-y-0">
+                  {QUICK_JUMPS.map((jump) => (
+                    <li key={jump.href} className="min-w-0">
+                      <a
+                        href={jump.href}
+                        className="group/jump flex h-full min-h-11 flex-col justify-center gap-1.5 px-4 py-3 outline-none transition-colors duration-150 hover:bg-white/[0.02] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#6A5CFF]/80"
+                      >
+                        <span className="flex min-w-0 items-center gap-2 font-mono text-[11.5px] text-[#E6E9F5]">
+                          <MethodBadge method={jump.method} />
+                          <span className="truncate">
+                            <EndpointPath path={jump.path} />
+                          </span>
+                        </span>
+                        <span className="flex items-center gap-1.5 text-xs text-[#8A93A5] transition-colors duration-150 group-hover/jump:text-[#C9CEDB]">
+                          {jump.note}
+                          <ArrowRight
+                            aria-hidden="true"
+                            className="h-3 w-3 transition-transform duration-200 group-hover/jump:translate-x-0.5 motion-reduce:transition-none"
+                          />
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+
+              <div className="mt-8 lg:hidden">
+                <DocsToc items={TOC} variant="chips" />
+              </div>
+            </header>
+
+            <div className="mt-12 space-y-12">
+              <DocSection id="authentication" title="Authentication">
+                <p>
+                  Programmatic scans authenticate with a Bearer token. Create <InlineCode>prs_live_…</InlineCode> keys
+                  in the dashboard and send them in the <InlineCode>Authorization</InlineCode> header. Store keys as CI
+                  secrets; revoking one takes effect immediately.
+                </p>
+                <CodeBlock label="Header" language="plain" code="Authorization: Bearer prs_live_your_api_key" />
+                <p>
+                  Reading results needs no key for public scans. Private scans are visible only to their owner&apos;s
+                  signed-in session, and the Headless Kit download always requires that session.
+                </p>
+              </DocSection>
+
+              <DocSection id="create-scan" eyebrow={<Endpoint method="POST" path="/api/v1/scan" />} title="Queue a scan">
+                <p>
+                  Queues an SSRF-hardened deterministic scan of any public URL and returns immediately with links to
+                  poll, stream or open the report.
+                </p>
+                <RefTable
+                  caption="Request body fields"
+                  minWidth="min-w-[32rem]"
+                  columns={[
+                    { label: "Field", tone: "name", width: "xl:w-[22%]" },
+                    { label: "Type", tone: "type", width: "xl:w-[32%]" },
+                    { label: "Notes", tone: "prose" },
+                  ]}
+                  rows={SCAN_FIELDS.map((field) => ({ key: field.name, cells: [field.name, field.type, field.note] }))}
+                />
+                <CodeSwitcher caption="Request" variants={createScan} />
+                <CodeBlock label="Response · 202 Accepted" language="json" code={scanResponse} />
+              </DocSection>
+
+              <DocSection id="get-scan" eyebrow={<Endpoint method="GET" path="/api/scan/{id}" />} title="Fetch the typed result">
+                <p>
+                  Returns the full scan: scores, the 10 deterministic checks, DOM structure map, entities, machine-readable
+                  JSON and the generated <InlineCode>llms.txt</InlineCode>. Poll every few seconds until{" "}
+                  <InlineCode>status</InlineCode> is <InlineCode>completed</InlineCode> or <InlineCode>failed</InlineCode>.
+                </p>
+                <CodeSwitcher caption="Request" variants={getScan} />
+                <CodeBlock label="Response · 200 (abridged)" language="json" code={resultResponse} />
+              </DocSection>
+
+              <DocSection id="stream" eyebrow={<Endpoint method="GET" path="/api/scan/{id}/stream" />} title="Stream pipeline events">
+                <p>
+                  Server-Sent Events across <InlineCode>parse → perceive → analyze → signalize</InlineCode>. Each stage
+                  arrives as a <InlineCode>stage</InlineCode> event; the stream closes after the terminal event or 60
+                  seconds, so reconnect or fall back to polling the result.
+                </p>
+                <CodeSwitcher caption="Subscribe" variants={stream} />
+                <CodeBlock label="Event · text/event-stream" language="plain" code={streamEvent} />
+              </DocSection>
+
+              <DocSection id="fix-pack" eyebrow={<Endpoint method="GET" path="/api/scan/{id}/fix-pack" />} title="Download the Headless Kit ZIP">
+                <p>
+                  Builds the {FIX_PACK_FILES.length}-file Headless Transformation Kit for a completed scan as{" "}
+                  <InlineCode>application/zip</InlineCode>. The endpoint is session-authenticated: it works in the browser
+                  after the 6-digit email sign-in, not with API keys (use <InlineCode>parsory_generate_headless_kit</InlineCode>{" "}
+                  over Remote MCP for automation).
+                </p>
+                <RefList
+                  columns="sm:grid-cols-[13rem_minmax(0,1fr)]"
+                  rows={FIX_PACK_FILES.map((file) => ({ key: file, name: file, note: FIX_PACK_NOTES[file] }))}
+                />
+                <CodeSwitcher caption="Download" variants={fixPack} />
+                <p className="text-xs">
+                  Errors: <InlineCode>401</InlineCode> with <InlineCode>{'"code": "AUTH_REQUIRED"'}</InlineCode> without a
+                  session, <InlineCode>402</InlineCode> with <InlineCode>{'"code": "PAYMENT_REQUIRED"'}</InlineCode> until the
+                  report is unlocked, <InlineCode>400</InlineCode> for a malformed id, <InlineCode>404</InlineCode> for an
+                  unknown scan, <InlineCode>409</InlineCode> while the scan is still running and <InlineCode>429</InlineCode>{" "}
+                  when downloads are rate limited.
+                </p>
+              </DocSection>
+
+              <DocSection
+                id="hosted-surfaces"
+                eyebrow={<Endpoint method="POST" path="/api/surface/{domain}/mcp" />}
+                title="Hosted Live MCP Surfaces"
+              >
+                <p>
+                  Pro Continuous compiles every monitored domain into a hosted, read-only agent surface: a Streamable HTTP
+                  MCP endpoint (JSON-RPC 2.0, protocol <InlineCode>2025-03-26</InlineCode>) plus the manifests agents look
+                  for. It always serves the domain&apos;s latest completed public scan, so every new scan updates it. Callers
+                  need no key; CORS is open and each IP may send 120 requests per minute per domain.
+                </p>
+                <RefTable
+                  caption="Hosted surface endpoints"
+                  minWidth="min-w-[36rem]"
+                  columns={[
+                    { label: "Endpoint", tone: "name", width: "xl:w-[41%]" },
+                    { label: "Content", tone: "type", width: "xl:w-[25%]" },
+                    { label: "Purpose", tone: "prose" },
+                  ]}
+                  rows={SURFACE_ARTIFACTS.map((row) => ({
+                    key: row.path,
+                    cells: [<EndpointPath key="path" path={row.path} />, row.type, row.note],
+                  }))}
+                />
+                <RefList
+                  columns="sm:grid-cols-[10rem_minmax(0,1fr)]"
+                  rows={SURFACE_TOOLS.map((tool) => ({
+                    key: tool.name,
+                    name: (
+                      <>
+                        {tool.name}
+                        {tool.name === "search_content" && <span className="text-[#7D8597]">(query)</span>}
+                      </>
+                    ),
+                    note: tool.summary,
+                  }))}
+                />
+                <p>
+                  <InlineCode>{SHOWCASE_SURFACE_DOMAIN}</InlineCode> is an open showcase that is always live, so you can call
+                  it right now. Any other domain answers <InlineCode>402</InlineCode> (
+                  <InlineCode>HOSTED_SURFACE_PRO_REQUIRED</InlineCode>) until a Pro Continuous account monitors it, and{" "}
+                  <InlineCode>404</InlineCode> (<InlineCode>NO_SCAN_FOUND</InlineCode>) before its first completed public scan.
+                </p>
+                <CodeSwitcher caption="Live showcase call" variants={surfaceCall} />
+                <CodeBlock label="Response · 200 (abridged)" language="json" code={surfaceResponse} />
+                <p>
+                  Serve the manifests from your own domain with one rewrite per file. Your DNS and host stay as they are;
+                  the Server Card points agents at the hosted endpoint.
+                </p>
+                <CodeBlock label="vercel.json" language="json" code={vercelRewrites} />
+                <CodeBlock label="nginx.conf" language="plain" code={nginxRewrites} />
+              </DocSection>
+
+              <DocSection id="remote-mcp" eyebrow={<Endpoint method="POST" path="/api/mcp" />} title="Pro Remote MCP server">
+                <p>
+                  Parsory itself as an MCP server for your agents and IDEs: audit URLs, read full reports and generate
+                  Headless Kits from Claude Desktop, Cursor or VS Code Copilot. Streamable HTTP, JSON-RPC 2.0, authenticated
+                  with a Pro Continuous API key (<InlineCode>Authorization: Bearer prs_live_…</InlineCode>).
+                </p>
+                <RefTable
+                  caption="Remote MCP tools"
+                  minWidth="min-w-[34rem]"
+                  columns={[
+                    { label: "Tool", tone: "name", width: "xl:w-[33%]" },
+                    { label: "Arguments", tone: "type", width: "xl:w-[27%]" },
+                    { label: "Returns", tone: "prose" },
+                  ]}
+                  rows={REMOTE_MCP_TOOLS.map((tool) => ({ key: tool.name, cells: [tool.name, tool.args, tool.note] }))}
+                />
+                <CodeSwitcher caption="mcp.json" variants={remoteMcpConfigs(remoteMcpEndpoint)} />
+                <ul className="space-y-1 text-xs">
+                  {REMOTE_MCP_CONFIG_FILES.map((entry) => (
+                    <li key={entry.client}>
+                      {entry.client}: <InlineCode>{entry.file}</InlineCode> ({entry.note})
+                    </li>
+                  ))}
+                </ul>
+                <CodeBlock label="curl · tools/list" language="shell" code={remoteMcpList} />
+                <p className="text-xs">
+                  Errors: <InlineCode>401</InlineCode> (<InlineCode>-32001</InlineCode>) for a missing or revoked key,{" "}
+                  <InlineCode>402</InlineCode> (<InlineCode>-32002</InlineCode>) without Pro Continuous and{" "}
+                  <InlineCode>429</InlineCode> (<InlineCode>-32029</InlineCode>) above the hourly per-key limit.
+                </p>
+              </DocSection>
+
+              <DocSection id="badges" eyebrow={<Endpoint method="GET" path="/api/badge/{domain}" />} title="Embed an SVG score badge">
+                <p>
+                  A cacheable SVG with the latest completed public score of any domain, tinted by tier and cached for five
+                  minutes.
+                </p>
+                <figure className="overflow-hidden rounded-xl border border-white/[0.07] bg-[#0B0B12] shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]">
+                  <div className="flex min-h-28 items-center justify-center px-4 py-8">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={badgePreview} alt="Example badge: example.app, 94 out of 100, Agent-Ready" width={238} height={28} className="h-7 w-auto max-w-full" />
+                  </div>
+                  <figcaption className="border-t border-white/[0.06] bg-white/[0.02] px-4 py-2.5 text-xs text-[#8A93A5]">
+                    Illustrative badge · rendered by the production badge renderer
+                  </figcaption>
+                </figure>
+                <CodeBlock label="Markdown" language="markdown" code={badgeMarkdown} />
+                <CodeBlock label="HTML" language="html" code={badgeHtml} />
+              </DocSection>
+
+              <DocSection id="ci-gate" title="Gate a release on agent readability">
+                <p>
+                  Queue a scan, poll until it finishes, then fail the pipeline below the Agent-Ready tier (85). Requires{" "}
+                  <InlineCode>curl</InlineCode> and <InlineCode>jq</InlineCode>.
+                </p>
+                <CodeBlock label="ci/parsory-gate.sh" language="shell" code={ciScript} lineNumbers />
+              </DocSection>
+
+              <DocSection id="errors" title="Rate limits & errors">
+                <p>
+                  API keys can queue 60 scans per hour each; anonymous web scans are limited per IP. Errors return JSON with
+                  an <InlineCode>error</InlineCode> message (and a <InlineCode>code</InlineCode> where one helps).
+                </p>
+                <CodeBlock label="Error body" language="json" code={errorShape} />
+                <RefTable
+                  caption="HTTP status codes"
+                  minWidth="min-w-[28rem]"
+                  columns={[
+                    { label: "Status", tone: "name", width: "w-20" },
+                    { label: "Meaning", tone: "prose" },
+                  ]}
+                  rows={ERRORS.map((item) => ({ key: item.code, cells: [item.code, item.meaning] }))}
+                />
+              </DocSection>
+            </div>
+          </article>
+        </div>
       </div>
     </div>
   );

@@ -24,7 +24,7 @@ const RAIL_BREAK = {
 } as const;
 const RAIL_MASK = `linear-gradient(to bottom, #000 ${RAIL_BREAK.from}rem, transparent ${RAIL_BREAK.from}rem, transparent ${RAIL_BREAK.to}rem, #000 ${RAIL_BREAK.to}rem)`;
 /** Reader-clock progress from which the stage floor starts dissolving into the page below (done at 1). */
-const OUTRO_START = 0.96;
+const OUTRO_START = 0.92;
 /** Longest a rail jump may hold its destination's copy before the scroll position decides again. */
 const JUMP_HOLD_MS = 1800;
 /** Keys that scroll the page natively. */
@@ -150,7 +150,10 @@ export function SensoryScrollStory() {
       readerRef.current = progress;
       // The last stretch of the runway is the outro: by the time the stage unpins, its lower edge is the page's own obsidian.
       const outro = outroRef.current;
-      if (outro) outro.style.opacity = clamp01((progress - OUTRO_START) / (1 - OUTRO_START)).toFixed(3);
+      if (outro) {
+        const t = clamp01((progress - OUTRO_START) / (1 - OUTRO_START));
+        outro.style.opacity = (t * t * (3 - 2 * t)).toFixed(3);
+      }
       const next = actFromProgress(progress);
       const jump = jumpRef.current;
       if (jump) {
@@ -213,9 +216,9 @@ export function SensoryScrollStory() {
     };
   }, [reducedMotion, releaseJump, showAct]);
 
-  // Entry: the scene stays hidden while the intro headline holds the screen
-  // (no cropped plate edge peeking in under it) and fades and glides into
-  // place over the last third of the approach, fully there once the stage pins.
+  // Entry: as soon as the runway enters the viewport below the intro headline,
+  // the glass stack glides smoothly into view so the reader never stares at a
+  // black void before act 01 pins.
   useEffect(() => {
     const runway = runwayRef.current;
     const scene = sceneRef.current;
@@ -226,7 +229,7 @@ export function SensoryScrollStory() {
       const eased = value * value * (3 - 2 * value);
       scene.style.opacity = eased.toFixed(3);
       scene.style.transform =
-        reducedMotion || eased >= 1 ? "" : `translate3d(0, ${((1 - eased) * 6).toFixed(2)}vh, 0)`;
+        reducedMotion || eased >= 1 ? "" : `translate3d(0, ${((1 - eased) * 3).toFixed(2)}vh, 0)`;
     };
 
     const entry = { value: 0 };
@@ -237,8 +240,8 @@ export function SensoryScrollStory() {
         onUpdate: () => applyEntry(entry.value),
         scrollTrigger: {
           trigger: runway,
-          start: "top 35%",
-          end: "top top",
+          start: "top 95%",
+          end: "top 22%",
           scrub: true,
           onRefresh: () => applyEntry(entry.value),
         },
@@ -303,7 +306,11 @@ export function SensoryScrollStory() {
       <div ref={runwayRef} className="relative h-[640vh] bg-[#06060A] md:h-[820vh]">
         {/* Full-bleed stage; svh on mobile so the copy never sits under the browser bar. */}
         <div className="sticky top-0 h-svh w-full overflow-hidden md:h-screen">
-          <div ref={sceneRef} className="absolute inset-0" style={{ opacity: 0 }}>
+          <div
+            ref={sceneRef}
+            className="absolute inset-0 [mask-image:linear-gradient(to_bottom,transparent_0%,rgba(0,0,0,0.65)_9%,#000_18%,#000_84%,transparent_100%)]"
+            style={{ opacity: 0 }}
+          >
             <PerceptionWebGLScene progressRef={progressRef} isVisible={isVisible} isMobile={isMobile} />
           </div>
 
@@ -317,7 +324,7 @@ export function SensoryScrollStory() {
           <div
             ref={outroRef}
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-[34vh] bg-[linear-gradient(to_top,#06060A_0%,#06060A_10%,rgba(6,6,10,0.74)_42%,rgba(6,6,10,0)_100%)] transition-opacity duration-200 ease-linear md:block"
+            className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-[42vh] bg-[linear-gradient(to_top,#06060A_0%,#06060A_14%,rgba(6,6,10,0.78)_40%,rgba(6,6,10,0.22)_73%,transparent_100%)] md:block"
             style={{ opacity: 0 }}
           />
 
