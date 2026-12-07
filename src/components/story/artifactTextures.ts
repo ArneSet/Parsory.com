@@ -41,13 +41,13 @@ export function pillAspect(spec: PillSpec): number {
   return pillWidthPx(spec) / PILL_HEIGHT;
 }
 
-function canvasTexture(width: number, height: number): THREE.CanvasTexture {
+function canvasTexture(width: number, height: number, lite = false): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
+  texture.anisotropy = lite ? 2 : 8;
   return texture;
 }
 
@@ -56,8 +56,9 @@ function rgba(hex: string, alpha: number): string {
   return `rgba(${(value >> 16) & 0xff}, ${(value >> 8) & 0xff}, ${value & 0xff}, ${alpha})`;
 }
 
-export function createPillTexture(spec: PillSpec): THREE.CanvasTexture {
-  return canvasTexture(pillWidthPx(spec) * SCALE, PILL_HEIGHT * SCALE);
+export function createPillTexture(spec: PillSpec, lite = false): THREE.CanvasTexture {
+  const scale = lite ? 2 : SCALE;
+  return canvasTexture(pillWidthPx(spec) * scale, PILL_HEIGHT * scale, lite);
 }
 
 /** Smoked glass with an accent blade and a contact at the centre of its lower edge. */
@@ -65,9 +66,10 @@ export function paintPill(texture: THREE.CanvasTexture, spec: PillSpec, fontFami
   const canvas = texture.image as HTMLCanvasElement;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
-  const width = canvas.width / SCALE;
-  const height = canvas.height / SCALE;
-  ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  const scale = canvas.height / PILL_HEIGHT;
+  const width = canvas.width / scale;
+  const height = PILL_HEIGHT;
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.clearRect(0, 0, width, height);
 
   ctx.beginPath();
@@ -78,12 +80,11 @@ export function paintPill(texture: THREE.CanvasTexture, spec: PillSpec, fontFami
   ctx.strokeStyle = "rgba(230, 233, 245, 0.14)";
   ctx.stroke();
 
-  ctx.save();
-  ctx.shadowColor = rgba(spec.accent, 0.45);
-  ctx.shadowBlur = 2 * SCALE;
+  // Layered soft bloom rect instead of slow CPU Canvas2D shadowBlur on mobile.
+  ctx.fillStyle = rgba(spec.accent, 0.22);
+  ctx.fillRect(6.5, 9, 5.5, height - 18);
   ctx.fillStyle = spec.accent;
   ctx.fillRect(8, 10, 2.5, height - 20);
-  ctx.restore();
   ctx.fillStyle = rgba(spec.accent, 0.65);
   ctx.fillRect(width / 2 - 7, height - 2, 14, 1);
 

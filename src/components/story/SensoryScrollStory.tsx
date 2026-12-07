@@ -136,6 +136,7 @@ export function SensoryScrollStory() {
     const runway = runwayRef.current;
     if (!runway) return;
     gsap.registerPlugin(ScrollTrigger);
+    ScrollTrigger.config({ ignoreMobileResize: true });
 
     const applyScene = (value: number) => {
       progressRef.current = value;
@@ -176,7 +177,7 @@ export function SensoryScrollStory() {
           trigger: runway,
           start: "top top",
           end: "bottom bottom",
-          scrub: reducedMotion ? true : SCRUB_SECONDS,
+          scrub: reducedMotion || isMobile ? true : SCRUB_SECONDS,
           onUpdate: applyReader,
           // Refreshes reposition the tween with callbacks suppressed: re-sync.
           onRefresh: (trigger) => {
@@ -214,7 +215,7 @@ export function SensoryScrollStory() {
       releaseJump();
       ctx.revert();
     };
-  }, [reducedMotion, releaseJump, showAct]);
+  }, [isMobile, reducedMotion, releaseJump, showAct]);
 
   // Entry: as soon as the runway enters the viewport below the intro headline,
   // the glass stack glides smoothly into view so the reader never stares at a
@@ -308,11 +309,21 @@ export function SensoryScrollStory() {
         <div className="sticky top-0 h-svh w-full overflow-hidden md:h-screen">
           <div
             ref={sceneRef}
-            className="absolute inset-0 [mask-image:linear-gradient(to_bottom,transparent_0%,rgba(0,0,0,0.65)_9%,#000_18%,#000_84%,transparent_100%)]"
+            className="absolute inset-0"
             style={{ opacity: 0 }}
           >
             <PerceptionWebGLScene progressRef={progressRef} isVisible={isVisible} isMobile={isMobile} />
           </div>
+
+          {/* Top & bottom obsidian edge feathers: avoids offscreen CSS mask-image compositing on the live WebGL canvas. */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[18%] bg-[linear-gradient(to_bottom,#06060A_0%,rgba(6,6,10,0.35)_50%,transparent_100%)]"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[16%] bg-[linear-gradient(to_top,#06060A_0%,transparent_100%)]"
+          />
 
           {/* Mobile legibility: a soft dark gradient under the copy (desktop uses the vignette below). */}
           <div

@@ -173,22 +173,22 @@ function createKitGeometry(isMobile: boolean): THREE.BufferGeometry {
 /* ------------------------------- 07 Deploy -------------------------------- */
 
 /** Ribbon strips for the three filaments: the curve itself is evaluated in the vertex shader. */
-function createFilamentGeometry(): THREE.BufferGeometry {
+function createFilamentGeometry(segments: number): THREE.BufferGeometry {
   const position: number[] = [];
   const t: number[] = [];
   const side: number[] = [];
   const agent: number[] = [];
   const index: number[] = [];
   AGENTS.forEach((_, which) => {
-    const base = which * (FILAMENT_SEGMENTS + 1) * 2;
-    for (let step = 0; step <= FILAMENT_SEGMENTS; step++) {
+    const base = which * (segments + 1) * 2;
+    for (let step = 0; step <= segments; step++) {
       for (const edge of [-1, 1]) {
         position.push(0, 0, 0);
-        t.push(step / FILAMENT_SEGMENTS);
+        t.push(step / segments);
         side.push(edge);
         agent.push(which);
       }
-      if (step < FILAMENT_SEGMENTS) {
+      if (step < segments) {
         const at = base + step * 2;
         index.push(at, at + 1, at + 2, at + 1, at + 3, at + 2);
       }
@@ -238,17 +238,18 @@ export function createDeploymentStage(isMobile: boolean) {
   };
 
   /* The stage itself: horizon and flare in screen space, and the floor under the hosted surface. */
+  const roomDefines = isMobile ? { LITE_ROOM: 1 } : {};
   const atmosphereUniforms = createAtmosphereUniforms();
   const atmosphere = new THREE.Mesh(
     new THREE.PlaneGeometry(2, 2),
-    additive({ vertexShader: ATMOSPHERE_VERTEX, fragmentShader: ATMOSPHERE_FRAGMENT, uniforms: atmosphereUniforms }),
+    additive({ vertexShader: ATMOSPHERE_VERTEX, fragmentShader: ATMOSPHERE_FRAGMENT, uniforms: atmosphereUniforms, defines: roomDefines }),
   );
   show(atmosphere, -9);
   const floorUniforms = createFloorUniforms();
   floorUniforms.uStorefront.value.set(layout.storefront.x, layout.storefront.z);
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(170, 170).rotateX(-Math.PI / 2),
-    additive({ vertexShader: FLOOR_VERTEX, fragmentShader: FLOOR_FRAGMENT, uniforms: floorUniforms }),
+    additive({ vertexShader: FLOOR_VERTEX, fragmentShader: FLOOR_FRAGMENT, uniforms: floorUniforms, defines: roomDefines }),
   );
   floor.position.y = STAGE_FLOOR_Y;
   show(floor, -8);
@@ -310,7 +311,7 @@ export function createDeploymentStage(isMobile: boolean) {
     filamentUniforms.uBend.value[agent]?.set((-y / length) * bow, (x / length) * bow, 0.25);
   });
   const filaments = new THREE.Mesh(
-    createFilamentGeometry(),
+    createFilamentGeometry(isMobile ? 24 : FILAMENT_SEGMENTS),
     additive({ vertexShader: FILAMENT_VERTEX, fragmentShader: FILAMENT_FRAGMENT, uniforms: filamentUniforms }),
   );
   show(filaments, 8);

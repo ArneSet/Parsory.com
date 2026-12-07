@@ -63,12 +63,17 @@ export const ATMOSPHERE_FRAGMENT = /* glsl */ `
     float line = exp(-pow(abs(y) / uPixel, 2.0) * 0.5);
     vec3 horizonTint = mix(mix(INDIGO, MIST, 0.34), mix(EMBER, GOLD, 0.32), exp(-abs(x) * 1.6) * (0.35 + 0.65 * uWarmth));
     vec2 sky = vec2(x, y);
-    float farRidge = ridgeSilhouette(sky + vec2(0.46, -0.008), 8.0, uPixel);
     float nearRidge = ridgeSilhouette(sky * vec2(1.0, 0.76), 3.7, uPixel);
     float relief = smoothstep(0.10, 0.55, abs(x));
-    float transmission = (1.0 - 0.34 * farRidge * relief) * (1.0 - 0.62 * nearRidge * relief);
-    float shelf = y - 0.15 - 0.035 * sin(x * 3.0);
-    float strata = exp(-shelf * shelf * 82.0) * exp(-x * x * 0.9);
+    #ifdef LITE_ROOM
+      float transmission = 1.0 - 0.62 * nearRidge * relief;
+      float strata = 0.0;
+    #else
+      float farRidge = ridgeSilhouette(sky + vec2(0.46, -0.008), 8.0, uPixel);
+      float transmission = (1.0 - 0.34 * farRidge * relief) * (1.0 - 0.62 * nearRidge * relief);
+      float shelf = y - 0.15 - 0.035 * sin(x * 3.0);
+      float strata = exp(-shelf * shelf * 82.0) * exp(-x * x * 0.9);
+    #endif
     float haze = exp(-abs(y) * mix(23.0, 6.8, smoothstep(-0.015, 0.015, y)));
     // At the blueprint station the eye is already in the haze. The horizon line
     // itself arrives with the hosted surface on the original stage clock.

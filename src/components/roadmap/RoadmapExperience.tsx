@@ -176,6 +176,9 @@ export function RoadmapExperience() {
   /** Reader-clock progress of the last scroll update. */
   const readerRef = useRef(0);
   const shownRef = useRef({ stop: INTRO_STOP, beats: 0 });
+  const navPxRef = useRef(56);
+  const lastCopyTopRef = useRef<number | null>(null);
+  const measureRafRef = useRef(0);
   /** Stop a rail jump is travelling to: its copy holds until the scroll arrives. */
   const jumpRef = useRef<{ stop: number; timer: number } | null>(null);
   const [view, setView] = useState({ stop: INTRO_STOP, beats: 0 });
@@ -213,6 +216,7 @@ export function RoadmapExperience() {
     const runway = runwayRef.current;
     if (!runway) return;
     gsap.registerPlugin(ScrollTrigger);
+    ScrollTrigger.config({ ignoreMobileResize: true });
 
     const applyScene = (value: number) => {
       progressRef.current = value;
@@ -246,7 +250,7 @@ export function RoadmapExperience() {
           trigger: runway,
           start: "top top",
           end: "bottom bottom",
-          scrub: reducedMotion ? true : SCRUB_SECONDS,
+          scrub: reducedMotion || touch ? true : SCRUB_SECONDS,
           onUpdate: applyReader,
           // Refreshes reposition the tween with callbacks suppressed: re-sync.
           onRefresh: (trigger) => {
@@ -284,7 +288,7 @@ export function RoadmapExperience() {
       releaseJump();
       ctx.revert();
     };
-  }, [reducedMotion, releaseJump, showReader]);
+  }, [reducedMotion, releaseJump, showReader, touch]);
 
   // Rendering pauses once the stage has scrolled away.
   useEffect(() => {
@@ -302,20 +306,30 @@ export function RoadmapExperience() {
    * copy column in the wide layout, above the chapter in play in the stacked
    * one. The lens follows, so every exhibit stands clear of the words.
    */
+  const refreshNavMetrics = useCallback(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    navPxRef.current = (Number.parseFloat(getComputedStyle(stage).getPropertyValue("--nav-height")) || 3.5) * rem;
+  }, []);
+
   const measure = useCallback(() => {
     const stage = stageRef.current;
     const cell = chaptersRef.current;
     if (!stage || !cell) return;
     const bounds = stage.getBoundingClientRect();
     const copy = cell.getBoundingClientRect();
-    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    const nav = (Number.parseFloat(getComputedStyle(stage).getPropertyValue("--nav-height")) || 3.5) * rem;
+    const nav = navPxRef.current;
     let frame: StageFrame;
     if (window.matchMedia(STACKED_QUERY).matches) {
       // Chapters share one cell and sit on its floor: the one in play may be shorter than the cell.
       const active = cell.querySelector<HTMLElement>('[data-active="true"]');
       const copyTop = copy.bottom - bounds.top - (active?.offsetHeight ?? copy.height);
-      stage.style.setProperty("--copy-top", `${Math.round(copyTop)}px`);
+      const roundedCopyTop = Math.round(copyTop);
+      if (lastCopyTopRef.current !== roundedCopyTop) {
+        lastCopyTopRef.current = roundedCopyTop;
+        stage.style.setProperty("--copy-top", `${roundedCopyTop}px`);
+      }
       frame = { x: 14, y: nav + 10, width: bounds.width - 28, height: copyTop - 18 - (nav + 10) };
     } else {
       const rail = railRef.current?.getBoundingClientRect();
@@ -328,19 +342,35 @@ export function RoadmapExperience() {
     frameRef.current = frame;
   }, []);
 
+  const scheduleMeasure = useCallback(() => {
+    if (measureRafRef.current) cancelAnimationFrame(measureRafRef.current);
+    measureRafRef.current = requestAnimationFrame(() => {
+      measureRafRef.current = 0;
+      measure();
+    });
+  }, [measure]);
+
   useEffect(() => {
-    measure();
-  }, [measure, view, stacked]);
+    scheduleMeasure();
+  }, [scheduleMeasure, view, stacked]);
 
   useEffect(() => {
     const stage = stageRef.current;
     const cell = chaptersRef.current;
     if (!stage || !cell) return;
-    const observer = new ResizeObserver(measure);
+    refreshNavMetrics();
+    measure();
+    const observer = new ResizeObserver(() => {
+      refreshNavMetrics();
+      scheduleMeasure();
+    });
     observer.observe(stage);
     observer.observe(cell);
-    return () => observer.disconnect();
-  }, [measure]);
+    return () => {
+      if (measureRafRef.current) cancelAnimationFrame(measureRafRef.current);
+      observer.disconnect();
+    };
+  }, [measure, refreshNavMetrics, scheduleMeasure]);
 
   /**
    * Frames a stop inside the pinned stage. The copy and the rail switch on

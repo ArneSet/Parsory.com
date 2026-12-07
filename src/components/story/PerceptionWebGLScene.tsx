@@ -29,13 +29,14 @@ const MINT = "#34D399";
 const TINTS = [INDIGO, INDIGO, AURORA, AURORA, EMBER];
 const UP = new THREE.Vector3(0, 1, 0);
 const RIGHT = new THREE.Vector3(1, 0, 0);
-const GL_OPTIONS = { antialias: true, powerPreference: "high-performance", alpha: false } as const;
+const GL_OPTIONS_DESKTOP = { antialias: true, powerPreference: "high-performance", alpha: false } as const;
+const GL_OPTIONS_MOBILE = { antialias: false, stencil: false, powerPreference: "high-performance", alpha: false } as const;
 /** The stage never takes the pointer: clicks reach the rail, wheel and touch reach the page. */
 const CANVAS_STYLE = { pointerEvents: "none" } as const;
 
 type CanvasStatus = "loading" | "ready" | "lost";
 
-function createPlateGeometry() {
+function createPlateGeometry(isMobile: boolean) {
   const shape = new THREE.Shape();
   const { halfX: x, halfZ: z, cut, depth, bevelSize, bevelThickness } = PLATE_SHAPE;
   shape.moveTo(-x + cut, -z);
@@ -49,7 +50,7 @@ function createPlateGeometry() {
   shape.closePath();
 
   const geometry = new THREE.ExtrudeGeometry(shape, {
-    depth, bevelEnabled: true, bevelSize, bevelThickness, bevelSegments: 2, steps: 1,
+    depth, bevelEnabled: true, bevelSize, bevelThickness, bevelSegments: isMobile ? 1 : 2, steps: 1,
   });
   return geometry.translate(0, 0, -depth / 2).rotateX(-Math.PI / 2);
 }
@@ -134,7 +135,7 @@ function createSculpture(isMobile: boolean) {
       ...extra, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...clock, ...extra.uniforms },
     });
 
-  const plate = createPlateGeometry();
+  const plate = createPlateGeometry(isMobile);
   const perimeter = new THREE.EdgesGeometry(plate, 18);
   // Movement I: real Parsory audit artifacts on every plate (productArtifacts.ts).
   const artifacts = createProductArtifacts(isMobile);
@@ -143,6 +144,7 @@ function createSculpture(isMobile: boolean) {
   const strata = TINTS.map((color, i) => {
     const glass = shader(glassVertex, glassFragment, {
       uniforms: { uLayer: { value: i }, uTint: { value: new THREE.Color(color) } },
+      defines: isMobile ? { LITE_GLASS: 1 } : {},
     });
     const rim = signalMaterial(color, 0.5);
     const layer = new THREE.Group();
@@ -177,7 +179,7 @@ function createSculpture(isMobile: boolean) {
   // Positions span three different shapes on the GPU; the CPU position bounds describe only one.
   particles.frustumCulled = false;
   const beamUniforms = { uTop: { value: 1 }, uBottom: { value: -1 }, uLensY: { value: 0 }, uTip: { value: 0 }, uGain: { value: 1 } };
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 1, isMobile ? 32 : 48, 1, true),
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 1, isMobile ? 20 : 48, 1, true),
     shader(beamVertex, beamFragment, { blending: THREE.AdditiveBlending, uniforms: beamUniforms }));
   // The beam grows far past its unit bounds once it fires down to the stage floor.
   beam.frustumCulled = false;
@@ -448,8 +450,9 @@ export function PerceptionWebGLScene({ progressRef, isVisible, isMobile }: Perce
         <div className={cn("absolute inset-0 transition-opacity duration-700", status === "ready" ? "opacity-100" : "opacity-0")}>
           <SceneErrorBoundary onError={() => setStatus("lost")}>
             <Canvas
-              dpr={isMobile ? [1, 1.5] : [1, 1.75]}
-              gl={GL_OPTIONS}
+              key={isMobile ? "mobile" : "desktop"}
+              dpr={isMobile ? [1, 1.25] : [1, 1.75]}
+              gl={isMobile ? GL_OPTIONS_MOBILE : GL_OPTIONS_DESKTOP}
               frameloop={isVisible ? "always" : "demand"}
               camera={{ fov: isMobile ? MOBILE_FOV : DESKTOP_FOV, near: 0.1, far: 100 }}
               style={CANVAS_STYLE}

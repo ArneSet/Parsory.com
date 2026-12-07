@@ -54,7 +54,8 @@ export interface RoadmapHorizonCanvasProps {
 }
 
 const VOID = "#06060A";
-const GL_OPTIONS = { antialias: true, powerPreference: "high-performance", alpha: false } as const;
+const GL_OPTIONS_DESKTOP = { antialias: true, depth: false, stencil: false, powerPreference: "high-performance", alpha: false } as const;
+const GL_OPTIONS_LITE = { antialias: false, depth: false, stencil: false, powerPreference: "high-performance", alpha: false } as const;
 /** The stage never takes the pointer: clicks reach the rail, wheel and touch reach the page. */
 const CANVAS_STYLE = { pointerEvents: "none" } as const;
 /** Vertical field of view beside the copy, and above it. */
@@ -235,8 +236,9 @@ export function RoadmapHorizonCanvas({
         <div className={cn("absolute inset-0 transition-opacity duration-700", status === "ready" ? "opacity-100" : "opacity-0")}>
           <SceneErrorBoundary onError={() => setStatus("lost")}>
             <Canvas
-              dpr={lite ? [1, 1.5] : [1, 1.75]}
-              gl={GL_OPTIONS}
+              key={lite ? "lite" : "full"}
+              dpr={lite ? [1, 1.25] : [1, 1.75]}
+              gl={lite ? GL_OPTIONS_LITE : GL_OPTIONS_DESKTOP}
               frameloop={isVisible ? "always" : "demand"}
               camera={{ fov: stacked ? FOV.stacked : FOV.wide, near: 0.1, far: 700 }}
               style={CANVAS_STYLE}
