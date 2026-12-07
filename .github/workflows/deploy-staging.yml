@@ -24,7 +24,7 @@ jobs:
       commit_sha: ${{ github.sha }}
     steps:
       - name: Checkout staging commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Compute lowercase GHCR image repository names
         id: meta
@@ -91,7 +91,7 @@ jobs:
       packages: read
     steps:
       - name: Checkout exact tested staging commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ needs.build-arm64-images.outputs.commit_sha }}
 

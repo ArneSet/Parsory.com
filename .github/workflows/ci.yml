@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Enforce Unix LF on Shell Scripts & Security Hygiene
         run: |
@@ -69,7 +69,7 @@ jobs:
     needs: [quality-and-tests]
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up QEMU (linux/arm64)
         uses: docker/setup-qemu-action@v3
