@@ -295,7 +295,7 @@ function PerceptionStage({ progressRef, isMobile, isVisible, onStatus }: ScenePr
   const getState = useThree(state => state.get);
   const rigRef = useRef({
     position: new THREE.Vector3(), target: new THREE.Vector3(), lookAt: new THREE.Vector3(),
-    offset: new THREE.Vector3(), pointer: new THREE.Vector2(), time: 0, firstFrame: true,
+    offset: new THREE.Vector3(), pointer: new THREE.Vector2(), time: 0, progress: 0, firstFrame: true,
     restMatrix: new THREE.Matrix4(), restQuaternion: new THREE.Quaternion(),
   });
 
@@ -348,9 +348,14 @@ function PerceptionStage({ progressRef, isMobile, isVisible, onStatus }: ScenePr
     const model = sculpture.current;
     if (!model || !isVisible) return;
     const rig = rigRef.current;
-    const progress = THREE.MathUtils.clamp(progressRef.current, 0, 1);
-    const damping = rig.firstFrame ? 1 : 1 - Math.exp(-delta * 6.5);
-    rig.time += Math.min(delta, 0.1);
+    const dt = Math.min(delta, 0.1);
+    const targetProgress = THREE.MathUtils.clamp(progressRef.current, 0, 1);
+    rig.progress = rig.firstFrame || !isMobile
+      ? targetProgress
+      : rig.progress + (targetProgress - rig.progress) * (1 - Math.exp(-dt * 15));
+    const progress = rig.progress;
+    const damping = rig.firstFrame ? 1 : 1 - Math.exp(-dt * 6.5);
+    rig.time += dt;
     sampleCameraPose(progress, isMobile, size.width / size.height, rig.position, rig.target);
     // The shot's own orientation, before the pointer (or the idle sway) moves the eye.
     rig.restQuaternion.setFromRotationMatrix(rig.restMatrix.lookAt(rig.position, rig.target, UP));
@@ -447,11 +452,11 @@ export function PerceptionWebGLScene({ progressRef, isVisible, isMobile }: Perce
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0">
       {canvasEnabled && (
-        <div className={cn("absolute inset-0 transition-opacity duration-700", status === "ready" ? "opacity-100" : "opacity-0")}>
+        <div className={cn("absolute inset-0 transform-gpu transition-opacity duration-700", status === "ready" ? "opacity-100" : "opacity-0")}>
           <SceneErrorBoundary onError={() => setStatus("lost")}>
             <Canvas
               key={isMobile ? "mobile" : "desktop"}
-              dpr={isMobile ? [1, 1.25] : [1, 1.75]}
+              dpr={isMobile ? 1 : [1, 1.75]}
               gl={isMobile ? GL_OPTIONS_MOBILE : GL_OPTIONS_DESKTOP}
               frameloop={isVisible ? "always" : "demand"}
               camera={{ fov: isMobile ? MOBILE_FOV : DESKTOP_FOV, near: 0.1, far: 100 }}

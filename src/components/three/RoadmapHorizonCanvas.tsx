@@ -85,6 +85,7 @@ function ExpeditionRig({ phases, timeline, progressRef, frameRef, isVisible, lit
     // The free region the lens is currently shifted to (eased toward the shell's measurement).
     free: { x: 0, y: 0, width: 0, height: 0 },
     time: 0,
+    progress: 0,
     firstFrame: true,
   });
 
@@ -162,7 +163,11 @@ function ExpeditionRig({ phases, timeline, progressRef, frameRef, isVisible, lit
     const focal = height / 2 / Math.tan(THREE.MathUtils.degToRad(fov / 2));
     const fit = focal / Math.max((Math.min(free.width, free.height) / 2) * FILL, 48);
 
-    const progress = THREE.MathUtils.clamp(progressRef.current, 0, 1);
+    const targetProgress = THREE.MathUtils.clamp(progressRef.current, 0, 1);
+    rig.progress = rig.firstFrame || !lite
+      ? targetProgress
+      : rig.progress + (targetProgress - rig.progress) * (1 - Math.exp(-dt * 15));
+    const progress = rig.progress;
     const pose = model.route.sample(progress, fit, stacked ? 0.5 : 1, rig.pose);
     // The pointer (or, on touch, a slow idle sway) lets the eye peek around the exhibit ahead; never off its axis as it passes through.
     const peek = Math.min(pose.reach, PARALLAX.reach);
@@ -233,11 +238,11 @@ export function RoadmapHorizonCanvas({
   return (
     <div aria-hidden="true" className={cn("pointer-events-none absolute inset-0", className)}>
       {canvasEnabled && (
-        <div className={cn("absolute inset-0 transition-opacity duration-700", status === "ready" ? "opacity-100" : "opacity-0")}>
+        <div className={cn("absolute inset-0 transform-gpu transition-opacity duration-700", status === "ready" ? "opacity-100" : "opacity-0")}>
           <SceneErrorBoundary onError={() => setStatus("lost")}>
             <Canvas
               key={lite ? "lite" : "full"}
-              dpr={lite ? [1, 1.25] : [1, 1.75]}
+              dpr={lite ? 1 : [1, 1.75]}
               gl={lite ? GL_OPTIONS_LITE : GL_OPTIONS_DESKTOP}
               frameloop={isVisible ? "always" : "demand"}
               camera={{ fov: stacked ? FOV.stacked : FOV.wide, near: 0.1, far: 700 }}
