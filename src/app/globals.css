@@ -146,9 +146,8 @@
     position: absolute;
     inset: 0;
     background:
-      radial-gradient(ellipse 42% 18% at 45% var(--optical-horizon, 72%), rgb(88 78 169 / 0.18), transparent),
-      radial-gradient(ellipse 29% 10% at 67% var(--optical-horizon, 72%), rgb(177 103 66 / 0.10), transparent);
-    mask-image: linear-gradient(to bottom, #000 var(--optical-horizon, 72%), transparent 100%);
+      radial-gradient(ellipse 42% 18% at 45% var(--optical-horizon, 72%), rgb(88 78 169 / 0.18), transparent 72%),
+      radial-gradient(ellipse 29% 10% at 67% var(--optical-horizon, 72%), rgb(177 103 66 / 0.10), transparent 72%);
 
     @media (width < 768px), (prefers-reduced-motion: reduce) {
       /* Restore the fallback when a previously WebGL-capable viewport switches modes. */
@@ -225,8 +224,9 @@
      ========================================================================== */
   .parsory-chapter {
     grid-area: 1 / 1;
+    contain: layout style;
     opacity: 0;
-    transform: translate3d(0, 14px, 0);
+    transform: translateY(14px);
     visibility: hidden;
     transition:
       opacity 110ms cubic-bezier(0.4, 0, 1, 1),
@@ -235,13 +235,13 @@
   }
 
   .parsory-chapter[data-side="before"] {
-    transform: translate3d(0, -14px, 0);
+    transform: translateY(-14px);
   }
 
   /* The enter delay must stay >= the exit duration above. */
   .parsory-chapter[data-active="true"] {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: translateY(0);
     visibility: visible;
     transition:
       opacity 200ms cubic-bezier(0.22, 1, 0.36, 1) 110ms,

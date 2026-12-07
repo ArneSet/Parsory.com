@@ -290,11 +290,13 @@ export function TopNavbar() {
     <header className="sticky top-0 z-50 h-14">
       {/*
         Blur lives on its own layer: backdrop-filter on the header itself would
-        make it the containing block for the drawer's fixed backdrop.
+        make it the containing block for the drawer's fixed backdrop. Disabled
+        on mobile so iOS WebKit never reads back and blurs the live WebGL canvas
+        on every frame.
       */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 -z-10 border-b border-white/[0.06] bg-[#06060A]/[0.82] backdrop-blur-md"
+        className="absolute inset-0 -z-10 border-b border-white/[0.06] bg-[#06060A]/[0.96] md:bg-[#06060A]/[0.82] md:backdrop-blur-md"
       />
       <div className="mx-auto flex h-full w-full max-w-7xl items-center gap-6 px-4 sm:px-6">
         <Link

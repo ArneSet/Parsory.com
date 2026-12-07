@@ -1,6 +1,6 @@
 "use client";
 
-import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Component, memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { cn } from "@/lib/utils/cn";
@@ -29,13 +29,14 @@ const MINT = "#34D399";
 const TINTS = [INDIGO, INDIGO, AURORA, AURORA, EMBER];
 const UP = new THREE.Vector3(0, 1, 0);
 const RIGHT = new THREE.Vector3(1, 0, 0);
-const GL_OPTIONS = { antialias: true, powerPreference: "high-performance", alpha: false } as const;
+const GL_OPTIONS_DESKTOP = { antialias: true, powerPreference: "high-performance", alpha: false } as const;
+const GL_OPTIONS_MOBILE = { antialias: false, depth: false, stencil: false, powerPreference: "high-performance", alpha: false } as const;
 /** The stage never takes the pointer: clicks reach the rail, wheel and touch reach the page. */
 const CANVAS_STYLE = { pointerEvents: "none" } as const;
 
 type CanvasStatus = "loading" | "ready" | "lost";
 
-function createPlateGeometry() {
+function createPlateGeometry(isMobile: boolean) {
   const shape = new THREE.Shape();
   const { halfX: x, halfZ: z, cut, depth, bevelSize, bevelThickness } = PLATE_SHAPE;
   shape.moveTo(-x + cut, -z);
@@ -49,7 +50,7 @@ function createPlateGeometry() {
   shape.closePath();
 
   const geometry = new THREE.ExtrudeGeometry(shape, {
-    depth, bevelEnabled: true, bevelSize, bevelThickness, bevelSegments: 2, steps: 1,
+    depth, bevelEnabled: true, bevelSize, bevelThickness, bevelSegments: isMobile ? 1 : 2, steps: 1,
   });
   return geometry.translate(0, 0, -depth / 2).rotateX(-Math.PI / 2);
 }
@@ -134,7 +135,7 @@ function createSculpture(isMobile: boolean) {
       ...extra, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...clock, ...extra.uniforms },
     });
 
-  const plate = createPlateGeometry();
+  const plate = createPlateGeometry(isMobile);
   const perimeter = new THREE.EdgesGeometry(plate, 18);
   // Movement I: real Parsory audit artifacts on every plate (productArtifacts.ts).
   const artifacts = createProductArtifacts(isMobile);
@@ -143,6 +144,7 @@ function createSculpture(isMobile: boolean) {
   const strata = TINTS.map((color, i) => {
     const glass = shader(glassVertex, glassFragment, {
       uniforms: { uLayer: { value: i }, uTint: { value: new THREE.Color(color) } },
+      defines: isMobile ? { LITE_GLASS: 1 } : {},
     });
     const rim = signalMaterial(color, 0.5);
     const layer = new THREE.Group();
@@ -177,7 +179,7 @@ function createSculpture(isMobile: boolean) {
   // Positions span three different shapes on the GPU; the CPU position bounds describe only one.
   particles.frustumCulled = false;
   const beamUniforms = { uTop: { value: 1 }, uBottom: { value: -1 }, uLensY: { value: 0 }, uTip: { value: 0 }, uGain: { value: 1 } };
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 1, isMobile ? 32 : 48, 1, true),
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 1, isMobile ? 20 : 48, 1, true),
     shader(beamVertex, beamFragment, { blending: THREE.AdditiveBlending, uniforms: beamUniforms }));
   // The beam grows far past its unit bounds once it fires down to the stage floor.
   beam.frustumCulled = false;
@@ -258,6 +260,8 @@ function createSculpture(isMobile: boolean) {
    * stall that frame for ~70ms, right as their set piece comes into view.
    */
   function prewarm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
+    artifacts.bindRenderer(renderer);
+    stage.bindRenderer(renderer);
     for (const texture of [...artifacts.textures, ...stage.textures]) renderer.initTexture(texture);
     void renderer.compileAsync(root, camera, scene).catch(() => undefined);
   }
@@ -282,18 +286,19 @@ function createSculpture(isMobile: boolean) {
 
   return { root, haze, animate, prewarm, dispose };
 }
-type SceneProps = Pick<PerceptionWebGLSceneProps, "progressRef" | "isMobile" | "isVisible"> & {
+type SceneProps = Pick<PerceptionWebGLSceneProps, "progressRef" | "sampleProgressRef" | "isMobile" | "isVisible"> & {
   onStatus: (status: CanvasStatus) => void;
 };
 
-function PerceptionStage({ progressRef, isMobile, isVisible, onStatus }: SceneProps) {
+function PerceptionStage({ progressRef, sampleProgressRef, isMobile, isVisible, onStatus }: SceneProps) {
   const mount = useRef<THREE.Group>(null);
   const sculpture = useRef<ReturnType<typeof createSculpture> | null>(null);
   const gl = useThree(state => state.gl);
   const getState = useThree(state => state.get);
+  const invalidate = useThree(state => state.invalidate);
   const rigRef = useRef({
     position: new THREE.Vector3(), target: new THREE.Vector3(), lookAt: new THREE.Vector3(),
-    offset: new THREE.Vector3(), pointer: new THREE.Vector2(), time: 0, firstFrame: true,
+    offset: new THREE.Vector3(), pointer: new THREE.Vector2(), time: 0, progress: 0, firstFrame: true,
     restMatrix: new THREE.Matrix4(), restQuaternion: new THREE.Quaternion(),
   });
 
@@ -306,6 +311,7 @@ function PerceptionStage({ progressRef, isMobile, isVisible, onStatus }: ScenePr
     model.prewarm(gl, scene, camera);
     sculpture.current = model;
     rigRef.current.firstFrame = true;
+    invalidate();
     const lost = (event: Event) => {
       event.preventDefault();
       onStatus("lost");
@@ -319,7 +325,7 @@ function PerceptionStage({ progressRef, isMobile, isVisible, onStatus }: ScenePr
       model.dispose();
       sculpture.current = null;
     };
-  }, [gl, getState, isMobile, onStatus]);
+  }, [gl, getState, invalidate, isMobile, onStatus]);
 
   // The editorial stage passes pointer events through to links and native scrolling.
   useEffect(() => {
@@ -344,11 +350,15 @@ function PerceptionStage({ progressRef, isMobile, isVisible, onStatus }: ScenePr
 
   useFrame(({ camera, size }, delta) => {
     const model = sculpture.current;
-    if (!model || !isVisible) return;
     const rig = rigRef.current;
-    const progress = THREE.MathUtils.clamp(progressRef.current, 0, 1);
-    const damping = rig.firstFrame ? 1 : 1 - Math.exp(-delta * 6.5);
-    rig.time += Math.min(delta, 0.1);
+    // Allow the very first frame to render while offscreen on mount so GPU pipelines are hot before scroll entry.
+    if (!model || (!isVisible && !rig.firstFrame)) return;
+    const dt = Math.min(delta, 0.1);
+    const rawProgress = sampleProgressRef?.current ? sampleProgressRef.current() : progressRef.current;
+    const progress = THREE.MathUtils.clamp(rawProgress, 0, 1);
+    rig.progress = progress;
+    const damping = rig.firstFrame ? 1 : 1 - Math.exp(-dt * (isMobile ? 11 : 6.5));
+    rig.time += dt;
     sampleCameraPose(progress, isMobile, size.width / size.height, rig.position, rig.target);
     // The shot's own orientation, before the pointer (or the idle sway) moves the eye.
     rig.restQuaternion.setFromRotationMatrix(rig.restMatrix.lookAt(rig.position, rig.target, UP));
@@ -432,7 +442,9 @@ function useActFromProgress(progressRef: PerceptionWebGLSceneProps["progressRef"
   return act;
 }
 
-export function PerceptionWebGLScene({ progressRef, isVisible, isMobile }: PerceptionWebGLSceneProps) {
+export const PerceptionWebGLScene = memo(function PerceptionWebGLScene({
+  progressRef, sampleProgressRef, isVisible, isMobile,
+}: PerceptionWebGLSceneProps) {
   const [status, setStatus] = useState<CanvasStatus>("loading");
   // Decided after hydration only: the server cannot know about motion
   // preferences or WebGL, and nothing pale should flash before the canvas.
@@ -445,18 +457,25 @@ export function PerceptionWebGLScene({ progressRef, isVisible, isMobile }: Perce
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0">
       {canvasEnabled && (
-        <div className={cn("absolute inset-0 transition-opacity duration-700", status === "ready" ? "opacity-100" : "opacity-0")}>
+        <div className={cn("absolute inset-0 transform-gpu transition-opacity duration-700", status === "ready" ? "opacity-100" : "opacity-0")}>
           <SceneErrorBoundary onError={() => setStatus("lost")}>
             <Canvas
-              dpr={isMobile ? [1, 1.5] : [1, 1.75]}
-              gl={GL_OPTIONS}
+              key={isMobile ? "mobile" : "desktop"}
+              dpr={isMobile ? 1 : [1, 1.75]}
+              gl={isMobile ? GL_OPTIONS_MOBILE : GL_OPTIONS_DESKTOP}
               frameloop={isVisible ? "always" : "demand"}
               camera={{ fov: isMobile ? MOBILE_FOV : DESKTOP_FOV, near: 0.1, far: 100 }}
               style={CANVAS_STYLE}
             >
               <color attach="background" args={[VOID]} />
               <fogExp2 attach="fog" args={[VOID, 0.022]} />
-              <PerceptionStage progressRef={progressRef} isVisible={isVisible} isMobile={isMobile} onStatus={setStatus} />
+              <PerceptionStage
+                progressRef={progressRef}
+                sampleProgressRef={sampleProgressRef}
+                isVisible={isVisible}
+                isMobile={isMobile}
+                onStatus={setStatus}
+              />
             </Canvas>
           </SceneErrorBoundary>
         </div>
@@ -469,6 +488,6 @@ export function PerceptionWebGLScene({ progressRef, isVisible, isMobile }: Perce
       )}
     </div>
   );
-}
+});
 
 export default PerceptionWebGLScene;

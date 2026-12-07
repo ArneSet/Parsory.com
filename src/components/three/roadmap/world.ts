@@ -54,7 +54,7 @@ export function createExpeditionWorld(options: {
 }) {
   const { phases, timeline, lite, stacked } = options;
   const root = new THREE.Group();
-  const atlas = createLabelAtlas();
+  const atlas = createLabelAtlas(lite);
   // The floor's reflection: every exhibit's twin, flipped about the plain.
   const mirror = new THREE.Group();
   mirror.scale.y = -1;
@@ -86,7 +86,10 @@ export function createExpeditionWorld(options: {
     }
     return { exhibit, accent, accentAlt, live: phase.status === "live" };
   });
-  atlas.paintWhenReady();
+  let prewarmedRenderer: THREE.WebGLRenderer | null = null;
+  atlas.paintWhenReady(() => {
+    if (prewarmedRenderer) prewarmedRenderer.initTexture(atlas.texture);
+  });
 
   const route = createRoute(timeline, exhibits.map(({ exhibit }) => exhibit.radius));
   const environment = createEnvironment({
@@ -175,11 +178,13 @@ export function createExpeditionWorld(options: {
    * on the frame they first appear, right as they come into view.
    */
   function prewarm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
+    prewarmedRenderer = renderer;
     renderer.initTexture(atlas.texture);
     void renderer.compileAsync(root, camera, scene).catch(() => undefined);
   }
 
   function dispose() {
+    prewarmedRenderer = null;
     for (const { exhibit } of exhibits) exhibit.dispose();
     environment.dispose();
     atlas.dispose();

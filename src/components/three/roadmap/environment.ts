@@ -81,7 +81,7 @@ function createDustGeometry(count: number): THREE.BufferGeometry {
 
 /** Each fin and its floor reflection wrap at the same footing in one draw. */
 function createFinGeometry(lite: boolean): THREE.BufferGeometry {
-  const bayCount = lite ? 6 : 10;
+  const bayCount = lite ? 3 : 10;
   const positions: number[] = [];
   const uvs: number[] = [];
   const bays: number[] = [];
@@ -111,8 +111,8 @@ function createFinGeometry(lite: boolean): THREE.BufferGeometry {
       const rearCrown: Corner = [topX, foot + height, -depth];
       face(z, 0.22, sill, [x + width, foot, 0], outerCrown, crown);
       face(z, 0.86, sill, [x, foot, -depth], rearCrown, crown);
-      face(z, 0.60, crown, outerCrown, [topX + width, foot + height, -depth], rearCrown);
       if (!lite) {
+        face(z, 0.60, crown, outerCrown, [topX + width, foot + height, -depth], rearCrown);
         const reflected: Corner = [topX, foot - height, 0];
         face(z, -0.22, sill, [x + width, foot, 0], [topX + width, foot - height, 0], reflected);
         face(z, -0.86, sill, [x, foot, -depth], [topX, foot - height, -depth], reflected);
@@ -167,7 +167,10 @@ export function createEnvironment(options: { stations: readonly EnvironmentStati
   const floor = add(
     new THREE.Mesh(
       new THREE.PlaneGeometry(floorDepth, floorDepth).rotateX(-Math.PI / 2),
-      new THREE.ShaderMaterial({ ...ADDITIVE, vertexShader: FLOOR_VERTEX, fragmentShader: FLOOR_FRAGMENT, uniforms: floorUniforms }),
+      new THREE.ShaderMaterial({
+        ...ADDITIVE, vertexShader: FLOOR_VERTEX, fragmentShader: FLOOR_FRAGMENT,
+        uniforms: floorUniforms, defines: lite ? { LITE_ROOM: 1 } : {},
+      }),
     ),
     -99,
   );
@@ -214,7 +217,13 @@ export function createEnvironment(options: { stations: readonly EnvironmentStati
   plateGeometry.instanceCount = stations.length;
   const plateUniforms = { uFloorY: { value: ROUTE.floorY }, uSize: { value: 5 }, ...guard };
   add(
-    new THREE.Mesh(plateGeometry, new THREE.ShaderMaterial({ ...ADDITIVE, vertexShader: PLATE_VERTEX, fragmentShader: PLATE_FRAGMENT, uniforms: plateUniforms })),
+    new THREE.Mesh(
+      plateGeometry,
+      new THREE.ShaderMaterial({
+        ...ADDITIVE, vertexShader: PLATE_VERTEX, fragmentShader: PLATE_FRAGMENT,
+        uniforms: plateUniforms, defines: lite ? { LITE_ROOM: 1 } : {},
+      }),
+    ),
     -97,
   );
 
@@ -228,7 +237,7 @@ export function createEnvironment(options: { stations: readonly EnvironmentStati
   };
   add(
     new THREE.Points(
-      createDustGeometry(lite ? 240 : 560),
+      createDustGeometry(lite ? 110 : 560),
       new THREE.ShaderMaterial({ ...ADDITIVE, vertexShader: DUST_VERTEX, fragmentShader: DUST_FRAGMENT, uniforms: dustUniforms }),
     ),
     -95,

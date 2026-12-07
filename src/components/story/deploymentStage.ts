@@ -173,22 +173,22 @@ function createKitGeometry(isMobile: boolean): THREE.BufferGeometry {
 /* ------------------------------- 07 Deploy -------------------------------- */
 
 /** Ribbon strips for the three filaments: the curve itself is evaluated in the vertex shader. */
-function createFilamentGeometry(): THREE.BufferGeometry {
+function createFilamentGeometry(segments: number): THREE.BufferGeometry {
   const position: number[] = [];
   const t: number[] = [];
   const side: number[] = [];
   const agent: number[] = [];
   const index: number[] = [];
   AGENTS.forEach((_, which) => {
-    const base = which * (FILAMENT_SEGMENTS + 1) * 2;
-    for (let step = 0; step <= FILAMENT_SEGMENTS; step++) {
+    const base = which * (segments + 1) * 2;
+    for (let step = 0; step <= segments; step++) {
       for (const edge of [-1, 1]) {
         position.push(0, 0, 0);
-        t.push(step / FILAMENT_SEGMENTS);
+        t.push(step / segments);
         side.push(edge);
         agent.push(which);
       }
-      if (step < FILAMENT_SEGMENTS) {
+      if (step < segments) {
         const at = base + step * 2;
         index.push(at, at + 1, at + 2, at + 1, at + 3, at + 2);
       }
@@ -238,27 +238,29 @@ export function createDeploymentStage(isMobile: boolean) {
   };
 
   /* The stage itself: horizon and flare in screen space, and the floor under the hosted surface. */
+  const roomDefines = isMobile ? { LITE_ROOM: 1 } : {};
   const atmosphereUniforms = createAtmosphereUniforms();
   const atmosphere = new THREE.Mesh(
     new THREE.PlaneGeometry(2, 2),
-    additive({ vertexShader: ATMOSPHERE_VERTEX, fragmentShader: ATMOSPHERE_FRAGMENT, uniforms: atmosphereUniforms }),
+    additive({ vertexShader: ATMOSPHERE_VERTEX, fragmentShader: ATMOSPHERE_FRAGMENT, uniforms: atmosphereUniforms, defines: roomDefines }),
   );
   show(atmosphere, -9);
   const floorUniforms = createFloorUniforms();
   floorUniforms.uStorefront.value.set(layout.storefront.x, layout.storefront.z);
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(170, 170).rotateX(-Math.PI / 2),
-    additive({ vertexShader: FLOOR_VERTEX, fragmentShader: FLOOR_FRAGMENT, uniforms: floorUniforms }),
+    additive({ vertexShader: FLOOR_VERTEX, fragmentShader: FLOOR_FRAGMENT, uniforms: floorUniforms, defines: roomDefines }),
   );
   floor.position.y = STAGE_FLOOR_Y;
   show(floor, -8);
 
   /* 06 Compile: the kit array. */
+  const stageDefines = isMobile ? { LITE_STAGE: 1 } : {};
   const kitUniforms = createBlueprintUniforms(KIT_CARD.width, KIT_CARD.height, KIT_FILE_COUNT);
   const kit = new THREE.Mesh(
     createKitGeometry(isMobile),
     new THREE.ShaderMaterial({
-      vertexShader: BLUEPRINT_VERTEX, fragmentShader: BLUEPRINT_FRAGMENT, uniforms: kitUniforms,
+      vertexShader: BLUEPRINT_VERTEX, fragmentShader: BLUEPRINT_FRAGMENT, uniforms: kitUniforms, defines: stageDefines,
       transparent: true, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
     }),
   );
@@ -310,7 +312,7 @@ export function createDeploymentStage(isMobile: boolean) {
     filamentUniforms.uBend.value[agent]?.set((-y / length) * bow, (x / length) * bow, 0.25);
   });
   const filaments = new THREE.Mesh(
-    createFilamentGeometry(),
+    createFilamentGeometry(isMobile ? 24 : FILAMENT_SEGMENTS),
     additive({ vertexShader: FILAMENT_VERTEX, fragmentShader: FILAMENT_FRAGMENT, uniforms: filamentUniforms }),
   );
   show(filaments, 8);
@@ -322,8 +324,8 @@ export function createDeploymentStage(isMobile: boolean) {
    * The endpoint plaque (acts 07 and 08) and, in act 08, the projection light
    * rising from it into the optical pane.
    */
-  const hudTexture = createHudTexture();
-  const plaqueTexture = createPlaqueTexture();
+  const hudTexture = createHudTexture(isMobile);
+  const plaqueTexture = createPlaqueTexture(isMobile);
   textures.push(hudTexture, plaqueTexture);
   const glassUniforms = createOpticalGlassUniforms(hudTexture, HUD_ASPECT);
   // At hero scale the virtual image sits visibly behind the glass: it shifts against the rim as the eye moves.
@@ -331,7 +333,7 @@ export function createDeploymentStage(isMobile: boolean) {
   const hud = new THREE.Mesh(
     unitQuad,
     new THREE.ShaderMaterial({
-      vertexShader: OPTICAL_GLASS_VERTEX, fragmentShader: OPTICAL_GLASS_FRAGMENT, uniforms: glassUniforms,
+      vertexShader: OPTICAL_GLASS_VERTEX, fragmentShader: OPTICAL_GLASS_FRAGMENT, uniforms: glassUniforms, defines: stageDefines,
       transparent: true, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
     }),
   );
@@ -355,17 +357,27 @@ export function createDeploymentStage(isMobile: boolean) {
   show(plaque, 30);
   show(hud, 31);
 
-  /* Paint now, then again once the webfonts are ready. */
+  /* Paint now, then again once the webfonts are ready (re-uploading immediately so scroll frames never stall). */
   let disposed = false;
+  let prewarmedRenderer: THREE.WebGLRenderer | null = null;
   const paint = () => {
     if (disposed) return;
     const fonts = resolveCanvasFonts();
     const { liveDot } = paintHud(hudTexture, fonts);
     glassUniforms.uLiveDot.value.set(liveDot[0], liveDot[1]);
     paintPlaque(plaqueTexture, fonts);
+    if (prewarmedRenderer) {
+      prewarmedRenderer.initTexture(hudTexture);
+      prewarmedRenderer.initTexture(plaqueTexture);
+    }
   };
   paint();
-  void Promise.all(finaleFontLoads(resolveCanvasFonts()).map((face) => document.fonts.load(face))).then(paint, () => undefined);
+  const pendingFaces = finaleFontLoads(resolveCanvasFonts()).filter(
+    (face) => typeof document !== "undefined" && !document.fonts?.check(face),
+  );
+  if (pendingFaces.length > 0) {
+    void Promise.all(pendingFaces.map((face) => document.fonts.load(face))).then(paint, () => undefined);
+  }
 
   /** Timed performances, each 0..1. `doors` is the act-07 set, which steps back for the pane. */
   const cues = { ignite: 0, pane: 0, doors: 1 };
@@ -525,8 +537,7 @@ export function createDeploymentStage(isMobile: boolean) {
   }
 
   function update(frame: StageFrame) {
-    const { progress, delta, camera } = frame;
-    camera.updateMatrixWorld();
+    const { progress, delta } = frame;
     const stage = stageFromProgress(progress);
     const arrive = surfaceArriveFromProgress(progress);
     const ambient = inCue(progress, STAGE_CUES.ambient);
@@ -540,8 +551,13 @@ export function createDeploymentStage(isMobile: boolean) {
     updateSurface(frame, arrive);
   }
 
+  function bindRenderer(renderer: THREE.WebGLRenderer) {
+    prewarmedRenderer = renderer;
+  }
+
   function dispose() {
     disposed = true;
+    prewarmedRenderer = null;
     for (const texture of textures) texture.dispose();
   }
 
@@ -550,6 +566,7 @@ export function createDeploymentStage(isMobile: boolean) {
     root,
     /** Canvas textures, for the renderer to upload ahead of their first use. */
     textures,
+    bindRenderer,
     update,
     dispose,
   };

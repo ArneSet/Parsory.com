@@ -181,6 +181,7 @@ export function createLightKit(context: ExhibitContext) {
     fragmentShader: string;
     uniforms?: Record<string, THREE.IUniform>;
     blending?: THREE.Blending;
+    defines?: Record<string, number | string>;
   }) {
     const make = (mirrored: boolean) =>
       new THREE.ShaderMaterial({
@@ -188,6 +189,7 @@ export function createLightKit(context: ExhibitContext) {
         blending: parameters.blending ?? THREE.AdditiveBlending,
         vertexShader: parameters.vertexShader,
         fragmentShader: parameters.fragmentShader,
+        defines: parameters.defines ?? {},
         uniforms: { ...uniforms, ...parameters.uniforms, ...(mirrored ? { uMirror: { value: 1 } } : null) },
       });
     return { material: make(false), mirrored: make(true) };

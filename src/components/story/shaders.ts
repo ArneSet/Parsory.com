@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, Color } from "three";
 
 /** Store every destination once. Scrolling only changes shader uniforms. */
 export function createParticleGeometry(isMobile: boolean): BufferGeometry {
-  const count = isMobile ? 1400 : 4000;
+  const count = isMobile ? 280 : 4000;
   const chaos = new Float32Array(count * 3);
   const layers = new Float32Array(count * 3);
   const rise = new Float32Array(count * 4);
@@ -208,43 +208,91 @@ export const glassFragment = /* glsl */ `
     float edge = stroke(border, 0.012, pixel);
     float rail = stroke(border - 0.125, 0.006, pixel);
     float face = smoothstep(0.45, 0.92, vFace);
-    float fresnel = pow(max(0.0, 1.0 - abs(dot(normalize(vNormal), normalize(vEye)))), 3.2);
+    #ifdef LITE_GLASS
+      float fresnelBase = max(0.0, 1.0 - abs(dot(normalize(vNormal), normalize(vEye))));
+      float fresnel = fresnelBase * fresnelBase * fresnelBase;
+    #else
+      float fresnel = pow(max(0.0, 1.0 - abs(dot(normalize(vNormal), normalize(vEye)))), 3.2);
+    #endif
     float focusAmount = 1.0 - smoothstep(0.05, 0.99, abs(uLayer - uFocus));
     float radius = length(p);
-    float trace = grid(p * vec2(4.0, 5.0)) * 0.10 + grid(p * 1.25) * 0.13;
-    float wavePosition = fract(uTime * 0.145 + uLayer * 0.14 + uProgress * 0.42) * 7.4 - 3.7;
-    float waveDist = p.x + 0.28 * p.y - wavePosition;
-    float wave = exp(-abs(waveDist) * 8.0) + stroke(waveDist, 0.013, fwidth(waveDist)) * 0.70;
+    #ifdef LITE_GLASS
+      float trace = face > 0.05 ? grid(p * 1.25) * 0.14 : 0.0;
+    #else
+      float trace = grid(p * vec2(4.0, 5.0)) * 0.10 + grid(p * 1.25) * 0.13;
+    #endif
+    float wave = 0.0;
+    #ifdef LITE_GLASS
+      if (focusAmount > 0.02 && face > 0.05) {
+        float wavePosition = fract(uTime * 0.145 + uLayer * 0.14 + uProgress * 0.42) * 7.4 - 3.7;
+        float waveDist = p.x + 0.28 * p.y - wavePosition;
+        wave = exp(-abs(waveDist) * 8.0) + stroke(waveDist, 0.013, pixel * 1.1) * 0.70;
+      }
+    #else
+      float wavePosition = fract(uTime * 0.145 + uLayer * 0.14 + uProgress * 0.42) * 7.4 - 3.7;
+      float waveDist = p.x + 0.28 * p.y - wavePosition;
+      wave = exp(-abs(waveDist) * 8.0) + stroke(waveDist, 0.013, fwidth(waveDist)) * 0.70;
+    #endif
     vec3 scanTint = uTint;
     float marking = rail * 0.48;
-    float radialPixel = fwidth(radius);
-    // Beam aperture ring; the Perceive plate carries the page wireframe instead.
-    marking += 0.38 * stroke(radius - 0.31, 0.006, radialPixel) * step(0.5, uLayer);
-    if (uLayer < 1.5) {
-      // Narrow signal tracks. Each row has a different packet length
-      // and phase, so the crawl reads at a grazing camera angle.
-      float lane = floor((p.y + 1.6) * 4.0);
-      float hash = fract(sin(lane * 14.37 + uLayer * 7.3) * 581.93);
-      float travel = fract(0.27 * p.x - uTime * 0.095 + hash);
-      float packet = smoothstep(0.06, 0.12, travel) * (1.0 - smoothstep(0.19 + hash * 0.24, 0.50, travel));
-      float rowDist = (fract((p.y + 1.6) * 4.0) - 0.5) * 0.25;
-      marking += stroke(rowDist, 0.005, fwidth(p.y)) * packet * (0.65 + 0.20 * hash);
-      scanTint = mix(indigo, mint, step(0.5, uLayer) * 0.90);
-    } else if (uLayer < 2.5) {
-      marking += grid(p * 2.0) * 0.30 * smoothstep(0.12, 0.45, border);
-    } else if (uLayer < 3.5) {
-      scanTint = mix(aurora, ember, smoothstep(-1.3, 1.65, p.x));
-    } else {
-      float lens = 0.61 + 0.97 * fract(uTime * 0.085);
-      marking += 0.65 * stroke(radius - lens, 0.009, radialPixel) * smoothstep(0.1, 0.8, border);
-      marking += 0.55 * exp(-2.2 * radius) * smoothstep(0.78, 0.97, uProgress);
-    }
-    float engraving = (trace + marking) * face;
-    float bevel = max(edge, (1.0 - face) * (0.40 + 0.60 * fresnel));
-    float rim = bevel * (0.64 + 0.56 * fresnel);
-    float shaftReflection = exp(-1.9 * abs(p.y + p.x * 0.48 - 0.55));
-    float innerReflection = exp(-12.0 * abs(border - 0.046));
-    float glare = shaftReflection * (0.072 + 0.34 * innerReflection);
+    #ifdef LITE_GLASS
+      if (face > 0.05) {
+        marking += 0.38 * stroke(radius - 0.31, 0.006, pixel) * step(0.5, uLayer);
+        if (uLayer < 1.5) {
+          float lane = floor((p.y + 1.6) * 4.0);
+          float hash = fract(sin(lane * 14.37 + uLayer * 7.3) * 581.93);
+          float travel = fract(0.27 * p.x - uTime * 0.095 + hash);
+          float packet = smoothstep(0.06, 0.12, travel) * (1.0 - smoothstep(0.19 + hash * 0.24, 0.50, travel));
+          float rowDist = (fract((p.y + 1.6) * 4.0) - 0.5) * 0.25;
+          marking += stroke(rowDist, 0.005, pixel) * packet * (0.65 + 0.20 * hash);
+          scanTint = mix(indigo, mint, step(0.5, uLayer) * 0.90);
+        } else if (uLayer < 2.5) {
+          marking += grid(p * 2.0) * 0.30 * smoothstep(0.12, 0.45, border);
+        } else if (uLayer < 3.5) {
+          scanTint = mix(aurora, ember, smoothstep(-1.3, 1.65, p.x));
+        } else {
+          float lens = 0.61 + 0.97 * fract(uTime * 0.085);
+          marking += 0.65 * stroke(radius - lens, 0.009, pixel) * smoothstep(0.1, 0.8, border);
+          marking += 0.55 * exp(-2.2 * radius) * smoothstep(0.78, 0.97, uProgress);
+        }
+      }
+      float engraving = (trace + marking) * face;
+      float bevel = max(edge, (1.0 - face) * (0.40 + 0.60 * fresnel));
+      float rim = bevel * (0.64 + 0.56 * fresnel);
+      float shaftReflection = max(0.0, 1.0 - abs(p.y + p.x * 0.48 - 0.55) * 0.65);
+      shaftReflection *= shaftReflection;
+      float innerReflection = max(0.0, 1.0 - abs(border - 0.046) * 5.5);
+      float glare = shaftReflection * (0.072 + 0.34 * innerReflection * innerReflection);
+    #else
+      float radialPixel = fwidth(radius);
+      // Beam aperture ring; the Perceive plate carries the page wireframe instead.
+      marking += 0.38 * stroke(radius - 0.31, 0.006, radialPixel) * step(0.5, uLayer);
+      if (uLayer < 1.5) {
+        // Narrow signal tracks. Each row has a different packet length
+        // and phase, so the crawl reads at a grazing camera angle.
+        float lane = floor((p.y + 1.6) * 4.0);
+        float hash = fract(sin(lane * 14.37 + uLayer * 7.3) * 581.93);
+        float travel = fract(0.27 * p.x - uTime * 0.095 + hash);
+        float packet = smoothstep(0.06, 0.12, travel) * (1.0 - smoothstep(0.19 + hash * 0.24, 0.50, travel));
+        float rowDist = (fract((p.y + 1.6) * 4.0) - 0.5) * 0.25;
+        marking += stroke(rowDist, 0.005, fwidth(p.y)) * packet * (0.65 + 0.20 * hash);
+        scanTint = mix(indigo, mint, step(0.5, uLayer) * 0.90);
+      } else if (uLayer < 2.5) {
+        marking += grid(p * 2.0) * 0.30 * smoothstep(0.12, 0.45, border);
+      } else if (uLayer < 3.5) {
+        scanTint = mix(aurora, ember, smoothstep(-1.3, 1.65, p.x));
+      } else {
+        float lens = 0.61 + 0.97 * fract(uTime * 0.085);
+        marking += 0.65 * stroke(radius - lens, 0.009, radialPixel) * smoothstep(0.1, 0.8, border);
+        marking += 0.55 * exp(-2.2 * radius) * smoothstep(0.78, 0.97, uProgress);
+      }
+      float engraving = (trace + marking) * face;
+      float bevel = max(edge, (1.0 - face) * (0.40 + 0.60 * fresnel));
+      float rim = bevel * (0.64 + 0.56 * fresnel);
+      float shaftReflection = exp(-1.9 * abs(p.y + p.x * 0.48 - 0.55));
+      float innerReflection = exp(-12.0 * abs(border - 0.046));
+      float glare = shaftReflection * (0.072 + 0.34 * innerReflection);
+    #endif
     vec3 glass = mix(vec3(0.004, 0.006, 0.014), uTint, 0.10 + 0.18 * fresnel + glare);
     glass += uTint * (engraving * 0.85 + rim * 1.4);
     glass += scanTint * (wave * focusAmount * face * 0.92);
