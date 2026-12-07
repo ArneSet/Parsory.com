@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { KIT_STATION_Y } from "@/components/story/choreography";
+import { OBSIDIAN_SURFACE } from "./expeditionAtmosphere";
 
 /*
  * The open stage of Movement II: a luminous obsidian floor under the hosted
@@ -8,9 +10,8 @@ import * as THREE from "three";
  *   Atmosphere   one screen-space pass anchored to the projected horizon: a
  *                hairline with a low haze, plus the break's flare around the
  *                beam. Costs nothing while both are off (the mesh is hidden).
- *   Floor        an analytic grid that fades with distance, a pool of light
- *                under the live surface, and slow rings that leave it once it
- *                is live.
+ *   Floor        brushed slate catches the storefront and core in separate
+ *                pools. Slow pressure rings travel through their reflections.
  *
  * Colours are scene-linear; three converts the result to the output space.
  */
@@ -50,23 +51,31 @@ export const ATMOSPHERE_FRAGMENT = /* glsl */ `
   varying vec2 vNdc;
 
   ${PALETTE}
+  ${OBSIDIAN_SURFACE}
 
   void main() {
     // Horizon-relative height (1 = half the viewport) and distance from the beam (same unit).
     float y = vNdc.y - uHorizonY;
     float x = (vNdc.x - uBeamX) * uAspect;
 
-    /* The horizon: one hairline, warm where the beam meets it, and a low haze above it. */
-    float lateral = 1.0 - smoothstep(0.5, 2.4, abs(x));
-    // It dies out before the frame's edges, so it never strikes through the act rail standing there.
-    lateral *= 1.0 - smoothstep(0.66, 0.9, abs(vNdc.x));
-    float line = exp(-pow(y / uPixel, 2.0) * 0.5);
-    vec3 lineTint = mix(mix(INDIGO, MIST, 0.5), mix(EMBER, GOLD, 0.3), exp(-abs(x) * 1.6) * (0.35 + 0.65 * uWarmth));
-    vec3 light = lineTint * line * (0.03 + 0.47 * lateral);
-    float haze = exp(-max(y, 0.0) * 7.5) * step(0.0, y);
-    float under = exp(min(y, 0.0) * 26.0) * (1.0 - step(0.0, y));
-    light += mix(INDIGO, EMBER, 0.55 * uWarmth * exp(-abs(x) * 1.2)) * (haze * 0.05 + under * 0.03) * lateral;
-    light *= uStage;
+    float wings = smoothstep(-0.88, -0.24, vNdc.x) * (1.0 - smoothstep(0.66, 0.86, vNdc.x));
+    float lateral = exp(-x * x * 0.85) * wings;
+    float line = exp(-pow(abs(y) / uPixel, 2.0) * 0.5);
+    vec3 horizonTint = mix(mix(INDIGO, MIST, 0.34), mix(EMBER, GOLD, 0.32), exp(-abs(x) * 1.6) * (0.35 + 0.65 * uWarmth));
+    vec2 sky = vec2(x, y);
+    float farRidge = ridgeSilhouette(sky + vec2(0.46, -0.008), 8.0, uPixel);
+    float nearRidge = ridgeSilhouette(sky * vec2(1.0, 0.76), 3.7, uPixel);
+    float relief = smoothstep(0.10, 0.55, abs(x));
+    float transmission = (1.0 - 0.34 * farRidge * relief) * (1.0 - 0.62 * nearRidge * relief);
+    float shelf = y - 0.15 - 0.035 * sin(x * 3.0);
+    float strata = exp(-shelf * shelf * 82.0) * exp(-x * x * 0.9);
+    float haze = exp(-abs(y) * mix(23.0, 6.8, smoothstep(-0.015, 0.015, y)));
+    // At the blueprint station the eye is already in the haze. The horizon line
+    // itself arrives with the hosted surface on the original stage clock.
+    float descent = 1.0 - smoothstep(2.0, 7.0, cameraPosition.y - (${KIT_STATION_Y.toFixed(1)}));
+    vec3 light = mix(INDIGO, horizonTint, 0.46) * (0.038 * haze + 0.012 * strata) * transmission * max(uStage, 0.42 * descent);
+    light += horizonTint * line * 0.32 * mix(0.45, 1.0, transmission) * uStage;
+    light *= lateral;
 
     /* The break: a tight shaft of light around the beam, a white-hot filament and an anamorphic streak. */
     float shaft = exp(-x * x * 15.0);
@@ -101,11 +110,13 @@ export function createAtmosphereUniforms() {
 
 export const FLOOR_VERTEX = /* glsl */ `
   varying vec3 vWorld;
+  varying vec3 vClip;
 
   void main() {
     vec4 world = modelMatrix * vec4(position, 1.0);
     vWorld = world.xyz;
     gl_Position = projectionMatrix * viewMatrix * world;
+    vClip = gl_Position.xyw;
   }
 `;
 
@@ -116,40 +127,45 @@ export const FLOOR_FRAGMENT = /* glsl */ `
   uniform vec2 uStorefront;
 
   varying vec3 vWorld;
+  varying vec3 vClip;
 
   ${PALETTE}
-
-  // Anti-aliased grid coverage; fades out where the lines get denser than the pixel grid.
-  float gridLines(vec2 g) {
-    vec2 d = max(fwidth(g), vec2(1e-4));
-    vec2 dist = abs(fract(g - 0.5) - 0.5) / d;
-    float lines = 1.0 - min(min(dist.x, dist.y), 1.0);
-    return lines * (1.0 - smoothstep(0.22, 0.7, max(d.x, d.y)));
-  }
+  ${OBSIDIAN_SURFACE}
 
   void main() {
     vec2 g = vWorld.xz;
-    float radial = length(g);
+    vec2 ndc = vClip.xy / vClip.z;
+    float margins = (1.0 - smoothstep(0.63, 0.92, abs(ndc.x))) * smoothstep(-0.96, -0.46, ndc.y);
     float distanceToEye = length(vWorld - cameraPosition);
-    float fog = exp(-pow(distanceToEye * 0.03, 2.0));
-
-    vec3 light = MIST * (gridLines(g * 0.5) * 0.018 + gridLines(g * 0.125) * 0.034);
-
-    // A pool of light under the hosted surface, and a cooler, fainter one under the storefront.
+    float fog = exp(-distanceToEye * 0.038);
+    float polish = brushedObsidian(g);
     vec2 fromSurface = g - vec2(0.0, 0.4);
-    float pool = exp(-dot(fromSurface, fromSurface) * 0.16);
     vec2 fromStore = g - uStorefront;
-    float storePool = exp(-dot(fromStore, fromStore) * 0.4);
-    light += mix(EMBER, GOLD, 0.25) * pool * (0.02 + 0.2 * uLive);
-    light += mix(INDIGO, MIST, 0.3) * storePool * 0.035;
+    float pool = exp(-dot(fromSurface * vec2(0.34, 0.085), fromSurface));
+    float storePool = exp(-dot(fromStore * vec2(0.60, 0.16), fromStore));
+    vec3 ember = mix(EMBER, GOLD, 0.21);
+    vec3 light = ember * pool * (0.018 + 0.16 * uLive) * polish;
+    light += mix(INDIGO, MIST, 0.17) * storePool * (0.024 + 0.048 * polish);
+    float grazing = 1.0 - clamp((cameraPosition.y - vWorld.y) / max(distanceToEye, 0.01), 0.0, 1.0);
+    float basin = exp(-abs(g.x) / (3.4 + distanceToEye * 0.1)) * (1.0 - smoothstep(38.0, 76.0, length(g)));
+    light += mix(INDIGO, MIST, 0.12) * grazing * basin * polish * 0.032;
+    float glint = exp(-abs(fromSurface.x + 0.12 * sin(g.y * 0.82)) * 2.7 - abs(fromSurface.y) * 0.28);
+    light += GOLD * glint * polish * 0.042 * uLive;
 
-    // Once live, rings leave the surface and thin out across the floor.
-    float wave = fract(radial * 0.42 - uTime * 0.085);
-    float width = max(fwidth(radial * 0.42), 1e-4);
-    float ringLine = 1.0 - smoothstep(width * 0.6, width * 2.2, abs(wave - 0.5));
-    light += mix(EMBER, INDIGO, smoothstep(1.5, 11.0, radial)) * ringLine * exp(-radial * 0.13) * 0.16 * uLive;
+    // Pairs of short survey marks are inset into the stage, on either side of the emitter.
+    float tick = abs(fract(g.y * 0.65 + 0.5) - 0.5);
+    float tickPx = max(fwidth(g.y * 0.65), 0.008);
+    float inlay = (1.0 - smoothstep(0.0, tickPx, tick)) * (1.0 - smoothstep(0.12, 0.26, abs(abs(g.x) - 2.15)));
+    light += MIST * inlay * exp(-g.y * g.y * 0.13) * 0.015;
 
-    gl_FragColor = vec4(light * fog * uStage, 1.0);
+    float radial = length(fromSurface);
+    float cycles = radial * 0.48 - uTime * 0.12;
+    float ringPx = max(fwidth(cycles), 0.008);
+    float ring = 1.0 - smoothstep(0.003, 0.009 + ringPx, abs(fract(cycles) - 0.5));
+    ring *= (1.0 - smoothstep(0.09, 0.4, ringPx)) * smoothstep(0.18, 0.62, radial) * exp(-radial * 0.34);
+    light += mix(ember, INDIGO, smoothstep(1.0, 6.5, radial)) * ring * (0.03 + 0.065 * polish) * uLive;
+
+    gl_FragColor = vec4(light * fog * margins * uStage, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }

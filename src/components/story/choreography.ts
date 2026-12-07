@@ -225,7 +225,7 @@ export const STAGE_FLOOR_Y = DEPLOY_STATION_Y - 1.9;
  */
 export function stationYFromProgress(progress: number): number {
   const toKit = smootherstep((progress - 0.602) / 0.07);
-  const toDeploy = smootherstep((progress - 0.745) / 0.06);
+  const toDeploy = smootherstep((progress - 0.744) / 0.068);
   return KIT_STATION_Y * toKit + (DEPLOY_STATION_Y - KIT_STATION_Y) * toDeploy;
 }
 
@@ -235,35 +235,39 @@ export function stationYFromProgress(progress: number): number {
  * sweeping past the copy on the way down.
  */
 export function kitPrintFromProgress(progress: number): number {
-  return ramp(progress, 0.656, 0.69);
+  return ramp(progress, 0.654, 0.68);
 }
 
-/** Progress at which the first verified file leaves the kit. */
+/** Scroll window for the pure scroll-scrubbed SHA-256 verification sweep. */
+export const KIT_VERIFY_START = 0.68;
+export const KIT_VERIFY_END = 0.732;
+
+/** Progress window over which the verified files fold into the beam and ride it into the core. */
 export const KIT_DROP_START = 0.738;
+export const KIT_DROP_END = 0.808;
 
 /**
- * 0..1: the verified files fold into the beam and ride it down toward the
- * hosted surface. They leave just ahead of the camera, which follows them.
- */
-export function kitDropFromProgress(progress: number): number {
-  return ramp(progress, KIT_DROP_START, 0.776);
-}
-
-/**
- * 0..1: the checksum pass plays in time (STAGE_CUES.kitVerify), but scrolling
- * on completes it, so no file leaves the kit unverified however fast the
- * reader moves.
+ * 0..1: pure scroll-scrubbed SHA-256 verification pass across all ten kit
+ * files (linear so every file gets an equal share of scroll travel; no timer).
  */
 export function kitVerifiedFromProgress(progress: number): number {
-  return ramp(progress, 0.712, KIT_DROP_START);
+  return clamp01((progress - KIT_VERIFY_START) / (KIT_VERIFY_END - KIT_VERIFY_START));
+}
+
+/**
+ * 0..1: the verified files fold into the beam and ride it smoothly alongside
+ * the descending camera all the way into the hosted MCP core on the floor.
+ */
+export function kitDropFromProgress(progress: number): number {
+  return ramp(progress, KIT_DROP_START, KIT_DROP_END);
 }
 
 /**
  * 0..1: the hosted core, still dormant, shows at the foot of the beam as the
- * camera starts down toward it. The rest of the set arrives around it.
+ * first verified files descend toward it. The rest of the set arrives around it.
  */
 export function coreWakeFromProgress(progress: number): number {
-  return ramp(progress, 0.756, 0.78);
+  return ramp(progress, 0.768, 0.798);
 }
 
 /**
@@ -272,7 +276,7 @@ export function coreWakeFromProgress(progress: number): number {
  * floor, for the same reason the kit does.
  */
 export function surfaceArriveFromProgress(progress: number): number {
-  return ramp(progress, 0.788, 0.812);
+  return ramp(progress, 0.796, 0.818);
 }
 
 /**
@@ -281,7 +285,7 @@ export function surfaceArriveFromProgress(progress: number): number {
  * enough for it to sit above the copy.
  */
 export function horizonFromProgress(progress: number): number {
-  return ramp(progress, 0.79, 0.82);
+  return ramp(progress, 0.798, 0.822);
 }
 
 /**
@@ -289,10 +293,8 @@ export function horizonFromProgress(progress: number): number {
  * window and resets when it leaves, so it replays on every visit.
  */
 export const STAGE_CUES = {
-  /** The SHA-256 pass runs across the kit once every file has printed; the files stay verified as they leave. */
-  kitVerify: [0.686, 0.81],
-  /** One click: the hosted MCP core ignites and stays live. */
-  ignite: [0.8, 1.01],
+  /** One click: the hosted MCP core ignites as the last kit files arrive and stays live. */
+  ignite: [0.806, 1.01],
   /** The optical HUD comes into focus as act 08 takes over. */
   ambient: [0.8875, 1.01],
 } as const satisfies Record<string, readonly [from: number, to: number]>;

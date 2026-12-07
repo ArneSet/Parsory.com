@@ -85,16 +85,16 @@ import {
  *   08 Ambient   the optical pane: the verified buyer card as a virtual
  *                image, projected from the endpoint plaque on the floor
  *
- * What the scroll scrubs is where things are (the files materialising, the
- * set coming into view). What plays in time, once per visit, is each act's
- * performance: the checksum pass, the ignition, the pane coming into focus.
+ * What the scroll scrubs is where things are AND the act-06 checksum pass
+ * (files materialising, turning Signal Mint file by file as you scroll, and
+ * riding the beam down with the camera). What plays in time, once per visit,
+ * are the ignition pulse and the optical pane coming into focus.
  */
 
 const MIST = "#E6E9F5";
 const EMBER = "#FF8A3D";
 
 /** Seconds of each timed performance. */
-const VERIFY_SECONDS = 2.6;
 const IGNITE_SECONDS = 1.6;
 const FINALE_SECONDS = 1.15;
 const EXIT_SECONDS = 0.16;
@@ -368,7 +368,7 @@ export function createDeploymentStage(isMobile: boolean) {
   void Promise.all(finaleFontLoads(resolveCanvasFonts()).map((face) => document.fonts.load(face))).then(paint, () => undefined);
 
   /** Timed performances, each 0..1. `doors` is the act-07 set, which steps back for the pane. */
-  const cues = { verify: 0, ignite: 0, pane: 0, doors: 1 };
+  const cues = { ignite: 0, pane: 0, doors: 1 };
   const ahead = new THREE.Vector3();
   const camUp = new THREE.Vector3();
   const camRight = new THREE.Vector3();
@@ -403,21 +403,16 @@ export function createDeploymentStage(isMobile: boolean) {
   }
 
   function updateKit(frame: StageFrame) {
-    const { progress, time, delta } = frame;
+    const { progress, time } = frame;
     const print = kitPrintFromProgress(progress);
     const drop = kitDropFromProgress(progress);
-    // The checksum pass plays in time; scrolling on completes it, so no file leaves unverified.
-    const verifying = inCue(progress, STAGE_CUES.kitVerify);
-    cues.verify = Math.max(
-      advance(cues.verify, verifying, delta, VERIFY_SECONDS, 0.3),
-      verifying ? kitVerifiedFromProgress(progress) : 0,
-    );
     kit.visible = print > 0.001 && drop < 0.999;
     if (!kit.visible) return;
     kitUniforms.uTime.value = time;
     kitUniforms.uPrint.value = print;
     kitUniforms.uDrop.value = drop;
-    kitUniforms.uVerify.value = cues.verify;
+    // Pure scroll-scrubbed SHA-256 verification: advances and rewinds strictly with scroll.
+    kitUniforms.uVerify.value = kitVerifiedFromProgress(progress);
     kitUniforms.uFloat.value = kitFloatY(time);
   }
 

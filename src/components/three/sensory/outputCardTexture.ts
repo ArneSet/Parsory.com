@@ -285,49 +285,60 @@ export function paintPlaque(texture: THREE.CanvasTexture, fonts: CanvasFonts): v
   ctx.clearRect(0, 0, w, h);
 
   ctx.beginPath();
-  ctx.roundRect(3, 3, w - 6, h - 6, (h - 6) / 2);
-  ctx.fillStyle = "rgba(8, 8, 13, 0.94)";
+  ctx.roundRect(2.5, 2.5, w - 5, h - 5, 16);
+  ctx.fillStyle = "rgba(8, 8, 14, 0.90)";
   ctx.fill();
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = "rgba(255, 138, 61, 0.55)";
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = "rgba(230, 233, 245, 0.28)";
   ctx.stroke();
+  const bevel = ctx.createLinearGradient(18, 0, w - 18, 0);
+  bevel.addColorStop(0, "rgba(255, 138, 61, 0.72)");
+  bevel.addColorStop(0.42, "rgba(230, 233, 245, 0.48)");
+  bevel.addColorStop(1, "rgba(230, 233, 245, 0)");
+  ctx.fillStyle = bevel;
+  ctx.fillRect(18, 2, w - 36, 1);
 
-  const base = h / 2 + 20;
-  const size = 56;
-  ctx.textBaseline = "alphabetic";
+  const mid = h / 2;
+  ctx.textBaseline = "middle";
+  const baseline = mid + 2;
 
-  ctx.font = `600 ${size}px ${fonts.mono}`;
-  const methodWidth = ctx.measureText(SURFACE_ENDPOINT.method).width;
-  let x = 44;
+  setTracking(ctx, 2);
+  ctx.font = `500 48px ${fonts.mono}`;
+  const methodWidth = ctx.measureText(SURFACE_ENDPOINT.method).width + 36;
   ctx.beginPath();
-  ctx.roundRect(x, h / 2 - 38, methodWidth + 40, 76, 16);
-  ctx.fillStyle = "rgba(255, 138, 61, 0.16)";
+  ctx.roundRect(32, mid - 36, methodWidth, 72, 4);
+  ctx.fillStyle = "rgba(255, 138, 61, 0.10)";
   ctx.fill();
   ctx.fillStyle = INK.emberInk;
-  ctx.fillText(SURFACE_ENDPOINT.method, x + 20, base);
-  x += methodWidth + 40 + 30;
+  ctx.fillRect(32, mid - 28, 3, 56);
+  ctx.fillText(SURFACE_ENDPOINT.method, 50, baseline);
 
+  setTracking(ctx, 0.6);
+  ctx.font = `500 62px ${fonts.mono}`;
   ctx.fillStyle = INK.strong;
-  ctx.fillText(SURFACE_ENDPOINT.path, x, base);
+  ctx.fillText(SURFACE_ENDPOINT.path, 32 + methodWidth + 36, baseline);
 
   const tools = `${SURFACE_ENDPOINT.tools.length} tools`;
-  ctx.font = `500 ${size}px ${fonts.mono}`;
-  const toolsWidth = ctx.measureText(tools).width;
-  let right = w - 54;
+  ctx.font = `500 52px ${fonts.mono}`;
+  const toolsX = w - 38 - ctx.measureText(tools).width;
   ctx.fillStyle = INK.graphite;
-  ctx.fillText(tools, right - toolsWidth, base);
-  right -= toolsWidth + 46;
+  ctx.fillText(tools, toolsX, baseline);
 
-  ctx.fillStyle = "rgba(230, 233, 245, 0.16)";
-  ctx.fillRect(right + 21, h / 2 - 26, 2, 52);
-
-  ctx.font = `600 ${size}px ${fonts.mono}`;
-  const statusWidth = ctx.measureText(SURFACE_ENDPOINT.status).width;
-  ctx.fillStyle = INK.mint;
-  ctx.fillText(SURFACE_ENDPOINT.status, right - statusWidth, base);
+  setTracking(ctx, 2);
+  const statusX = toolsX - 28 - ctx.measureText(SURFACE_ENDPOINT.status).width;
+  ctx.fillStyle = "rgba(230, 233, 245, 0.28)";
+  ctx.fillRect(Math.round(statusX - 64), mid - 30, 1, 60);
   ctx.beginPath();
-  ctx.arc(right - statusWidth - 30, h / 2, 11, 0, Math.PI * 2);
+  ctx.arc(statusX - 27, mid, 12, 0, Math.PI * 2);
+  ctx.strokeStyle = "rgba(52, 211, 153, 0.42)";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = INK.mint;
+  ctx.beginPath();
+  ctx.arc(statusX - 27, mid, 6, 0, Math.PI * 2);
   ctx.fill();
+  ctx.fillText(SURFACE_ENDPOINT.status, statusX, baseline);
+  setTracking(ctx, 0);
 
   texture.needsUpdate = true;
 }

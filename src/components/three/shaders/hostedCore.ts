@@ -135,6 +135,7 @@ export const DOOR_FRAGMENT = /* glsl */ `
   uniform float uTime;
   uniform float uDraw;
   uniform float uLevel;
+  uniform float uPad;
   uniform vec2 uSize;
 
   varying vec2 vP;
@@ -158,7 +159,7 @@ export const DOOR_FRAGMENT = /* glsl */ `
 
     float outer = 1.0 - smoothstep(aa * 0.7, aa * 2.0, abs(d + aa));
     float inner = (1.0 - smoothstep(aa * 0.5, aa * 1.8, abs(d + 0.07))) * inside;
-    float glow = exp(-abs(d) * 16.0);
+    float glow = exp(-abs(d) * 16.0) * (1.0 - smoothstep(0.38, 0.96, d / uPad));
     vec3 tint = mix(EMBER, INDIGO, smoothstep(-0.2, 0.9, climb));
 
     // Light spills in through the opening: warm at the threshold, thinning upward.
