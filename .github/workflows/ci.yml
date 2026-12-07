@@ -81,7 +81,7 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Verify ARM64 Web Image Build
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./Dockerfile
@@ -91,7 +91,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=parsory-web-arm64
 
       - name: Verify ARM64 Playwright Worker Image Build
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./Dockerfile.worker

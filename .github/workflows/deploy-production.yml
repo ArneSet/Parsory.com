@@ -48,7 +48,7 @@ jobs:
 
       - name: Build and push multi-arch web image
         id: web
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./Dockerfile
@@ -62,7 +62,7 @@ jobs:
 
       - name: Build and push multi-arch Playwright worker image
         id: worker
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./Dockerfile.worker
