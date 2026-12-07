@@ -172,17 +172,20 @@ export function RoadmapExperience() {
   const railFillRef = useRef<HTMLSpanElement>(null);
   const barFillRef = useRef<HTMLSpanElement>(null);
   const progressRef = useRef(0);
+  const sampleProgressRef = useRef<(() => number) | null>(null);
   const frameRef = useRef<StageFrame | null>(null);
   /** Reader-clock progress of the last scroll update. */
   const readerRef = useRef(0);
   const shownRef = useRef({ stop: INTRO_STOP, beats: 0 });
   const navPxRef = useRef(56);
   const lastCopyTopRef = useRef<number | null>(null);
+  const lastBarFilledRef = useRef(-1);
   const measureRafRef = useRef(0);
   /** Stop a rail jump is travelling to: its copy holds until the scroll arrives. */
   const jumpRef = useRef<{ stop: number; timer: number } | null>(null);
   const [view, setView] = useState({ stop: INTRO_STOP, beats: 0 });
   const [isVisible, setIsVisible] = useState(true);
+  const [showFallback, setShowFallback] = useState(false);
   const stacked = useMediaQuery(STACKED_QUERY);
   const touch = useMediaQuery(MOBILE_QUERY);
   const reducedMotion = useMediaQuery(REDUCED_MOTION_QUERY);
@@ -215,6 +218,89 @@ export function RoadmapExperience() {
   useEffect(() => {
     const runway = runwayRef.current;
     if (!runway) return;
+
+    // Any scroll input of the reader's own ends a rail jump's hold at once.
+    const takeOver = () => {
+      if (!jumpRef.current) return;
+      releaseJump();
+      showReader();
+    };
+    const takeOverByKey = (event: KeyboardEvent) => {
+      if (SCROLL_KEYS.has(event.key)) takeOver();
+    };
+    window.addEventListener("wheel", takeOver, { passive: true });
+    window.addEventListener("touchstart", takeOver, { passive: true });
+    window.addEventListener("keydown", takeOverByKey);
+
+    // Touch / mobile: sample window.scrollY directly on the WebGL vsync (single rAF loop, zero
+    // GSAP ticker drift or scroll-event lag), and use one passive listener for beat thresholds.
+    if (touch) {
+      let disposed = false;
+      let scrollRaf = 0;
+      const metrics = { start: 0, span: 1, width: 0 };
+      const updateMetrics = () => {
+        const rect = runway.getBoundingClientRect();
+        metrics.start = rect.top + window.scrollY;
+        metrics.span = Math.max(runway.offsetHeight - window.innerHeight, 1);
+        metrics.width = window.innerWidth;
+      };
+      const readProgress = () => clamp01((window.scrollY - metrics.start) / metrics.span);
+      const syncReader = () => {
+        const progress = readProgress();
+        progressRef.current = progress;
+        readerRef.current = progress;
+        const filled = COUNT > 1 ? railPositionFromProgress(TIMELINE, progress) / (COUNT - 1) : 0;
+        if (barFillRef.current && Math.abs(filled - lastBarFilledRef.current) >= 0.002) {
+          lastBarFilledRef.current = filled;
+          barFillRef.current.style.transform = `scaleX(${filled.toFixed(4)})`;
+        }
+        const jump = jumpRef.current;
+        if (jump) {
+          if (stopFromProgress(TIMELINE, progress) !== jump.stop) return;
+          releaseJump();
+        }
+        showReader();
+      };
+      const onScroll = () => {
+        if (scrollRaf) return;
+        scrollRaf = requestAnimationFrame(() => {
+          scrollRaf = 0;
+          syncReader();
+        });
+      };
+      const onResize = () => {
+        if (Math.abs(window.innerWidth - metrics.width) > 1) {
+          updateMetrics();
+          syncReader();
+        }
+      };
+
+      updateMetrics();
+      sampleProgressRef.current = readProgress;
+      syncReader();
+      window.addEventListener("scroll", onScroll, { passive: true });
+      window.addEventListener("resize", onResize, { passive: true });
+      void document.fonts.ready.then(() => {
+        if (!disposed) {
+          updateMetrics();
+          syncReader();
+        }
+      });
+
+      return () => {
+        disposed = true;
+        sampleProgressRef.current = null;
+        if (scrollRaf) cancelAnimationFrame(scrollRaf);
+        window.removeEventListener("scroll", onScroll);
+        window.removeEventListener("resize", onResize);
+        window.removeEventListener("wheel", takeOver);
+        window.removeEventListener("touchstart", takeOver);
+        window.removeEventListener("keydown", takeOverByKey);
+        releaseJump();
+      };
+    }
+
+    sampleProgressRef.current = null;
     gsap.registerPlugin(ScrollTrigger);
     ScrollTrigger.config({ ignoreMobileResize: true });
 
@@ -223,7 +309,10 @@ export function RoadmapExperience() {
       // The fill meets each tick exactly where a jump to that milestone lands.
       const filled = COUNT > 1 ? railPositionFromProgress(TIMELINE, value) / (COUNT - 1) : 0;
       if (railFillRef.current) railFillRef.current.style.transform = `scaleY(${filled.toFixed(4)})`;
-      if (barFillRef.current) barFillRef.current.style.transform = `scaleX(${filled.toFixed(4)})`;
+      if (barFillRef.current && Math.abs(filled - lastBarFilledRef.current) >= 0.002) {
+        lastBarFilledRef.current = filled;
+        barFillRef.current.style.transform = `scaleX(${filled.toFixed(4)})`;
+      }
     };
 
     const applyReader = (trigger: ScrollTrigger) => {
@@ -250,7 +339,7 @@ export function RoadmapExperience() {
           trigger: runway,
           start: "top top",
           end: "bottom bottom",
-          scrub: reducedMotion || touch ? true : SCRUB_SECONDS,
+          scrub: reducedMotion ? true : SCRUB_SECONDS,
           onUpdate: applyReader,
           // Refreshes reposition the tween with callbacks suppressed: re-sync.
           onRefresh: (trigger) => {
@@ -260,19 +349,6 @@ export function RoadmapExperience() {
         },
       });
     }, runway);
-
-    // Any scroll input of the reader's own ends a rail jump's hold at once.
-    const takeOver = () => {
-      if (!jumpRef.current) return;
-      releaseJump();
-      showReader();
-    };
-    const takeOverByKey = (event: KeyboardEvent) => {
-      if (SCROLL_KEYS.has(event.key)) takeOver();
-    };
-    window.addEventListener("wheel", takeOver, { passive: true });
-    window.addEventListener("touchstart", takeOver, { passive: true });
-    window.addEventListener("keydown", takeOverByKey);
 
     // Webfonts can still move the layout after mount.
     let disposed = false;
@@ -322,9 +398,10 @@ export function RoadmapExperience() {
     const nav = navPxRef.current;
     let frame: StageFrame;
     if (window.matchMedia(STACKED_QUERY).matches) {
-      // Chapters share one cell and sit on its floor: the one in play may be shorter than the cell.
+      // Reserve a stable height per milestone so expanding one deliverable bullet never bounces the 3D lens.
       const active = cell.querySelector<HTMLElement>('[data-active="true"]');
-      const copyTop = copy.bottom - bounds.top - (active?.offsetHeight ?? copy.height);
+      const reservedHeight = Math.min(copy.height, (active?.offsetHeight ?? copy.height) + 16);
+      const copyTop = copy.bottom - bounds.top - reservedHeight;
       const roundedCopyTop = Math.round(copyTop);
       if (lastCopyTopRef.current !== roundedCopyTop) {
         lastCopyTopRef.current = roundedCopyTop;
@@ -350,9 +427,10 @@ export function RoadmapExperience() {
     });
   }, [measure]);
 
+  // Only re-frame on chapter transitions or layout swaps — never on individual deliverable beats.
   useEffect(() => {
     scheduleMeasure();
-  }, [scheduleMeasure, view, stacked]);
+  }, [scheduleMeasure, view.stop, stacked]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -365,12 +443,13 @@ export function RoadmapExperience() {
       scheduleMeasure();
     });
     observer.observe(stage);
-    observer.observe(cell);
+    // On stacked mobile, line-clamp toggles change cell height on every bullet: keep the lens locked to stage size.
+    if (!stacked) observer.observe(cell);
     return () => {
       if (measureRafRef.current) cancelAnimationFrame(measureRafRef.current);
       observer.disconnect();
     };
-  }, [measure, refreshNavMetrics, scheduleMeasure]);
+  }, [measure, refreshNavMetrics, scheduleMeasure, stacked]);
 
   /**
    * Frames a stop inside the pinned stage. The copy and the rail switch on
@@ -445,12 +524,18 @@ export function RoadmapExperience() {
             phases={ROADMAP_PHASES}
             timeline={TIMELINE}
             progressRef={progressRef}
+            sampleProgressRef={sampleProgressRef}
             frameRef={frameRef}
             isVisible={isVisible}
             lite={touch}
             stacked={stacked}
-            fallback={<RoadmapFallbackArt stop={stop} shown={beats} />}
+            onFallbackChange={setShowFallback}
           />
+          {showFallback && (
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+              <RoadmapFallbackArt stop={stop} shown={beats} />
+            </div>
+          )}
 
           {/* Stacked legibility: the plain darkens under the copy, from just above the chapter in play. */}
           <div

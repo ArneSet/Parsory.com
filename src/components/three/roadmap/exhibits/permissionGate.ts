@@ -65,6 +65,7 @@ const IRIS_FRAGMENT = /* glsl */ `
   void main() {
     float r = length(vP);
     float px = max(fwidth(vP.x) + fwidth(vP.y), 1e-4) * 0.7;
+    if (r > uReach) discard;
     float arrived = since(-0.9, 0.5);
     float open = max(easeInOut(since(${OPEN_AT.toFixed(3)}, 0.5)), uLive);
 

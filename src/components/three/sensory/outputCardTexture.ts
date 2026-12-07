@@ -94,22 +94,26 @@ export function finaleFontLoads(fonts: CanvasFonts): string[] {
   ];
 }
 
-function canvasTexture(width: number, height: number): THREE.CanvasTexture {
+function canvasTexture(width: number, height: number, lite = false): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
+  texture.anisotropy = lite ? 1 : 8;
+  if (lite) {
+    texture.generateMipmaps = false;
+    texture.minFilter = THREE.LinearFilter;
+  }
   return texture;
 }
 
-export function createHudTexture(): THREE.CanvasTexture {
-  return canvasTexture(HUD_WIDTH_PX, HUD_HEIGHT_PX);
+export function createHudTexture(lite = false): THREE.CanvasTexture {
+  return canvasTexture(lite ? HUD_WIDTH_PX / 2 : HUD_WIDTH_PX, lite ? HUD_HEIGHT_PX / 2 : HUD_HEIGHT_PX, lite);
 }
 
-export function createPlaqueTexture(): THREE.CanvasTexture {
-  return canvasTexture(PLAQUE_WIDTH_PX, PLAQUE_HEIGHT_PX);
+export function createPlaqueTexture(lite = false): THREE.CanvasTexture {
+  return canvasTexture(lite ? PLAQUE_WIDTH_PX / 2 : PLAQUE_WIDTH_PX, lite ? PLAQUE_HEIGHT_PX / 2 : PLAQUE_HEIGHT_PX, lite);
 }
 
 /** Tracked text: canvas letter-spacing where the browser has it, plain text otherwise. */
@@ -149,11 +153,12 @@ export interface HudPaintResult {
 export function paintHud(texture: THREE.CanvasTexture, fonts: CanvasFonts, options: HudPaintOptions = {}): HudPaintResult {
   const canvas = texture.image as HTMLCanvasElement;
   const ctx = canvas.getContext("2d");
-  const w = canvas.width;
-  const h = canvas.height;
+  const w = HUD_WIDTH_PX;
+  const h = HUD_HEIGHT_PX;
   const pad = 84;
   let liveDot: readonly [number, number] = [0.9, 0.87];
   if (!ctx) return { liveDot };
+  ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
   ctx.clearRect(0, 0, w, h);
   ctx.textBaseline = "alphabetic";
 
@@ -280,8 +285,9 @@ export function paintPlaque(texture: THREE.CanvasTexture, fonts: CanvasFonts): v
   const canvas = texture.image as HTMLCanvasElement;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
-  const w = canvas.width;
-  const h = canvas.height;
+  const w = PLAQUE_WIDTH_PX;
+  const h = PLAQUE_HEIGHT_PX;
+  ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
   ctx.clearRect(0, 0, w, h);
 
   ctx.beginPath();

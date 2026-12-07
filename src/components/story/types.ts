@@ -13,6 +13,8 @@ export interface PerceptionWebGLSceneProps {
    * `useFrame`, never in render.
    */
   progressRef: MutableRefObject<number>;
+  /** Optional zero-layout scroll sampler for touch devices: reads live window.scrollY on the WebGL vsync. */
+  sampleProgressRef?: MutableRefObject<(() => number) | null>;
   /** True while the runway is on (or about to enter) screen; pause rendering when false. */
   isVisible: boolean;
   /** Narrow or touch layout: lighter scene, no pointer parallax, native scrolling. */

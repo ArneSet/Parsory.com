@@ -132,6 +132,9 @@ export const BLUEPRINT_FRAGMENT = /* glsl */ `
     float sheet = sdRoundBox(p, halfSize, 0.04);
     float fold = (p.x + p.y - (halfSize.x + halfSize.y - EAR)) * 0.70710678;
     float d = max(sheet, fold);
+    #ifdef LITE_STAGE
+      if (d > uPad * uSize.y) discard;
+    #endif
     float inside = fill(d, aa);
 
     float verified = smoothstep(0.82, 1.0, vVerified);
@@ -169,14 +172,22 @@ export const BLUEPRINT_FRAGMENT = /* glsl */ `
     light += tint * tag * 0.95 + MIST * title * 0.62;
 
     /* Content: six lines of varying length, some indented, like source. */
-    float rows = 1e3;
-    for (int row = 0; row < 6; row++) {
-      float k = float(row);
-      float y = top - 0.2 - k * 0.118;
-      float indent = step(0.55, hash(vTab * 5.3 + k * 1.9)) * 0.09;
-      float span = (0.3 + 0.45 * hash(vTab * 7.1 + k * 3.3)) * (uSize.x - 0.24);
-      rows = min(rows, sdSegment(p, vec2(left + indent, y), vec2(left + indent + span, y)) - 0.011);
-    }
+    #ifdef LITE_STAGE
+      float rowIdx = clamp(floor((top - 0.141 - p.y) / 0.118), 0.0, 5.0);
+      float rowY = top - 0.2 - rowIdx * 0.118;
+      float rowIndent = step(0.55, hash(vTab * 5.3 + rowIdx * 1.9)) * 0.09;
+      float rowSpan = (0.3 + 0.45 * hash(vTab * 7.1 + rowIdx * 3.3)) * (uSize.x - 0.24);
+      float rows = sdSegment(p, vec2(left + rowIndent, rowY), vec2(left + rowIndent + rowSpan, rowY)) - 0.011;
+    #else
+      float rows = 1e3;
+      for (int row = 0; row < 6; row++) {
+        float k = float(row);
+        float y = top - 0.2 - k * 0.118;
+        float indent = step(0.55, hash(vTab * 5.3 + k * 1.9)) * 0.09;
+        float span = (0.3 + 0.45 * hash(vTab * 7.1 + k * 3.3)) * (uSize.x - 0.24);
+        rows = min(rows, sdSegment(p, vec2(left + indent, y), vec2(left + indent + span, y)) - 0.011);
+      }
+    #endif
     // The scan line reads the file top to bottom; what it has passed lights up.
     float scanY = mix(halfSize.y, -halfSize.y, vVerified);
     float read = mix(0.34, 0.78, smoothstep(scanY - 0.02, scanY + 0.02, p.y) * step(0.001, vVerified));
@@ -184,14 +195,20 @@ export const BLUEPRINT_FRAGMENT = /* glsl */ `
 
     /* Checksum row: eight digest cells that fill as the file is read, then the mark. */
     float base = -halfSize.y + 0.15;
-    float cells = 0.0;
-    float lit = 0.0;
-    for (int cell = 0; cell < 8; cell++) {
-      float k = float(cell);
-      float box = fill(sdRoundBox(p - vec2(left + 0.012 + k * 0.072, base), vec2(0.022), 0.006), aa);
-      cells += box;
-      lit += box * step((k + 1.0) / 9.0, vVerified);
-    }
+    #ifdef LITE_STAGE
+      float cellIdx = clamp(floor((p.x - (left + 0.012) + 0.036) / 0.072), 0.0, 7.0);
+      float cells = fill(sdRoundBox(p - vec2(left + 0.012 + cellIdx * 0.072, base), vec2(0.022), 0.006), aa);
+      float lit = cells * step((cellIdx + 1.0) / 9.0, vVerified);
+    #else
+      float cells = 0.0;
+      float lit = 0.0;
+      for (int cell = 0; cell < 8; cell++) {
+        float k = float(cell);
+        float box = fill(sdRoundBox(p - vec2(left + 0.012 + k * 0.072, base), vec2(0.022), 0.006), aa);
+        cells += box;
+        lit += box * step((k + 1.0) / 9.0, vVerified);
+      }
+    #endif
     light += mix(EMBER * 0.5, MINT, verified) * cells * 0.3 + MINT * lit * 0.75;
     vec2 m = p - vec2(halfSize.x - 0.2, base);
     float mark = min(sdSegment(m, vec2(-0.05, 0.0), vec2(-0.015, -0.035)), sdSegment(m, vec2(-0.015, -0.035), vec2(0.055, 0.045)));

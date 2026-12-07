@@ -1026,15 +1026,22 @@ export function createProductArtifacts(isMobile: boolean) {
     return { lines, positions, material };
   });
 
-  /* Paint now, then again once the webfont is ready. */
+  /* Paint now, then again once the webfont is ready (re-uploading immediately so scroll frames never stall). */
   let disposed = false;
+  let prewarmedRenderer: THREE.WebGLRenderer | null = null;
   const paint = () => {
     if (disposed) return;
     const fonts = resolveCanvasFonts();
-    views.forEach((view) => paintPill(view.texture, view.layout.def.spec, fonts.mono));
+    views.forEach((view) => {
+      paintPill(view.texture, view.layout.def.spec, fonts.mono);
+      if (prewarmedRenderer) prewarmedRenderer.initTexture(view.texture);
+    });
   };
   paint();
-  void document.fonts.load(`600 30px ${resolveCanvasFonts().mono}`).then(paint, () => undefined);
+  const monoSpec = `600 30px ${resolveCanvasFonts().mono}`;
+  if (typeof document !== "undefined" && !document.fonts?.check(monoSpec)) {
+    void document.fonts.load(monoSpec).then(paint, () => undefined);
+  }
 
   const visibility = Array.from({ length: STORY_ACT_COUNT }, () => 0);
   const wasVisible = Array.from({ length: STORY_ACT_COUNT }, () => false);
@@ -1136,8 +1143,13 @@ export function createProductArtifacts(isMobile: boolean) {
     for (let index = 1; index < STORY_ACT_COUNT; index++) updateLabels(index, frame);
   }
 
+  function bindRenderer(renderer: THREE.WebGLRenderer) {
+    prewarmedRenderer = renderer;
+  }
+
   function dispose() {
     disposed = true;
+    prewarmedRenderer = null;
     for (const texture of textures) texture.dispose();
     for (const view of views) view.material.dispose();
   }
@@ -1157,6 +1169,7 @@ export function createProductArtifacts(isMobile: boolean) {
     overlay,
     /** Every canvas texture, for the renderer to upload ahead of its first use. */
     textures,
+    bindRenderer,
     update,
     dispose,
   };

@@ -107,11 +107,19 @@ const PLANE_VERTEX = /* glsl */ `
   uniform vec2 uHalf;
 
   ${KIT_COMMON}
+  ${BURN}
 
   varying vec2 vP;
   varying float vFade;
 
   void main() {
+    // Once the browser chrome has completely burned away, collapse the quad so zero fragments shade.
+    if (uLevel < 0.002 || uStory > DISSOLVE_AT + DISSOLVE_SPAN + 0.35) {
+      vP = vec2(0.0);
+      vFade = 0.0;
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
+    }
     vec3 local = vec3(position.xy * uHalf, 0.0);
     vec4 mv = modelViewMatrix * vec4(local, 1.0);
     vec4 world = modelMatrix * vec4(local, 1.0);
@@ -199,6 +207,10 @@ const DUST_VERTEX = /* glsl */ `
     gl_PointSize = clamp(uScale * (0.6 + aSeed.y) / depth, 1.0, 4.5);
     vAge = age;
     vFade = smoothstep(0.0, 0.05, age) * (1.0 - smoothstep(0.5, 1.9, age)) * passFade(depth) * uLevel;
+    if (vFade < 0.002) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      gl_PointSize = 0.0;
+    }
   }
 `;
 
@@ -253,6 +265,20 @@ const SURFACE_VERTEX = /* glsl */ `
     // iMeta = (kind, delay, seed, 1 for a surface that was never part of the page). The delay is on a page
     // block's lift; for a surface of the avenue it is the moment of the exit at which it lights up.
     float free = iMeta.w;
+    float shown = mix(since(-0.97, 0.35), smoothstep(iMeta.y, iMeta.y + ${f(IGNITE.span)}, uExit), free);
+    float keptNow = kept(iWhen);
+    if (shown < 0.001 || uLevel * keptNow < 0.002) {
+      vP = vec2(0.0);
+      vAspect = 1.0;
+      vLift = 0.0;
+      vKind = 0.0;
+      vSeed = 0.0;
+      vShown = 0.0;
+      vFade = 0.0;
+      vEye = vec2(0.0);
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
+    }
     float lift = max(easeInOut(since(${f(LIFT.at)} + iMeta.y, ${f(LIFT.span)})), free);
     vec2 size = mix(iHome.zw, iShape.xy, lift);
     vec3 target = iTarget;
@@ -283,10 +309,8 @@ const SURFACE_VERTEX = /* glsl */ `
     vKind = iMeta.x;
     vSeed = iMeta.z;
     vEye = mvCentre.xy / max(-mvCentre.z, 0.5);
-    // The page's blocks arrive with the browser. The avenue belongs to the road beyond the last milestone:
-    // it lights up on the exit's clock, nearest surface first, so it never shows with a milestone still ahead.
-    vShown = mix(since(-0.97, 0.35), smoothstep(iMeta.y, iMeta.y + ${f(IGNITE.span)}, uExit), free);
-    vFade = passFade(depth) * mirrorFade(world.y) * uLevel * kept(iWhen) * haze;
+    vShown = shown;
+    vFade = passFade(depth) * mirrorFade(world.y) * uLevel * keptNow * haze;
     gl_Position = projectionMatrix * mv;
   }
 `;
@@ -340,7 +364,11 @@ const SURFACE_FRAGMENT = /* glsl */ `
 
     // The body: the plain behind it, displaced and split per channel, and a faint warm fill.
     vec2 g = (p + vEye * 1.4) * 2.6 + vSeed * 7.0;
-    vec3 refracted = vec3(gridLines(g + p * 0.05), gridLines(g), gridLines(g - p * 0.05));
+    #ifdef LITE_ROOM
+      vec3 refracted = vec3(gridLines(g));
+    #else
+      vec3 refracted = vec3(gridLines(g + p * 0.05), gridLines(g), gridLines(g - p * 0.05));
+    #endif
     color += refracted * mix(uAccent, MIST, 0.45) * 0.07 * lift * inside;
     color += mix(MIST * 0.02, uAccent * 0.045, lift) * inside * (0.6 + 0.4 * smoothstep(-1.0, 1.0, p.y));
 
@@ -423,6 +451,12 @@ const INTENT_VERTEX = /* glsl */ `
   varying float vFade;
 
   void main() {
+    if (uStory < 0.99 || uLevel < 0.002 || uMirror > 0.5) {
+      vP = vec2(0.0);
+      vFade = 0.0;
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
+    }
     vP = position.xy * uReach;
     vec4 mv = modelViewMatrix * vec4(vP.x, uFloorY + 0.02, -vP.y, 1.0);
     vFade = uLevel * (1.0 - uMirror);
@@ -536,7 +570,16 @@ export const createPostBrowser: ExhibitFactory = (context) => {
   }
   surfaces.instanceCount = SURFACES.length + avenue;
   const surfaceUniforms = { ...lights, uEyeZ: { value: 0 }, uExit: { value: 0 } };
-  kit.mountMesh(surfaces, kit.shader({ vertexShader: SURFACE_VERTEX, fragmentShader: SURFACE_FRAGMENT, uniforms: surfaceUniforms }), 4);
+  kit.mountMesh(
+    surfaces,
+    kit.shader({
+      vertexShader: SURFACE_VERTEX,
+      fragmentShader: SURFACE_FRAGMENT,
+      uniforms: surfaceUniforms,
+      defines: context.lite ? { LITE_ROOM: 1 } : {},
+    }),
+    4,
+  );
 
   /* 1. Commerce: agent and merchant meet, the descriptors lock, the transaction resolves. */
   const [jx, jy, jz] = JUNCTION;
