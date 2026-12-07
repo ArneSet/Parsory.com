@@ -95,7 +95,11 @@ export const OPTICAL_GLASS_FRAGMENT = /* glsl */ `
 
     vec3 eye = normalize(vViewTS);
     float facing = clamp(abs(eye.z), 0.25, 1.0);
-    float fresnel = pow(1.0 - facing, 2.4);
+    #ifdef LITE_STAGE
+      float fresnel = (1.0 - facing) * (1.0 - facing);
+    #else
+      float fresnel = pow(1.0 - facing, 2.4);
+    #endif
 
     // Three beats of one reveal: the glass arrives, light climbs it, the image snaps into focus.
     float reveal = clamp(uReveal, 0.0, 1.0);
@@ -106,20 +110,29 @@ export const OPTICAL_GLASS_FRAGMENT = /* glsl */ `
     /* Virtual image: the card sits behind the glass, so it shifts against the rim with the eye. */
     vec2 toUv = 1.0 / size;
     vec2 parallax = -(eye.xy / facing) * toUv * uDepth;
-    vec2 radial = (uvPane - 0.5);
-    // Channels converge as the optics focus; a hair of dispersion stays, strongest toward the rim.
-    float spread = mix(0.026, 0.0014, focus);
     vec2 uvImage = uvPane + parallax;
-    vec4 red = texture2D(uMap, uvImage + radial * spread);
-    vec4 green = texture2D(uMap, uvImage);
-    vec4 blue = texture2D(uMap, uvImage - radial * spread);
+    #ifdef LITE_STAGE
+      vec4 card = texture2D(uMap, uvImage);
+      float front = project * 1.16 - 0.08;
+      float lit = (1.0 - smoothstep(front - 0.04, front + 0.012, uvPane.y)) * step(0.0005, project);
+      float frontLine = exp(-pow((uvPane.y - front) / 0.011, 2.0)) * (1.0 - smoothstep(0.86, 1.0, project)) * step(0.0005, project);
+      vec3 imageAlpha = vec3(card.a) * lit * inside;
+      vec3 image = card.rgb * mix(0.78, 1.0, focus);
+    #else
+      vec2 radial = (uvPane - 0.5);
+      // Channels converge as the optics focus; a hair of dispersion stays, strongest toward the rim.
+      float spread = mix(0.026, 0.0014, focus);
+      vec4 red = texture2D(uMap, uvImage + radial * spread);
+      vec4 green = texture2D(uMap, uvImage);
+      vec4 blue = texture2D(uMap, uvImage - radial * spread);
 
-    // The projection front: light enters at the lower edge and climbs.
-    float front = project * 1.16 - 0.08;
-    float lit = (1.0 - smoothstep(front - 0.04, front + 0.012, uvPane.y)) * step(0.0005, project);
-    float frontLine = exp(-pow((uvPane.y - front) / 0.011, 2.0)) * (1.0 - smoothstep(0.86, 1.0, project)) * step(0.0005, project);
-    vec3 imageAlpha = vec3(red.a, green.a, blue.a) * lit * inside;
-    vec3 image = vec3(red.r, green.g, blue.b) * mix(0.78, 1.0, focus);
+      // The projection front: light enters at the lower edge and climbs.
+      float front = project * 1.16 - 0.08;
+      float lit = (1.0 - smoothstep(front - 0.04, front + 0.012, uvPane.y)) * step(0.0005, project);
+      float frontLine = exp(-pow((uvPane.y - front) / 0.011, 2.0)) * (1.0 - smoothstep(0.86, 1.0, project)) * step(0.0005, project);
+      vec3 imageAlpha = vec3(red.a, green.a, blue.a) * lit * inside;
+      vec3 image = vec3(red.r, green.g, blue.b) * mix(0.78, 1.0, focus);
+    #endif
 
     /* Smoked optical glass: near-opaque at the centre for legibility, clearer toward the rim. */
     float rimward = 1.0 - smoothstep(0.0, 0.24, depthIn);
@@ -144,12 +157,14 @@ export const OPTICAL_GLASS_FRAGMENT = /* glsl */ `
     /* A slow specular sweep, broken up by the waveguide grating it catches. */
     float travel = fract(uTime * 0.062) * 3.4 - 1.2;
     float sweep = exp(-pow((uvPane.x * 0.9 + uvPane.y * 0.42 - travel) / 0.11, 2.0)) * inside;
-    float groove = (p.x * 0.8 + p.y) * 58.0;
-    float grooveWidth = fwidth(groove);
-    float grating = (1.0 - smoothstep(0.07, 0.07 + grooveWidth * 1.3, abs(fract(groove) - 0.5)))
-      * (1.0 - smoothstep(0.22, 0.55, grooveWidth));
     light += MIST * sweep * 0.03 * (1.0 - 0.5 * rimward);
-    light += mix(INDIGO, GOLD, uvPane.x) * grating * sweep * 0.034;
+    #ifndef LITE_STAGE
+      float groove = (p.x * 0.8 + p.y) * 58.0;
+      float grooveWidth = fwidth(groove);
+      float grating = (1.0 - smoothstep(0.07, 0.07 + grooveWidth * 1.3, abs(fract(groove) - 0.5)))
+        * (1.0 - smoothstep(0.22, 0.55, grooveWidth));
+      light += mix(INDIGO, GOLD, uvPane.x) * grating * sweep * 0.034;
+    #endif
 
     /* Where the surface's light couples in, and the front it pushes up the glass. */
     float coupler = exp(-pow(p.x / 0.52, 2.0)) * exp(-max(uvPane.y, 0.0) * 10.0) * project * inside;

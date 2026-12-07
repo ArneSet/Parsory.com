@@ -1,6 +1,6 @@
 "use client";
 
-import { Component, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
+import { Component, memo, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { RoadmapPhase } from "@/components/roadmap/phases";
@@ -40,6 +40,8 @@ export interface RoadmapHorizonCanvasProps {
   timeline: RoadmapTimeline;
   /** Scrubbed scroll progress through the runway, 0..1. Mutated every frame: read in useFrame, never in render. */
   progressRef: MutableRefObject<number>;
+  /** Optional zero-layout scroll sampler for touch devices: reads live window.scrollY on the WebGL vsync. */
+  sampleProgressRef?: MutableRefObject<(() => number) | null>;
   /** Where an exhibit may stand. Mutated by the shell whenever the layout changes. */
   frameRef: MutableRefObject<StageFrame | null>;
   /** True while the stage is on screen; rendering pauses when false. */
@@ -50,6 +52,8 @@ export interface RoadmapHorizonCanvasProps {
   stacked: boolean;
   /** Still art for reduced motion and for browsers without WebGL. */
   fallback?: ReactNode;
+  /** Notifies the shell whether fallback art should render, avoiding fresh JSX props on every scroll beat. */
+  onFallbackChange?: (active: boolean) => void;
   className?: string;
 }
 
@@ -67,11 +71,11 @@ const PARALLAX = { x: 0.055, y: 0.03, reach: 14 } as const;
 
 type CanvasStatus = "loading" | "ready" | "lost";
 
-interface RigProps extends Pick<RoadmapHorizonCanvasProps, "phases" | "timeline" | "progressRef" | "frameRef" | "isVisible" | "lite" | "stacked"> {
+interface RigProps extends Pick<RoadmapHorizonCanvasProps, "phases" | "timeline" | "progressRef" | "sampleProgressRef" | "frameRef" | "isVisible" | "lite" | "stacked"> {
   onStatus: (status: CanvasStatus) => void;
 }
 
-function ExpeditionRig({ phases, timeline, progressRef, frameRef, isVisible, lite, stacked, onStatus }: RigProps) {
+function ExpeditionRig({ phases, timeline, progressRef, sampleProgressRef, frameRef, isVisible, lite, stacked, onStatus }: RigProps) {
   const mount = useRef<THREE.Group>(null);
   const world = useRef<ExpeditionWorld | null>(null);
   const gl = useThree((state) => state.gl);
@@ -163,11 +167,9 @@ function ExpeditionRig({ phases, timeline, progressRef, frameRef, isVisible, lit
     const focal = height / 2 / Math.tan(THREE.MathUtils.degToRad(fov / 2));
     const fit = focal / Math.max((Math.min(free.width, free.height) / 2) * FILL, 48);
 
-    const targetProgress = THREE.MathUtils.clamp(progressRef.current, 0, 1);
-    rig.progress = rig.firstFrame || !lite
-      ? targetProgress
-      : rig.progress + (targetProgress - rig.progress) * (1 - Math.exp(-dt * 15));
-    const progress = rig.progress;
+    const rawProgress = sampleProgressRef?.current ? sampleProgressRef.current() : progressRef.current;
+    const progress = THREE.MathUtils.clamp(rawProgress, 0, 1);
+    rig.progress = progress;
     const pose = model.route.sample(progress, fit, stacked ? 0.5 : 1, rig.pose);
     // The pointer (or, on touch, a slow idle sway) lets the eye peek around the exhibit ahead; never off its axis as it passes through.
     const peek = Math.min(pose.reach, PARALLAX.reach);
@@ -176,7 +178,7 @@ function ExpeditionRig({ phases, timeline, progressRef, frameRef, isVisible, lit
     rig.position.set(pose.px + swayX * PARALLAX.x * peek, pose.py + swayY * PARALLAX.y * peek, pose.pz);
     rig.target.set(pose.tx, pose.ty, pose.tz);
 
-    const damping = rig.firstFrame ? 1 : 1 - Math.exp(-dt * 7);
+    const damping = rig.firstFrame ? 1 : 1 - Math.exp(-dt * (lite ? 12 : 7));
     view.position.lerp(rig.position, damping);
     rig.lookAt.lerp(rig.target, damping);
     view.lookAt(rig.lookAt);
@@ -226,14 +228,19 @@ class SceneErrorBoundary extends Component<{ onError: () => void; children: Reac
   }
 }
 
-export function RoadmapHorizonCanvas({
-  phases, timeline, progressRef, frameRef, isVisible, lite, stacked, fallback, className,
+export const RoadmapHorizonCanvas = memo(function RoadmapHorizonCanvas({
+  phases, timeline, progressRef, sampleProgressRef, frameRef, isVisible, lite, stacked, fallback, onFallbackChange, className,
 }: RoadmapHorizonCanvasProps) {
   const [status, setStatus] = useState<CanvasStatus>("loading");
   // Decided after hydration only: the server cannot know about motion preferences or WebGL.
   const hydrated = useHydrated();
   const reducedMotion = useMediaQuery(REDUCED_MOTION_QUERY);
   const canvasEnabled = hydrated && !reducedMotion && status !== "lost" && supportsWebGL();
+  const showFallback = hydrated && !canvasEnabled;
+
+  useEffect(() => {
+    onFallbackChange?.(showFallback);
+  }, [onFallbackChange, showFallback]);
 
   return (
     <div aria-hidden="true" className={cn("pointer-events-none absolute inset-0", className)}>
@@ -253,6 +260,7 @@ export function RoadmapHorizonCanvas({
                 phases={phases}
                 timeline={timeline}
                 progressRef={progressRef}
+                sampleProgressRef={sampleProgressRef}
                 frameRef={frameRef}
                 isVisible={isVisible}
                 lite={lite}
@@ -263,9 +271,9 @@ export function RoadmapHorizonCanvas({
           </SceneErrorBoundary>
         </div>
       )}
-      {hydrated && !canvasEnabled && fallback}
+      {showFallback && fallback}
     </div>
   );
-}
+});
 
 export default RoadmapHorizonCanvas;

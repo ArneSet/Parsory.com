@@ -282,7 +282,7 @@ export const BEACON_VERTEX = /* glsl */ `
     vP = position.xy;
     vTint = iTint;
     vFade = smoothstep(uClear.x, uClear.y, away) * exp(-away * 0.0072);
-    gl_Position = projectionMatrix * mv;
+    gl_Position = vFade < 0.002 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
   }
 `;
 
@@ -400,6 +400,10 @@ export const DUST_VERTEX = /* glsl */ `
     gl_PointSize = clamp(uScale * (0.5 + aSeed) / depth, 1.0, 5.0);
     // Motes fade in a little way ahead of the lens and out toward the far end of the field.
     vFade = smoothstep(1.5, 7.0, depth) * (1.0 - smoothstep(span * 0.52, span * 0.85, uCameraZ - p.z)) * (0.21 + 0.62 * aSeed);
+    if (vFade < 0.002) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      gl_PointSize = 0.0;
+    }
   }
 `;
 

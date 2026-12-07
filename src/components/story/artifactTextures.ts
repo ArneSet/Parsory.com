@@ -47,7 +47,11 @@ function canvasTexture(width: number, height: number, lite = false): THREE.Canva
   canvas.height = height;
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = lite ? 2 : 8;
+  texture.anisotropy = lite ? 1 : 8;
+  if (lite) {
+    texture.generateMipmaps = false;
+    texture.minFilter = THREE.LinearFilter;
+  }
   return texture;
 }
 

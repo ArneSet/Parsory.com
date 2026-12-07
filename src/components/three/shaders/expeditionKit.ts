@@ -173,6 +173,19 @@ export const SPRITE_VERTEX = /* glsl */ `
 
   void main() {
     float shown = reveal(iWhen);
+    float keptNow = kept(iWhen);
+    if (uLevel * keptNow < 0.002 || (shown < 0.001 && uLive < 0.001)) {
+      vP = vec2(0.0);
+      vShape = 0.0;
+      vSeed = 0.0;
+      vAspect = 1.0;
+      vTint = vec3(0.0);
+      vShown = 0.0;
+      vAux = vec4(0.0);
+      vFade = 0.0;
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
+    }
     float grow = mix(0.76, 1.0, easeOut(shown));
     float c = cos(iLook.y);
     float s = sin(iLook.y);
@@ -195,7 +208,7 @@ export const SPRITE_VERTEX = /* glsl */ `
     vTint = iTint;
     vShown = shown;
     vAux = iAux;
-    vFade = passFade(-mv.z) * mirrorFade(world.y) * uLevel * kept(iWhen);
+    vFade = passFade(-mv.z) * mirrorFade(world.y) * uLevel * keptNow;
     gl_Position = projectionMatrix * mv;
   }
 `;
@@ -397,6 +410,19 @@ export const ARC_VERTEX = /* glsl */ `
   }
 
   void main() {
+    float shown = reveal(iWhen);
+    float keptNow = kept(iWhen);
+    if (uLevel * keptNow < 0.002 || (shown < 0.001 && uLive < 0.001)) {
+      vP = vec2(0.0);
+      vRing = vec4(0.0);
+      vTint = vec3(0.0);
+      vShown = 0.0;
+      vStyle = vec4(0.0);
+      vTurn = 0.0;
+      vFade = 0.0;
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
+    }
     float extent = iRing.x + iRing.y + 0.44;
     vec2 inPlane = position.xy * extent;
     vec3 offset = rotate(vec3(inPlane, 0.0), iQuat);
@@ -410,10 +436,10 @@ export const ARC_VERTEX = /* glsl */ `
     vP = inPlane;
     vRing = iRing;
     vTint = iTint;
-    vShown = reveal(iWhen);
+    vShown = shown;
     vStyle = iStyle;
     vTurn = iTurn.x * (1.0 - easeInOut(since(iTurn.y, iTurn.z)));
-    vFade = passFade(-mv.z) * mirrorFade(world.y) * uLevel * kept(iWhen);
+    vFade = passFade(-mv.z) * mirrorFade(world.y) * uLevel * keptNow;
     gl_Position = projectionMatrix * mv;
   }
 `;
@@ -434,16 +460,19 @@ export const ARC_FRAGMENT = /* glsl */ `
   void main() {
     float r = length(vP);
     float px = max(fwidth(r), 1e-5);
+    float halfWidth = max(vRing.y, px * 0.7);
+    float d = abs(r - vRing.x) - halfWidth;
+    // Empty interior and outer corners of every ring quad: skip atan/exp/sqrt and additive blending.
+    if (d > (vStyle.w > 0.001 ? 0.42 : px * 2.5)) discard;
+
     // Angle from the arc's own start, after its spin and its scroll-turn; one pixel as an angle.
     float a = mod(atan(vP.y, vP.x) - vRing.z - vStyle.z * uFlow - vTurn, TAU);
     float apx = px / max(r, 1e-3);
 
-    float halfWidth = max(vRing.y, px * 0.7);
-    float d = abs(r - vRing.x) - halfWidth;
     float line = 1.0 - smoothstep(-px, px, d);
     float margin = r - vRing.x - vRing.y;
     float glowGain = vStyle.w * (1.0 - smoothstep(0.22, 0.42, margin));
-    float glow = exp(-max(d, 0.0) * 14.0) * glowGain;
+    float glow = glowGain > 0.001 ? exp(-max(d, 0.0) * 14.0) * glowGain : 0.0;
 
     // Drawn on by its beat: the lit part sweeps open, with a glint at its head while it does.
     float drawn = vRing.w * easeOut(vShown);
@@ -451,11 +480,14 @@ export const ARC_FRAGMENT = /* glsl */ `
     float closure = full * smoothstep(0.90, 0.99, vShown);
     float lit = 1.0 - smoothstep(drawn - apx * 2.0, drawn, a);
     float within = mix(1.0 - smoothstep(vRing.w - apx * 2.0, vRing.w, a), 1.0, full);
-    float headDistance = abs(a - drawn);
-    headDistance = mix(headDistance, min(headDistance, TAU - headDistance), full);
-    float head = exp(-pow(headDistance / 0.07, 2.0)) * sin(vShown * 3.14159265);
-    float headBand = max(vRing.y, px) + px;
-    head *= mix(1.0, 1.0 - smoothstep(headBand, headBand + 3.0 * px, abs(r - vRing.x)), full) * (1.0 - closure);
+    float head = 0.0;
+    if (vShown > 0.001 && vShown < 0.999 && closure < 0.999) {
+      float headDistance = abs(a - drawn);
+      headDistance = mix(headDistance, min(headDistance, TAU - headDistance), full);
+      head = exp(-pow(headDistance / 0.07, 2.0)) * sin(vShown * 3.14159265);
+      float headBand = max(vRing.y, px) + px;
+      head *= mix(1.0, 1.0 - smoothstep(headBand, headBand + 3.0 * px, abs(r - vRing.x)), full) * (1.0 - closure);
+    }
 
     float dashes = 1.0;
     if (vStyle.x > 0.5) {
@@ -469,16 +501,20 @@ export const ARC_FRAGMENT = /* glsl */ `
     float ringLight = line * dashes + glow * 0.22;
     float drawnLight = ringLight * lit;
     if (full > 0.5) {
-      // Distance to the nearest point of the lit arc also rounds the ends of its halo.
-      // In the gap, the angular separation contributes a chord to the radial distance.
-      float gapAngle = max(0.0, min(a - drawn, TAU - a));
-      float chord = 2.0 * sin(0.5 * gapAngle);
-      float radial = r - vRing.x;
-      float capD = sqrt(radial * radial + r * vRing.x * chord * chord) - halfWidth;
-      float capLine = 1.0 - smoothstep(-px, px, capD);
-      float capGlow = exp(-max(capD, 0.0) * 14.0) * glowGain;
-      drawnLight = (capLine * dashes + capGlow * 0.22) * smoothstep(0.0, 2.0 * apx, drawn);
-      drawnLight = mix(drawnLight, ringLight, closure);
+      if (closure >= 0.999) {
+        drawnLight = ringLight;
+      } else {
+        // Distance to the nearest point of the lit arc also rounds the ends of its halo.
+        // In the gap, the angular separation contributes a chord to the radial distance.
+        float gapAngle = max(0.0, min(a - drawn, TAU - a));
+        float chord = 2.0 * sin(0.5 * gapAngle);
+        float radial = r - vRing.x;
+        float capD = sqrt(radial * radial + r * vRing.x * chord * chord) - halfWidth;
+        float capLine = 1.0 - smoothstep(-px, px, capD);
+        float capGlow = glowGain > 0.001 ? exp(-max(capD, 0.0) * 14.0) * glowGain : 0.0;
+        drawnLight = (capLine * dashes + capGlow * 0.22) * smoothstep(0.0, 2.0 * apx, drawn);
+        drawnLight = mix(drawnLight, ringLight, closure);
+      }
     }
     vec3 color = vTint * max(drawnLight, ringLight * uLive * 0.34 * within);
     color += mix(vTint, MIST, 0.6) * head * (line + glow * 0.5) * within;
@@ -514,6 +550,18 @@ export const RIBBON_VERTEX = /* glsl */ `
   varying float vFade;
 
   void main() {
+    float shown = reveal(iWhen);
+    float keptNow = kept(iWhen);
+    if (uLevel * keptNow < 0.002 || (shown < 0.001 && uLive < 0.001)) {
+      vT = 0.0;
+      vSide = 0.0;
+      vTint = vec4(0.0);
+      vShown = 0.0;
+      vFlow = vec4(0.0);
+      vFade = 0.0;
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
+    }
     float u = 1.0 - aT;
     vec3 point = u * u * iA + 2.0 * u * aT * iB + aT * aT * iC;
     vec3 tangent = 2.0 * u * (iB - iA) + 2.0 * aT * (iC - iB);
@@ -528,9 +576,9 @@ export const RIBBON_VERTEX = /* glsl */ `
     vT = aT;
     vSide = aSide;
     vTint = iTint;
-    vShown = reveal(iWhen);
+    vShown = shown;
     vFlow = iFlow;
-    vFade = passFade(clip.w) * mirrorFade(world.y) * uLevel * kept(iWhen);
+    vFade = passFade(clip.w) * mirrorFade(world.y) * uLevel * keptNow;
     gl_Position = clip;
   }
 `;
@@ -609,6 +657,19 @@ export const LABEL_VERTEX = /* glsl */ `
   varying float vFade;
 
   void main() {
+    float shown = reveal(iWhen);
+    float keptNow = kept(iWhen);
+    if (shown < 0.001 || uLevel * keptNow < 0.002) {
+      vUv = vec2(0.0);
+      vCell = vec2(0.0);
+      vAspect = 1.0;
+      vAcross = 0.0;
+      vTint = vec3(0.0);
+      vShown = 0.0;
+      vFade = 0.0;
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
+    }
     vec4 mv = modelViewMatrix * vec4(iPos, 1.0);
     float depth = max(-mv.z, 0.1);
     float pxPerUnit = uResolution.y * projectionMatrix[1][1] * 0.5 / depth;
@@ -621,14 +682,14 @@ export const LABEL_VERTEX = /* glsl */ `
     vAspect = iSize.x / max(iSize.y, 1e-4);
     vAcross = corner.x + 0.5;
     vTint = iTint * iMeta.y;
-    vShown = reveal(iWhen);
+    vShown = shown;
     // Spotlight the active deliverable beat: earlier beats' tags step back gently
     // to a quiet 32% whisper so tags never pile up and fight for attention.
     float beatEnd = floor(max(iWhen.x, 0.0)) + 1.0;
     float beatRecede = smoothstep(0.05, 0.45, max(0.0, uStory - beatEnd));
     float beatFocus = mix(1.0, 0.32, beatRecede);
-    vFade = passFade(depth) * uLevel * kept(iWhen) * beatFocus;
-    gl_Position = projectionMatrix * mv;
+    vFade = passFade(depth) * uLevel * keptNow * beatFocus;
+    gl_Position = vFade < 0.002 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
   }
 `;
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Component, memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { cn } from "@/lib/utils/cn";
@@ -30,7 +30,7 @@ const TINTS = [INDIGO, INDIGO, AURORA, AURORA, EMBER];
 const UP = new THREE.Vector3(0, 1, 0);
 const RIGHT = new THREE.Vector3(1, 0, 0);
 const GL_OPTIONS_DESKTOP = { antialias: true, powerPreference: "high-performance", alpha: false } as const;
-const GL_OPTIONS_MOBILE = { antialias: false, stencil: false, powerPreference: "high-performance", alpha: false } as const;
+const GL_OPTIONS_MOBILE = { antialias: false, depth: false, stencil: false, powerPreference: "high-performance", alpha: false } as const;
 /** The stage never takes the pointer: clicks reach the rail, wheel and touch reach the page. */
 const CANVAS_STYLE = { pointerEvents: "none" } as const;
 
@@ -260,6 +260,8 @@ function createSculpture(isMobile: boolean) {
    * stall that frame for ~70ms, right as their set piece comes into view.
    */
   function prewarm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
+    artifacts.bindRenderer(renderer);
+    stage.bindRenderer(renderer);
     for (const texture of [...artifacts.textures, ...stage.textures]) renderer.initTexture(texture);
     void renderer.compileAsync(root, camera, scene).catch(() => undefined);
   }
@@ -284,15 +286,16 @@ function createSculpture(isMobile: boolean) {
 
   return { root, haze, animate, prewarm, dispose };
 }
-type SceneProps = Pick<PerceptionWebGLSceneProps, "progressRef" | "isMobile" | "isVisible"> & {
+type SceneProps = Pick<PerceptionWebGLSceneProps, "progressRef" | "sampleProgressRef" | "isMobile" | "isVisible"> & {
   onStatus: (status: CanvasStatus) => void;
 };
 
-function PerceptionStage({ progressRef, isMobile, isVisible, onStatus }: SceneProps) {
+function PerceptionStage({ progressRef, sampleProgressRef, isMobile, isVisible, onStatus }: SceneProps) {
   const mount = useRef<THREE.Group>(null);
   const sculpture = useRef<ReturnType<typeof createSculpture> | null>(null);
   const gl = useThree(state => state.gl);
   const getState = useThree(state => state.get);
+  const invalidate = useThree(state => state.invalidate);
   const rigRef = useRef({
     position: new THREE.Vector3(), target: new THREE.Vector3(), lookAt: new THREE.Vector3(),
     offset: new THREE.Vector3(), pointer: new THREE.Vector2(), time: 0, progress: 0, firstFrame: true,
@@ -308,6 +311,7 @@ function PerceptionStage({ progressRef, isMobile, isVisible, onStatus }: ScenePr
     model.prewarm(gl, scene, camera);
     sculpture.current = model;
     rigRef.current.firstFrame = true;
+    invalidate();
     const lost = (event: Event) => {
       event.preventDefault();
       onStatus("lost");
@@ -321,7 +325,7 @@ function PerceptionStage({ progressRef, isMobile, isVisible, onStatus }: ScenePr
       model.dispose();
       sculpture.current = null;
     };
-  }, [gl, getState, isMobile, onStatus]);
+  }, [gl, getState, invalidate, isMobile, onStatus]);
 
   // The editorial stage passes pointer events through to links and native scrolling.
   useEffect(() => {
@@ -346,15 +350,14 @@ function PerceptionStage({ progressRef, isMobile, isVisible, onStatus }: ScenePr
 
   useFrame(({ camera, size }, delta) => {
     const model = sculpture.current;
-    if (!model || !isVisible) return;
     const rig = rigRef.current;
+    // Allow the very first frame to render while offscreen on mount so GPU pipelines are hot before scroll entry.
+    if (!model || (!isVisible && !rig.firstFrame)) return;
     const dt = Math.min(delta, 0.1);
-    const targetProgress = THREE.MathUtils.clamp(progressRef.current, 0, 1);
-    rig.progress = rig.firstFrame || !isMobile
-      ? targetProgress
-      : rig.progress + (targetProgress - rig.progress) * (1 - Math.exp(-dt * 15));
-    const progress = rig.progress;
-    const damping = rig.firstFrame ? 1 : 1 - Math.exp(-dt * 6.5);
+    const rawProgress = sampleProgressRef?.current ? sampleProgressRef.current() : progressRef.current;
+    const progress = THREE.MathUtils.clamp(rawProgress, 0, 1);
+    rig.progress = progress;
+    const damping = rig.firstFrame ? 1 : 1 - Math.exp(-dt * (isMobile ? 11 : 6.5));
     rig.time += dt;
     sampleCameraPose(progress, isMobile, size.width / size.height, rig.position, rig.target);
     // The shot's own orientation, before the pointer (or the idle sway) moves the eye.
@@ -439,7 +442,9 @@ function useActFromProgress(progressRef: PerceptionWebGLSceneProps["progressRef"
   return act;
 }
 
-export function PerceptionWebGLScene({ progressRef, isVisible, isMobile }: PerceptionWebGLSceneProps) {
+export const PerceptionWebGLScene = memo(function PerceptionWebGLScene({
+  progressRef, sampleProgressRef, isVisible, isMobile,
+}: PerceptionWebGLSceneProps) {
   const [status, setStatus] = useState<CanvasStatus>("loading");
   // Decided after hydration only: the server cannot know about motion
   // preferences or WebGL, and nothing pale should flash before the canvas.
@@ -464,7 +469,13 @@ export function PerceptionWebGLScene({ progressRef, isVisible, isMobile }: Perce
             >
               <color attach="background" args={[VOID]} />
               <fogExp2 attach="fog" args={[VOID, 0.022]} />
-              <PerceptionStage progressRef={progressRef} isVisible={isVisible} isMobile={isMobile} onStatus={setStatus} />
+              <PerceptionStage
+                progressRef={progressRef}
+                sampleProgressRef={sampleProgressRef}
+                isVisible={isVisible}
+                isMobile={isMobile}
+                onStatus={setStatus}
+              />
             </Canvas>
           </SceneErrorBoundary>
         </div>
@@ -477,6 +488,6 @@ export function PerceptionWebGLScene({ progressRef, isVisible, isMobile }: Perce
       )}
     </div>
   );
-}
+});
 
 export default PerceptionWebGLScene;

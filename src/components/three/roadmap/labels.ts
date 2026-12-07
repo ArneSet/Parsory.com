@@ -41,7 +41,7 @@ export function createLabelAtlas(lite = false) {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.NoColorSpace;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
-  texture.anisotropy = lite ? 2 : 8;
+  texture.anisotropy = lite ? 1 : 8;
   texture.generateMipmaps = true;
 
   const cells: Array<{ text: string; x: number; y: number; width: number }> = [];
@@ -94,9 +94,14 @@ export function createLabelAtlas(lite = false) {
   }
 
   /** Paints now, and again once the self-hosted face is ready. */
-  function paintWhenReady() {
+  function paintWhenReady(onRepaint?: () => void) {
     paint();
-    void document.fonts.load(`500 ${fontPx}px ${resolveCanvasFonts().mono}`).then(paint, () => undefined);
+    const spec = `500 ${fontPx}px ${resolveCanvasFonts().mono}`;
+    if (typeof document !== "undefined" && document.fonts?.check(spec)) return;
+    void document.fonts.load(spec).then(() => {
+      paint();
+      onRepaint?.();
+    }, () => undefined);
   }
 
   function dispose() {

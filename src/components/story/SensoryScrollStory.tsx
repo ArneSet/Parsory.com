@@ -105,6 +105,7 @@ export function SensoryScrollStory() {
   const railFillRef = useRef<HTMLSpanElement>(null);
   const outroRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef(0);
+  const sampleProgressRef = useRef<(() => number) | null>(null);
   const actRef = useRef<StoryAct>(0);
   /** Reader-clock progress of the last scroll update. */
   const readerRef = useRef(0);
@@ -135,6 +136,102 @@ export function SensoryScrollStory() {
   useEffect(() => {
     const runway = runwayRef.current;
     if (!runway) return;
+
+    // Any scroll input of the reader's own ends a rail jump's hold at once.
+    const takeOver = () => {
+      if (!jumpRef.current) return;
+      releaseJump();
+      showAct(actFromProgress(readerRef.current));
+    };
+    const takeOverByKey = (event: KeyboardEvent) => {
+      if (SCROLL_KEYS.has(event.key)) takeOver();
+    };
+    window.addEventListener("wheel", takeOver, { passive: true });
+    window.addEventListener("touchstart", takeOver, { passive: true });
+    window.addEventListener("keydown", takeOverByKey);
+
+    // Touch / mobile: read window.scrollY directly on the WebGL vsync (single rAF loop, zero
+    // GSAP ticker overhead, zero hidden desktop DOM mutations), and sync entry/act thresholds passively.
+    if (isMobile) {
+      const scene = sceneRef.current;
+      let disposed = false;
+      let scrollRaf = 0;
+      let lastEntry = -1;
+      const metrics = { start: 0, span: 1, entryStart: 0, entrySpan: 1, width: 0 };
+
+      const updateMetrics = () => {
+        const rect = runway.getBoundingClientRect();
+        const vh = window.innerHeight;
+        metrics.start = rect.top + window.scrollY;
+        metrics.span = Math.max(runway.offsetHeight - vh, 1);
+        metrics.entryStart = metrics.start - vh * 0.95;
+        metrics.entrySpan = Math.max(vh * 0.73, 1);
+        metrics.width = window.innerWidth;
+      };
+      const readProgress = () => clamp01((window.scrollY - metrics.start) / metrics.span);
+      const syncMobile = () => {
+        const scrollY = window.scrollY;
+        if (scene) {
+          const entry = clamp01((scrollY - metrics.entryStart) / metrics.entrySpan);
+          if (Math.abs(entry - lastEntry) > 0.002) {
+            lastEntry = entry;
+            const eased = entry * entry * (3 - 2 * entry);
+            scene.style.opacity = eased >= 0.999 ? "1" : eased.toFixed(3);
+            scene.style.transform =
+              reducedMotion || eased >= 0.999 ? "" : `translate3d(0, ${((1 - eased) * 3).toFixed(2)}vh, 0)`;
+          }
+        }
+        const progress = readProgress();
+        progressRef.current = progress;
+        readerRef.current = progress;
+        const next = actFromProgress(progress);
+        const jump = jumpRef.current;
+        if (jump) {
+          if (next !== jump.act) return;
+          releaseJump();
+        }
+        showAct(next);
+      };
+      const onScroll = () => {
+        if (scrollRaf) return;
+        scrollRaf = requestAnimationFrame(() => {
+          scrollRaf = 0;
+          syncMobile();
+        });
+      };
+      const onResize = () => {
+        if (Math.abs(window.innerWidth - metrics.width) > 1) {
+          updateMetrics();
+          syncMobile();
+        }
+      };
+
+      updateMetrics();
+      sampleProgressRef.current = readProgress;
+      syncMobile();
+      window.addEventListener("scroll", onScroll, { passive: true });
+      window.addEventListener("resize", onResize, { passive: true });
+      void document.fonts.ready.then(() => {
+        if (!disposed) {
+          updateMetrics();
+          syncMobile();
+        }
+      });
+
+      return () => {
+        disposed = true;
+        sampleProgressRef.current = null;
+        if (scrollRaf) cancelAnimationFrame(scrollRaf);
+        window.removeEventListener("scroll", onScroll);
+        window.removeEventListener("resize", onResize);
+        window.removeEventListener("wheel", takeOver);
+        window.removeEventListener("touchstart", takeOver);
+        window.removeEventListener("keydown", takeOverByKey);
+        releaseJump();
+      };
+    }
+
+    sampleProgressRef.current = null;
     gsap.registerPlugin(ScrollTrigger);
     ScrollTrigger.config({ ignoreMobileResize: true });
 
@@ -177,7 +274,7 @@ export function SensoryScrollStory() {
           trigger: runway,
           start: "top top",
           end: "bottom bottom",
-          scrub: reducedMotion || isMobile ? true : SCRUB_SECONDS,
+          scrub: reducedMotion ? true : SCRUB_SECONDS,
           onUpdate: applyReader,
           // Refreshes reposition the tween with callbacks suppressed: re-sync.
           onRefresh: (trigger) => {
@@ -187,19 +284,6 @@ export function SensoryScrollStory() {
         },
       });
     }, runway);
-
-    // Any scroll input of the reader's own ends a rail jump's hold at once.
-    const takeOver = () => {
-      if (!jumpRef.current) return;
-      releaseJump();
-      showAct(actFromProgress(readerRef.current));
-    };
-    const takeOverByKey = (event: KeyboardEvent) => {
-      if (SCROLL_KEYS.has(event.key)) takeOver();
-    };
-    window.addEventListener("wheel", takeOver, { passive: true });
-    window.addEventListener("touchstart", takeOver, { passive: true });
-    window.addEventListener("keydown", takeOverByKey);
 
     // Webfonts can still move the layout above the story after mount.
     let disposed = false;
@@ -217,10 +301,11 @@ export function SensoryScrollStory() {
     };
   }, [isMobile, reducedMotion, releaseJump, showAct]);
 
-  // Entry: as soon as the runway enters the viewport below the intro headline,
-  // the glass stack glides smoothly into view so the reader never stares at a
-  // black void before act 01 pins.
+  // Entry (desktop): as soon as the runway enters the viewport below the intro headline,
+  // the glass stack glides smoothly into view so the reader never stares at a black void.
+  // On mobile, the passive scroll handler above drives this without a second GSAP ScrollTrigger.
   useEffect(() => {
+    if (isMobile) return;
     const runway = runwayRef.current;
     const scene = sceneRef.current;
     if (!runway || !scene) return;
@@ -250,7 +335,7 @@ export function SensoryScrollStory() {
     }, runway);
 
     return () => ctx.revert();
-  }, [reducedMotion]);
+  }, [isMobile, reducedMotion]);
 
   // Visibility for the scene's render loop (starts slightly early without competing with Hero load on mobile).
   useEffect(() => {
@@ -312,7 +397,12 @@ export function SensoryScrollStory() {
             className="absolute inset-0"
             style={{ opacity: 0 }}
           >
-            <PerceptionWebGLScene progressRef={progressRef} isVisible={isVisible} isMobile={isMobile} />
+            <PerceptionWebGLScene
+              progressRef={progressRef}
+              sampleProgressRef={sampleProgressRef}
+              isVisible={isVisible}
+              isMobile={isMobile}
+            />
           </div>
 
           {/* Top & bottom obsidian edge feathers: avoids offscreen CSS mask-image compositing on the live WebGL canvas. */}
