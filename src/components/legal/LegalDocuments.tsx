@@ -244,8 +244,9 @@ export function PrivacyDe() {
           des Session-Tokens, IP-Adresse und User-Agent in unserer PostgreSQL-Datenbank.
         </p>
         <p>
-          Für den Versand transaktionaler E-Mails (6-stellige Anmeldecodes sowie gesetzliche
-          Eingangs- und Kündigungsbestätigungen nach § 312k BGB) setzen wir den Dienst{" "}
+          Für den Versand transaktionaler E-Mails (6-stellige Anmeldecodes, Eingangsbestätigungen
+          für Support-Tickets sowie gesetzliche Eingangs- und Kündigungsbestätigungen nach § 312k
+          BGB) setzen wir den Dienst{" "}
           <strong>Resend</strong> (Resend, Inc., USA) als Auftragsverarbeiter ein. Die
           Drittlandübermittlung stützt sich auf EU-Standardvertragsklauseln (SCC) bzw. das
           EU-U.S. Data Privacy Framework (DPF).
@@ -328,7 +329,33 @@ export function PrivacyDe() {
       </section>
 
       <section className="space-y-3">
-        <h2>7. Ihre Rechte als betroffene Person &amp; Beschwerderecht</h2>
+        <h2>7. Support-Center, Self-Service-Assistent &amp; Kontaktanfragen</h2>
+        <p>
+          Unser interaktiver Self-Service-Assistent auf <Link href="/support">/support</Link>{" "}
+          arbeitet vollständig deterministisch auf einer lokalen Wissensbasis; Ihre dort eingegebenen
+          Suchbegriffe werden <strong>nicht</strong> an externe KI- oder LLM-Drittanbieter
+          übertragen.
+        </p>
+        <p>
+          Wenn Sie über das Support-Formular ein Ticket einreichen oder uns per E-Mail (
+          <code>{LEGAL_ENTITY.emailPrimary}</code>, <code>{LEGAL_ENTITY.emailSupport}</code>,{" "}
+          <code>{LEGAL_ENTITY.emailSecondary}</code>) kontaktieren, verarbeiten wir Ihre
+          E-Mail-Adresse, Kategorie, Betreff, Nachricht, optionale Domain-/Scan-Referenzen sowie
+          IP-Adresse und User-Agent in unserer PostgreSQL-Datenbank (<code>support_tickets</code>)
+          und versenden eine automatische Eingangsbestätigung über Resend. Zum Schutz vor Spam und
+          Missbrauch greift ein kurzfristiges Redis-Rate-Limiting (15 Minuten TTL).
+        </p>
+        <p>
+          <strong>Rechtsgrundlage &amp; Speicherdauer:</strong> Art. 6 Abs. 1 lit. b DSGVO
+          (Vertragserfüllung bzw. vorvertragliche Anfragen) sowie Art. 6 Abs. 1 lit. f DSGVO
+          (effiziente Bearbeitung und Missbrauchsabwehr). Support-Tickets werden gelöscht, sobald sie
+          für die Bearbeitung nicht mehr erforderlich sind und keine gesetzlichen
+          Aufbewahrungspflichten (§ 147 AO, § 257 HGB) entgegenstehen.
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2>8. Ihre Rechte als betroffene Person &amp; Beschwerderecht</h2>
         <p>Sie haben nach der DSGVO jederzeit das Recht auf:</p>
         <ul className="space-y-1">
           <li>Auskunft über Ihre gespeicherten Daten (Art. 15 DSGVO),</li>
@@ -406,8 +433,9 @@ export function PrivacyEn() {
           address, and user agent in PostgreSQL (Art. 6(1)(b) GDPR).
         </p>
         <p>
-          Transactional emails (6-digit sign-in codes and statutory cancellation confirmations under
-          § 312k BGB) are delivered via <strong>Resend</strong> (Resend, Inc., USA) under EU
+          Transactional emails (6-digit sign-in codes, support ticket confirmations, and statutory
+          cancellation confirmations under § 312k BGB) are delivered via <strong>Resend</strong>{" "}
+          (Resend, Inc., USA) under EU
           Standard Contractual Clauses (SCCs) / EU-U.S. Data Privacy Framework safeguards.
         </p>
       </section>
@@ -462,7 +490,26 @@ export function PrivacyEn() {
       </section>
 
       <section className="space-y-3">
-        <h2>7. Your GDPR Rights &amp; Supervisory Authority</h2>
+        <h2>7. Support Center, Self-Service Assistant &amp; Tickets</h2>
+        <p>
+          Our interactive Self-Service Assistant on <Link href="/support">/support</Link> runs
+          strictly deterministically against a local knowledge base — queries entered into the
+          assistant are <strong>never</strong> transmitted to external AI or LLM providers.
+        </p>
+        <p>
+          When you escalate a structured support ticket or contact us via email (
+          <code>{LEGAL_ENTITY.emailPrimary}</code>, <code>{LEGAL_ENTITY.emailSupport}</code>,{" "}
+          <code>{LEGAL_ENTITY.emailSecondary}</code>), we store your email address, category,
+          subject, message, optional domain/scan references, IP address, and user agent in
+          PostgreSQL (<code>support_tickets</code>) and dispatch an automated receipt via Resend,
+          protected by short-lived Redis rate limits (Art. 6(1)(b) &amp; (f) GDPR). Tickets are
+          erased once no longer required unless statutory retention rules (<code>§ 147 AO</code>,{" "}
+          <code>§ 257 HGB</code>) apply.
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2>8. Your GDPR Rights &amp; Supervisory Authority</h2>
         <p>
           You have the right to access (Art. 15), rectification (Art. 16), erasure (Art. 17),
           restriction (Art. 18), data portability (Art. 20), objection (Art. 21), withdrawal of

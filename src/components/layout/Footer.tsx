@@ -11,6 +11,7 @@ const PRODUCT_LINKS = [
   { label: "Pricing", href: "/pricing" },
   { label: "Roadmap", href: "/roadmap" },
   { label: "API Docs", href: "/api-docs" },
+  { label: "Support", href: "/support" },
   { label: "System Status", href: "/status" },
 ] as const;
 

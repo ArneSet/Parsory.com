@@ -1,0 +1,978 @@
+import type { SupportTicketCategory } from "@/db/schema";
+
+export interface SupportActionLink {
+  label: string;
+  href: string;
+  external?: boolean;
+  emphasis?: "primary" | "secondary";
+}
+
+export interface SupportCodeSnippet {
+  title: string;
+  language: "json" | "bash" | "text";
+  code: string;
+}
+
+export interface SupportTopic {
+  id: string;
+  category: SupportTicketCategory;
+  title: string;
+  shortQuestion: string;
+  summary: string;
+  steps: readonly string[];
+  note?: string;
+  snippet?: SupportCodeSnippet;
+  actions: readonly SupportActionLink[];
+  relatedIds: readonly string[];
+  /** Weighted bilingual (EN + DE) terms & error codes used by the deterministic matcher. */
+  keywords: readonly string[];
+  /** High-precision phrases that boost confidence directly. */
+  phrases: readonly string[];
+  defaultTicketSubject: string;
+}
+
+export const SUPPORT_TOPICS: readonly SupportTopic[] = [
+  /* ----------------------------- BILLING --------------------------------- */
+  {
+    id: "billing-invoices-vat",
+    category: "billing",
+    title: "Download PDF invoices & § 19 UStG VAT details",
+    shortQuestion: "Where do I download my invoice or PDF receipt?",
+    summary:
+      "Every paid purchase (Headless Kit Pass 8.99 € or Pro Continuous 18.95 € / month) automatically receives a sequential Stripe PDF receipt and GoBD-compliant invoice directly via your Stripe Billing Portal.",
+    steps: [
+      "Sign in via your 6-digit email OTP and open your Dashboard (/dashboard).",
+      "Click “Manage Billing” to launch the self-serve Stripe Billing Portal — download any invoice PDF or update your billing address and payment method immediately.",
+      "Tax note: Parsory operates under German Small Business Regulation (§ 19 UStG). All prices (8.99 € one-time / 18.95 € per month) are final prices with 0% VAT charged — no VAT is itemized on invoices.",
+    ],
+    note: "Need a company name or billing address added to a future invoice? Update it directly inside the Stripe Billing Portal before your next renewal.",
+    actions: [
+      { label: "Open Dashboard & Billing Portal", href: "/dashboard", emphasis: "primary" },
+      { label: "View Pricing & § 19 UStG Details", href: "/pricing", emphasis: "secondary" },
+    ],
+    relatedIds: ["billing-credits-missing", "cancel-subscription", "billing-plans-compare"],
+    keywords: [
+      "invoice",
+      "invoices",
+      "receipt",
+      "pdf",
+      "rechnung",
+      "rechnungen",
+      "quittung",
+      "beleg",
+      "belege",
+      "vat",
+      "mwst",
+      "ust",
+      "ustg",
+      "19",
+      "kleinunternehmer",
+      "steuernummer",
+      "gobd",
+      "billing",
+      "portal",
+      "stripe",
+      "tax",
+      "steuer",
+      "adresse",
+      "firmenadresse",
+      "payment",
+      "zahlung",
+    ],
+    phrases: [
+      "download invoice",
+      "rechnung herunterladen",
+      "wo ist meine rechnung",
+      "pdf invoice",
+      "19 ustg",
+      "no vat",
+      "mehrwertsteuer",
+      "billing portal",
+      "stripe receipt",
+    ],
+    defaultTicketSubject: "Invoice or billing receipt inquiry",
+  },
+  {
+    id: "billing-credits-missing",
+    category: "billing",
+    title: "Payment succeeded, but unlocks or Pro status aren't visible yet",
+    shortQuestion: "I paid, why don't I see my 3 unlocks or Pro status?",
+    summary:
+      "Stripe webhooks normally credit your 3 Headless Kit Pass unlocks or activate Pro Continuous within 2–5 seconds after checkout.",
+    steps: [
+      "Wait 10 seconds and hard-refresh your Dashboard (/dashboard) so your fresh session and credit balance load from PostgreSQL.",
+      "Verify that you are signed in to Parsory with the exact same email address that received your Stripe payment receipt.",
+      "Remember that Free scans stay locked until you click “Unlock Full Report & Kit” (uses 1 of your 3 unlocks on Pass, or unlimited on monitored Pro domains).",
+      "If your payment succeeded more than 2 minutes ago and your balance still shows 0, open a priority Billing ticket below with your email and Stripe receipt timestamp — we reconcile it directly against Stripe.",
+    ],
+    actions: [
+      { label: "Check Dashboard Balance", href: "/dashboard", emphasis: "primary" },
+      { label: "Check System Status", href: "/status", emphasis: "secondary" },
+    ],
+    relatedIds: ["billing-invoices-vat", "auth-otp-missing", "billing-plans-compare"],
+    keywords: [
+      "credit",
+      "credits",
+      "unlock",
+      "unlocks",
+      "missing",
+      "paid",
+      "bezahlt",
+      "guthaben",
+      "freischaltung",
+      "freigeschaltet",
+      "webhook",
+      "checkout",
+      "pass",
+      "8.99",
+      "8,99",
+      "18.95",
+      "18,95",
+      "pro",
+      "nicht sichtbar",
+      "fehlt",
+      "still locked",
+      "gesperrt",
+    ],
+    phrases: [
+      "paid but",
+      "already paid",
+      "credits missing",
+      "unlocks not showing",
+      "habe bezahlt",
+      "nicht freigeschaltet",
+      "still locked",
+      "pro not active",
+    ],
+    defaultTicketSubject: "Completed payment not reflected on account",
+  },
+  {
+    id: "billing-plans-compare",
+    category: "billing",
+    title: "Comparing Free (0 €), Headless Kit Pass (8.99 €) & Pro Continuous (18.95 €/mo)",
+    shortQuestion: "What is included in each plan and do Pass unlocks expire?",
+    summary:
+      "Parsory uses transparent Euro pricing without CDN lock-in: test any public URL for 0 €, unlock 3 complete transformation kits one-time for 8.99 €, or host live MCP surfaces & monitor up to 5 domains on Pro for 18.95 € / month.",
+    steps: [
+      "Free Tier (0 €): Unlimited public dual-fetch scans (within fair rate limits), full 3-pillar scores, SSR gap, AI crawler matrix, Generative-UI blind-spot preview, 1 complete top-blocker fix, and a 5-line llms.txt teaser.",
+      "Headless Kit Pass (8.99 € one-time): Credits 3 permanent full report unlocks (2.99 € / domain) including the complete 10-file host-agnostic Headless Transformation Kit ZIP. No subscription, no renewal, unlocks never expire.",
+      "Pro Continuous (18.95 € / month): Up to 5 continuously monitored domains on any host (weekly drift checks), Live Hosted Domain MCP Server (/api/surface/<domain>/mcp), auto-synced hosted artifacts, unlimited unlocks on your projects, CI/CD API keys, and Pro Remote MCP (POST /api/mcp). Cancellable monthly.",
+    ],
+    actions: [
+      { label: "Compare Plans on /pricing", href: "/pricing", emphasis: "primary" },
+      { label: "Explore API & MCP Docs", href: "/api-docs", emphasis: "secondary" },
+    ],
+    relatedIds: ["agency-custom-b2b", "billing-invoices-vat", "integration-hosted-mcp"],
+    keywords: [
+      "price",
+      "pricing",
+      "plan",
+      "plans",
+      "preis",
+      "preise",
+      "kosten",
+      "abo",
+      "subscription",
+      "difference",
+      "unterschied",
+      "expire",
+      "verfallen",
+      "ablauf",
+      "tier",
+      "upgrade",
+      "downgrade",
+      "domains",
+      "5 domains",
+      "einmalzahlung",
+      "one-time",
+      "unlocks",
+      "pass",
+      "headless kit pass",
+    ],
+    phrases: [
+      "do unlocks expire",
+      "unlocks expire",
+      "pass expire",
+      "pass unlocks",
+      "headless kit pass",
+      "do credits expire",
+      "verfallen credits",
+      "difference between",
+      "was kostet",
+      "how much",
+      "which plan",
+      "welcher tarif",
+    ],
+    defaultTicketSubject: "Plan or pricing question",
+  },
+
+  /* --------------------------- CANCELLATION ------------------------------ */
+  {
+    id: "cancel-subscription",
+    category: "cancellation",
+    title: "Cancel Pro Continuous subscription (§ 312k BGB)",
+    shortQuestion: "How do I cancel my Pro Continuous subscription?",
+    summary:
+      "You can cancel Pro Continuous at any time with two zero-friction self-serve options — either inside Stripe Billing Portal or without logging in via our statutory German § 312k BGB 2-step cancellation page.",
+    steps: [
+      "Option A (No login required — § 312k BGB): Open /kuendigen (or /cancel-subscription), enter your account email, select ordinary termination, and confirm. Renewal stops immediately at period end and Resend dispatches a timestamped confirmation email (§ 312k Abs. 4 BGB).",
+      "Option B (Signed in): Open /dashboard → “Manage Billing” → Stripe Billing Portal → “Cancel plan”.",
+      "Your Pro Continuous access, Hosted MCP surfaces, and API keys remain active through the end of your already-paid monthly period — no hidden retention screens or support hoops.",
+    ],
+    actions: [
+      { label: "Cancel Subscription Now (/kuendigen)", href: "/kuendigen", emphasis: "primary" },
+      { label: "Open Dashboard Billing Portal", href: "/dashboard", emphasis: "secondary" },
+    ],
+    relatedIds: ["withdrawal-refund", "billing-invoices-vat"],
+    keywords: [
+      "cancel",
+      "cancellation",
+      "unsubscribe",
+      "kuendigen",
+      "kuendigung",
+      "abo",
+      "beenden",
+      "stop",
+      "312k",
+      "bgb",
+      "subscription",
+      "verlaengerung",
+      "renewal",
+      "terminate",
+      "termination",
+    ],
+    phrases: [
+      "cancel subscription",
+      "abo kuendigen",
+      "vertrag kuendigen",
+      "312k bgb",
+      "stop billing",
+      "cancel pro",
+      "cancel my plan",
+    ],
+    defaultTicketSubject: "Pro Continuous cancellation inquiry",
+  },
+  {
+    id: "withdrawal-refund",
+    category: "cancellation",
+    title: "Right of withdrawal (Widerrufsrecht) & refund policy",
+    shortQuestion: "Can I withdraw from a purchase or request a refund?",
+    summary:
+      "EU consumers have a statutory 14-day right of withdrawal (§§ 312g, 355 BGB), subject to the statutory digital-content exception (§ 356 Abs. 4/5 BGB) when immediate execution was explicitly confirmed at checkout.",
+    steps: [
+      "Read the complete bilingual statutory notice and withdrawal form on /widerruf (/withdrawal).",
+      "For digital services/kits where you explicitly consented at checkout to immediate unlocking and acknowledged expiry of the withdrawal right upon full execution (§ 356 Abs. 4/5 BGB), withdrawal expires once fulfilled.",
+      "If you experienced a genuine technical defect, duplicate charge, or unfulfilled order (§§ 327–327u BGB), submit a priority ticket below with your email and purchase date — we review and resolve billing anomalies promptly.",
+    ],
+    actions: [
+      { label: "Read Statutory Withdrawal Notice (/widerruf)", href: "/widerruf", emphasis: "primary" },
+      { label: "Cancel Recurring Subscription (/kuendigen)", href: "/kuendigen", emphasis: "secondary" },
+    ],
+    relatedIds: ["cancel-subscription", "billing-credits-missing"],
+    keywords: [
+      "refund",
+      "money back",
+      "widerruf",
+      "widerrufen",
+      "widerrufsrecht",
+      "withdrawal",
+      "erstattung",
+      "rueckerstattung",
+      "geld zurueck",
+      "356",
+      "355",
+      "312g",
+      "duplicate",
+      "doppelt",
+      "chargeback",
+      "storno",
+    ],
+    phrases: [
+      "request a refund",
+      "money back",
+      "geld zurueck",
+      "widerruf erklaeren",
+      "right of withdrawal",
+      "charged twice",
+      "doppelt abgebucht",
+    ],
+    defaultTicketSubject: "Withdrawal or refund inquiry",
+  },
+
+  /* ----------------------------- AUTH / OTP ------------------------------ */
+  {
+    id: "auth-otp-missing",
+    category: "auth",
+    title: "6-digit sign-in OTP email didn't arrive",
+    shortQuestion: "My 6-digit login code isn't arriving — how do I fix it?",
+    summary:
+      "Parsory uses passwordless 6-digit verification codes dispatched via Resend from noreply@parsory.com (valid for 10 minutes, max 5 attempts).",
+    steps: [
+      "Wait 45–60 seconds and check your Spam, Junk, Promotions, or Microsoft 365 Quarantine folder for emails from noreply@parsory.com.",
+      "Double-check the spelling of your email address — there is no separate registration step; entering your email creates or signs in to your account automatically.",
+      "Avoid clicking “Send code” repeatedly in rapid succession: each new code supersedes earlier codes and strict anti-abuse rate limits apply per email and IP.",
+      "If your corporate mail server blocks transactional mail, allowlist noreply@parsory.com (DKIM-signed on parsory.com / send.parsory.com) or sign in with an alternate work email.",
+    ],
+    actions: [
+      { label: "Check System Status (/status)", href: "/status", emphasis: "primary" },
+      { label: "Return to Home & Sign In", href: "/", emphasis: "secondary" },
+    ],
+    relatedIds: ["auth-anonymous-scans", "privacy-gdpr-request"],
+    keywords: [
+      "otp",
+      "code",
+      "login",
+      "signin",
+      "sign-in",
+      "anmelden",
+      "einloggen",
+      "verification",
+      "verifizierung",
+      "email",
+      "mail",
+      "spam",
+      "resend",
+      "noreply",
+      "password",
+      "passwort",
+      "kommt nicht",
+      "not arriving",
+      "expired",
+      "abgelaufen",
+      "invalid code",
+    ],
+    phrases: [
+      "otp not arriving",
+      "code not received",
+      "code kommt nicht",
+      "kein code",
+      "cannot log in",
+      "cant sign in",
+      "kann mich nicht einloggen",
+      "forgot password",
+    ],
+    defaultTicketSubject: "6-digit sign-in OTP delivery issue",
+  },
+  {
+    id: "auth-anonymous-scans",
+    category: "auth",
+    title: "Claiming anonymous scans after signing in",
+    shortQuestion: "Where did the scan I ran before signing in go?",
+    summary:
+      "You never need an account to run your first scan. Parsory stores a strictly necessary first-party cookie (parsory_anon_token, 30 days) and automatically links all anonymous scans to your account when you verify your 6-digit OTP in the same browser.",
+    steps: [
+      "Sign in from the same browser (non-incognito) where you ran the anonymous scan — all linked reports appear immediately in /dashboard.",
+      "If you switched browsers, devices, or used an incognito window, simply open the report permalink (/scan/<id>) or re-run the scan while signed in.",
+    ],
+    actions: [
+      { label: "Open Dashboard", href: "/dashboard", emphasis: "primary" },
+      { label: "Run a New Scan", href: "/", emphasis: "secondary" },
+    ],
+    relatedIds: ["auth-otp-missing", "scanner-rescan-cache"],
+    keywords: [
+      "anonymous",
+      "anonym",
+      "lost scan",
+      "history",
+      "verlauf",
+      "dashboard",
+      "missing scan",
+      "cookie",
+      "anon",
+      "claim",
+      "verknuepfen",
+      "weg",
+      "verschwunden",
+    ],
+    phrases: [
+      "anonymous scan",
+      "scan disappeared",
+      "scan ist weg",
+      "where is my scan",
+      "link scan to account",
+    ],
+    defaultTicketSubject: "Missing scan in Dashboard history",
+  },
+
+  /* ------------------------------ SCANNER -------------------------------- */
+  {
+    id: "scanner-failed-tls-waf",
+    category: "scanner",
+    title: "Scan failed: TLS/SSL alert, HTTP 403/WAF, timeout, or SSRF block",
+    shortQuestion: "Why did my domain scan fail with an error?",
+    summary:
+      "Parsory runs a dual-fetch pipeline (Raw HTTP + sandboxed Chromium on ports 80/443) with strict SSRF protection. Almost all failed scans trace to one of four concrete origin conditions.",
+    steps: [
+      "TLS / SSL error (EPROTO, SSL alert 80, CERT_HAS_EXPIRED): The origin does not serve a valid public TLS certificate chain (for example, a parked domain, missing intermediate cert, or Cloudflare DNS still propagating). Verify with curl -I https://yourdomain.com.",
+      "HTTP 403 / WAF / Bot Challenge: Cloudflare Bot Fight Mode, AWS WAF, or Akamai blocked headless requests. Allow standard public GET requests for ParsoryBot or disable managed JS challenges on public marketing pages.",
+      "HTTP 400 SSRF / Private IP Blocked: Parsory intentionally blocks localhost, 127.0.0.1, RFC 1918 LAN IPs, and Tailscale CGNAT (100.64.0.0/10). The target URL must resolve to a public internet IP.",
+      "Timeout (> 15s) or 5xx: Target TTFB exceeded 15 seconds or returned a server error. Verify your origin responds quickly and check /status.",
+    ],
+    snippet: {
+      title: "Verify public TLS & HTTP headers from your terminal",
+      language: "bash",
+      code: "curl -sS -I https://yourdomain.com/\n# Expect: HTTP/2 200 (or 301 -> https://...) with valid TLS cert",
+    },
+    actions: [
+      { label: "Check Parsory System Status", href: "/status", emphasis: "primary" },
+      { label: "Retry Scan on Homepage", href: "/", emphasis: "secondary" },
+    ],
+    relatedIds: ["scanner-ssr-gap-score", "scanner-rescan-cache"],
+    keywords: [
+      "fail",
+      "failed",
+      "error",
+      "fehler",
+      "fehlgeschlagen",
+      "tls",
+      "ssl",
+      "eproto",
+      "cert",
+      "certificate",
+      "zertifikat",
+      "403",
+      "401",
+      "400",
+      "502",
+      "503",
+      "504",
+      "429",
+      "waf",
+      "cloudflare",
+      "bot",
+      "blocked",
+      "blockiert",
+      "timeout",
+      "ssrf",
+      "localhost",
+      "tailscale",
+      "private ip",
+      "dns",
+      "enotfound",
+      "econnrefused",
+    ],
+    phrases: [
+      "scan failed",
+      "scan fehlgeschlagen",
+      "ssl alert",
+      "eproto",
+      "403 forbidden",
+      "waf blocked",
+      "ssrf blocked",
+      "private ip",
+      "timed out",
+    ],
+    defaultTicketSubject: "Domain scan failed with error",
+  },
+  {
+    id: "scanner-ssr-gap-score",
+    category: "scanner",
+    title: "Low score or SSR Hydration Gap even though the site looks fine in Chrome",
+    shortQuestion: "Why is my Agent Readability or SSR score low?",
+    summary:
+      "Human browsers execute megabytes of client JavaScript — many AI retrieval crawlers (ChatGPT Search, Claude, Perplexity) inspect raw HTTP HTML first. Parsory compares Raw HTTP against Hydrated Chromium to expose exactly what agents miss.",
+    steps: [
+      "Check the SSR Content Availability card in your report: if raw HTML contains < 50% of rendered text, your site is shipping a client-only SPA shell to HTTP agents.",
+      "You do NOT need to rebuild your human frontend (“The Second Door”): deploy your Parsory Headless Transformation Kit (/llms.txt, /.well-known/mcp/server-card.json, Schema.org JSON-LD, Accept: text/markdown middleware, AI crawler robots rules) beside your existing site.",
+      "Every Parsory score (0–100 across Perception, Structure, and Operability) is 100% deterministic — expand the 10 check items in your report to see exact point breakdowns and evidence.",
+    ],
+    actions: [
+      { label: "How to Deploy the Headless Kit", href: "/support?topic=integration-kit-deploy", emphasis: "primary" },
+      { label: "View API & Scoring Docs", href: "/api-docs", emphasis: "secondary" },
+    ],
+    relatedIds: ["integration-kit-deploy", "scanner-rescan-cache", "integration-hosted-mcp"],
+    keywords: [
+      "score",
+      "low score",
+      "niedrig",
+      "punkte",
+      "ssr",
+      "hydration",
+      "spa",
+      "react",
+      "vite",
+      "next",
+      "javascript",
+      "raw html",
+      "perception",
+      "structure",
+      "operability",
+      "json-ld",
+      "schema",
+      "llms.txt",
+      "crawlers",
+      "gptbot",
+      "claudebot",
+      "robots",
+    ],
+    phrases: [
+      "low score",
+      "ssr gap",
+      "hydration gap",
+      "why is my score",
+      "warum ist mein score",
+      "improve score",
+      "score verbessern",
+    ],
+    defaultTicketSubject: "Question about deterministic score or SSR findings",
+  },
+  {
+    id: "scanner-rescan-cache",
+    category: "scanner",
+    title: "Deployed fixes, but Parsory still shows an older score",
+    shortQuestion: "How do I force a fresh re-scan after deploying my fixes?",
+    summary:
+      "Public anonymous scans are cached for up to 24 hours in Redis to prevent duplicate load on target sites. Signed-in accounts can trigger fresh scans cleanly from their workspace.",
+    steps: [
+      "First confirm your deployed files are publicly live with curl -I https://yourdomain.com/llms.txt and curl -I https://yourdomain.com/.well-known/mcp/server-card.json.",
+      "Sign in and trigger a fresh scan from /dashboard (or add your domain to Pro Continuous monitoring for automatic weekly drift checks and instant Hosted MCP refresh).",
+      "If Cloudflare or your own CDN caches old HTML/robots.txt responses, purge your CDN cache before re-scanning.",
+    ],
+    actions: [
+      { label: "Open Dashboard to Re-Scan", href: "/dashboard", emphasis: "primary" },
+      { label: "Run New Scan", href: "/", emphasis: "secondary" },
+    ],
+    relatedIds: ["integration-kit-deploy", "scanner-ssr-gap-score"],
+    keywords: [
+      "cache",
+      "cached",
+      "old score",
+      "rescan",
+      "re-scan",
+      "refresh",
+      "neu scannen",
+      "aktualisieren",
+      "24h",
+      "24 hours",
+      "stale",
+      "veraltet",
+      "deployed",
+    ],
+    phrases: [
+      "still shows old",
+      "force rescan",
+      "neu scannen",
+      "clear cache",
+      "old score",
+      "alte punktzahl",
+    ],
+    defaultTicketSubject: "Stale scan result after deploying fixes",
+  },
+
+  /* ---------------------------- INTEGRATION ------------------------------ */
+  {
+    id: "integration-kit-deploy",
+    category: "integration",
+    title: "Deploying the 10-file Headless Transformation Kit ZIP",
+    shortQuestion: "How do I integrate the 10-file Headless Kit ZIP into my site?",
+    summary:
+      "Every unlocked report generates a host-agnostic, SHA-256 verified 10-file Headless Transformation Kit that works on Next.js/Vercel, Shopify, WordPress, Webflow, Cloudflare, or self-hosted stacks without altering your human UI.",
+    steps: [
+      "Fastest path (AI IDE — 1 prompt): Unzip the kit and open AI_IDE_FIX_PROMPT.md in Cursor, Claude Code, Windsurf, Copilot, or Antigravity. Paste it directly — it contains your stack fingerprint, exact failing checks, and file target paths.",
+      "Static / Public root files: Place llms.txt, llms-full.txt, well-known-mcp-server-card.json (as /.well-known/mcp/server-card.json), and well-known-api-catalog.json (as /.well-known/api-catalog) into your public/ static root.",
+      "HTML & Robots: Merge schema-org.jsonld into your <head> as <script type=\"application/ld+json\"> and merge robots-ai-patch.txt into /robots.txt.",
+      "Optional Middleware & MCP Starter: Wire markdown-middleware.ts (for Accept: text/markdown + RFC 8288 Link headers) and mcp-server-starter.ts, or skip hosting MCP yourself by enabling Parsory Pro's Instant Hosted MCP Surface.",
+      "Verify integrity anytime with sha256sum -c MANIFEST.sha256.",
+    ],
+    snippet: {
+      title: "Verify ZIP integrity & inspect included files",
+      language: "bash",
+      code: "unzip parsory-headless-kit-*.zip -d ./parsory-kit\ncd ./parsory-kit && sha256sum -c MANIFEST.sha256\n# Then hand AI_IDE_FIX_PROMPT.md to Cursor / Claude Code / Antigravity",
+    },
+    actions: [
+      { label: "Read Full Integration Docs (/api-docs)", href: "/api-docs", emphasis: "primary" },
+      { label: "Connect Hosted MCP Instead", href: "/support?topic=integration-hosted-mcp", emphasis: "secondary" },
+    ],
+    relatedIds: ["integration-hosted-mcp", "integration-ci-api", "scanner-rescan-cache"],
+    keywords: [
+      "zip",
+      "kit",
+      "headless kit",
+      "deploy",
+      "integrate",
+      "integration",
+      "einbauen",
+      "integrieren",
+      "install",
+      "installieren",
+      "llms.txt",
+      "llms-full.txt",
+      "manifest",
+      "sha256",
+      "next.js",
+      "nextjs",
+      "vercel",
+      "shopify",
+      "wordpress",
+      "webflow",
+      "middleware",
+      "cursor",
+      "claude code",
+      "prompt",
+      "schema-org",
+      "jsonld",
+    ],
+    phrases: [
+      "how to deploy",
+      "how do i integrate",
+      "wie baue ich ein",
+      "wie integriere ich",
+      "deploy headless kit",
+      "integrate headless kit",
+      "headless kit zip",
+      "kit zip",
+      "zip file",
+      "ai_ide_fix_prompt",
+      "well-known",
+    ],
+    defaultTicketSubject: "Help integrating the Headless Transformation Kit",
+  },
+  {
+    id: "integration-hosted-mcp",
+    category: "integration",
+    title: "Connecting Parsory's Hosted Live MCP Server & Pro Remote MCP",
+    shortQuestion: "How do I connect Parsory's Hosted MCP server to Claude, Cursor, or ChatGPT?",
+    summary:
+      "Pro Continuous automatically compiles every monitored domain into a live, callable Streamable HTTP MCP Server at /api/surface/<domain>/mcp (4 read-only tools: get_overview, get_pricing, list_sections, search_content) — plus gives your coding agent access to Parsory's Pro Remote MCP at POST /api/mcp.",
+    steps: [
+      "In /dashboard, add your domain to Monitoring (up to 5 domains on Pro Continuous). Its Hosted MCP surface goes live immediately after a completed public scan.",
+      "Test your live Hosted MCP endpoint with the curl command below (you can also test our public showcase at https://parsory.com/api/surface/parsory.com/mcp anytime).",
+      "For Pro Remote MCP (audit URLs & pull kits directly inside Cursor / Claude Desktop), create a prs_live_... API key in /dashboard and add the MCP JSON configuration from /api-docs.",
+    ],
+    snippet: {
+      title: "Test a Live Hosted Domain MCP Server (JSON-RPC 2.0)",
+      language: "bash",
+      code: 'curl -s -X POST https://parsory.com/api/surface/parsory.com/mcp \\\n  -H "Content-Type: application/json" \\\n  -d \'{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}\'',
+    },
+    actions: [
+      { label: "Open MCP & API Documentation", href: "/api-docs", emphasis: "primary" },
+      { label: "Manage Monitored Domains", href: "/dashboard", emphasis: "secondary" },
+    ],
+    relatedIds: ["integration-ci-api", "integration-kit-deploy", "billing-plans-compare"],
+    keywords: [
+      "mcp",
+      "hosted mcp",
+      "surface",
+      "claude",
+      "cursor",
+      "chatgpt",
+      "agent",
+      "json-rpc",
+      "tools/list",
+      "tools/call",
+      "server-card",
+      "streamable",
+      "remote mcp",
+      "get_overview",
+      "get_pricing",
+    ],
+    phrases: [
+      "connect mcp",
+      "hosted mcp",
+      "mcp server",
+      "mcp einbinden",
+      "claude desktop",
+      "remote mcp",
+      "api/surface",
+    ],
+    defaultTicketSubject: "Hosted MCP or Pro Remote MCP setup question",
+  },
+  {
+    id: "integration-ci-api",
+    category: "integration",
+    title: "Using CI/CD API keys (prs_live_...) & POST /api/v1/scan",
+    shortQuestion: "How do I automate scans in CI/CD with an API key?",
+    summary:
+      "Pro Continuous includes programmatic API keys (Authorization: Bearer prs_live_...) to trigger scans, poll results, and fail CI builds if Agent Readability drops below your threshold.",
+    steps: [
+      "Open /dashboard → API Keys → Generate Key. Copy the prs_live_... token immediately (only its SHA-256 hash is stored server-side; you can revoke and rotate keys anytime).",
+      "Store the token as a repository secret (e.g. PARSORY_API_KEY) in GitHub Actions or GitLab CI.",
+      "Send POST https://parsory.com/api/v1/scan with Authorization: Bearer $PARSORY_API_KEY and JSON body {\"url\":\"https://yourdomain.com\"}.",
+    ],
+    snippet: {
+      title: "Queue a programmatic CI/CD scan via curl",
+      language: "bash",
+      code: 'curl -s -X POST https://parsory.com/api/v1/scan \\\n  -H "Authorization: Bearer prs_live_your_key" \\\n  -H "Content-Type: application/json" \\\n  -d \'{"url":"https://yourdomain.com"}\'',
+    },
+    actions: [
+      { label: "View Full API Reference (/api-docs)", href: "/api-docs", emphasis: "primary" },
+      { label: "Manage API Keys in Dashboard", href: "/dashboard", emphasis: "secondary" },
+    ],
+    relatedIds: ["integration-hosted-mcp", "integration-kit-deploy"],
+    keywords: [
+      "api",
+      "api key",
+      "apikey",
+      "bearer",
+      "prs_live",
+      "ci",
+      "cd",
+      "ci/cd",
+      "github actions",
+      "gitlab",
+      "v1/scan",
+      "openapi",
+      "swagger",
+      "token",
+      "webhook",
+      "rate limit",
+    ],
+    phrases: [
+      "api key",
+      "github actions",
+      "ci/cd",
+      "prs_live",
+      "api/v1/scan",
+      "openapi",
+    ],
+    defaultTicketSubject: "CI/CD API key or endpoint question",
+  },
+
+  /* --------------------------- AGENCY & PRIVACY -------------------------- */
+  {
+    id: "agency-custom-b2b",
+    category: "agency",
+    title: "Agency & Custom B2B plans (more than 5 monitored domains)",
+    shortQuestion: "I need to monitor more than 5 domains or manage client sites — do you offer custom plans?",
+    summary:
+      "Pro Continuous covers up to 5 monitored domains on any host for 18.95 € / month. For agencies, multi-brand operators, and enterprises managing larger portfolios, we provide tailored B2B plans on request.",
+    steps: [
+      "Open the support ticket form below with category “Agency & Custom B2B (> 5 Domains)”.",
+      "Include your approximate domain count, preferred stack(s), and whether you need multi-domain Hosted MCP surfaces or CI/CD seat volume.",
+      "We reply directly within 1 business day with a transparent, custom B2B proposal.",
+    ],
+    actions: [
+      { label: "Review Standard Plans (/pricing)", href: "/pricing", emphasis: "secondary" },
+    ],
+    relatedIds: ["billing-plans-compare", "integration-hosted-mcp"],
+    keywords: [
+      "agency",
+      "agentur",
+      "b2b",
+      "enterprise",
+      "custom",
+      "more than 5",
+      "mehr als 5",
+      "10 domains",
+      "20 domains",
+      "50 domains",
+      "portfolio",
+      "clients",
+      "kunden",
+      "sla",
+      "white label",
+      "whitelabel",
+      "reseller",
+      "team",
+    ],
+    phrases: [
+      "more than 5 domains",
+      "mehr als 5 domains",
+      "agency plan",
+      "custom b2b",
+      "enterprise plan",
+      "client domains",
+    ],
+    defaultTicketSubject: "Custom B2B / Agency inquiry (> 5 domains)",
+  },
+  {
+    id: "privacy-gdpr-request",
+    category: "privacy",
+    title: "GDPR / DSGVO rights, account deletion & zero-tracking policy",
+    shortQuestion: "How do I delete my account or submit a GDPR / DSGVO request?",
+    summary:
+      "Parsory runs with zero third-party ad trackers, zero external font CDNs, and only two strictly necessary first-party cookies (§ 25 Abs. 2 Nr. 2 TDDDG). You can exercise all Art. 15–21 GDPR rights directly.",
+    steps: [
+      "Review our full bilingual Privacy Policy (/datenschutz / /privacy), including sub-processors (Resend for transactional mail, Stripe for billing) and retention periods (§ 147 AO / § 257 HGB for statutory invoices).",
+      "If you have an active Pro subscription, cancel it first at /kuendigen so billing stops cleanly.",
+      "To request full account deletion, data export (Art. 15 / 20 GDPR), or scan removal, submit a priority Privacy ticket below from the account email address — we verify ownership and process it within statutory deadlines.",
+    ],
+    actions: [
+      { label: "Read Privacy Policy (/datenschutz)", href: "/datenschutz", emphasis: "primary" },
+      { label: "Legal Notice / Impressum", href: "/impressum", emphasis: "secondary" },
+    ],
+    relatedIds: ["cancel-subscription", "auth-otp-missing"],
+    keywords: [
+      "gdpr",
+      "dsgvo",
+      "privacy",
+      "datenschutz",
+      "delete",
+      "deletion",
+      "loeschen",
+      "loeschung",
+      "konto loeschen",
+      "account deletion",
+      "art 15",
+      "art 17",
+      "auskunft",
+      "data export",
+      "cookies",
+      "tdddg",
+      "subprocessor",
+      "auftragsverarbeiter",
+      "avv",
+      "dpa",
+      "security",
+      "vulnerability",
+      "sicherheitsluecke",
+    ],
+    phrases: [
+      "delete my account",
+      "konto loeschen",
+      "daten loeschen",
+      "gdpr request",
+      "dsgvo auskunft",
+      "privacy policy",
+      "data processing agreement",
+    ],
+    defaultTicketSubject: "GDPR / Privacy or account deletion request",
+  },
+] as const;
+
+export const SUPPORT_QUICK_STARTERS: readonly string[] = [
+  "billing-invoices-vat",
+  "cancel-subscription",
+  "auth-otp-missing",
+  "scanner-failed-tls-waf",
+  "integration-kit-deploy",
+  "integration-hosted-mcp",
+  "agency-custom-b2b",
+  "privacy-gdpr-request",
+] as const;
+
+export function getSupportTopicById(id: string | null | undefined): SupportTopic | null {
+  if (!id) return null;
+  return SUPPORT_TOPICS.find((t) => t.id === id) ?? null;
+}
+
+export function getTopicsByCategory(
+  category: SupportTicketCategory,
+): SupportTopic[] {
+  return SUPPORT_TOPICS.filter((t) => t.category === category);
+}
+
+/**
+ * Normalizes English & German queries (umlaut folding, diacritic stripping, lowercase).
+ */
+export function normalizeSupportText(input: string): string {
+  return input
+    .toLowerCase()
+    .replace(/ä/g, "ae")
+    .replace(/ö/g, "oe")
+    .replace(/ü/g, "ue")
+    .replace(/ß/g, "ss")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9./\-_€\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export interface SupportMatchResult {
+  query: string;
+  confidence: "high" | "medium" | "low";
+  bestMatch: SupportTopic | null;
+  alternatives: SupportTopic[];
+  suggestedCategory: SupportTicketCategory;
+}
+
+/**
+ * Deterministic, zero-hallucination intent matcher covering English & German
+ * customer queries and technical error codes.
+ */
+export function matchSupportQuery(rawQuery: string): SupportMatchResult {
+  const normalized = normalizeSupportText(rawQuery);
+  if (!normalized) {
+    return {
+      query: rawQuery,
+      confidence: "low",
+      bestMatch: null,
+      alternatives: [],
+      suggestedCategory: "other",
+    };
+  }
+
+  const tokens = normalized
+    .split(" ")
+    .filter((t) => t.length >= 2);
+
+  const scored: Array<{ topic: SupportTopic; score: number }> = [];
+
+  for (const topic of SUPPORT_TOPICS) {
+    let score = 0;
+
+    // 1. High-precision phrase hits
+    for (const phrase of topic.phrases) {
+      const pNorm = normalizeSupportText(phrase);
+      if (pNorm && normalized.includes(pNorm)) {
+        score += 12;
+      }
+    }
+
+    // 2. Keyword exact & prefix/substring matches
+    for (const keyword of topic.keywords) {
+      const kNorm = normalizeSupportText(keyword);
+      if (!kNorm) continue;
+
+      if (kNorm.includes(" ")) {
+        if (normalized.includes(kNorm)) {
+          score += 8;
+        }
+        continue;
+      }
+
+      if (tokens.includes(kNorm)) {
+        score += 5;
+      } else if (
+        kNorm.length >= 4 &&
+        tokens.some((tok) => tok.length >= 4 && (tok.startsWith(kNorm) || kNorm.startsWith(tok)))
+      ) {
+        score += 3;
+      } else if (kNorm.length >= 4 && normalized.includes(kNorm)) {
+        score += 2;
+      }
+    }
+
+    // 3. Title/question token overlap (gentle tie-breaker)
+    const titleNorm = normalizeSupportText(`${topic.title} ${topic.shortQuestion}`);
+    for (const tok of tokens) {
+      if (tok.length >= 4 && titleNorm.includes(tok)) {
+        score += 1;
+      }
+    }
+
+    if (score > 0) {
+      scored.push({ topic, score });
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+
+  const top = scored[0];
+  if (!top || top.score < 3) {
+    return {
+      query: rawQuery,
+      confidence: "low",
+      bestMatch: null,
+      alternatives: SUPPORT_TOPICS.slice(0, 4),
+      suggestedCategory: "other",
+    };
+  }
+
+  const confidence: "high" | "medium" | "low" =
+    top.score >= 8 ? "high" : top.score >= 5 ? "medium" : "low";
+
+  const alternatives = scored
+    .slice(1, 4)
+    .filter((entry) => entry.score >= Math.max(3, top.score * 0.35))
+    .map((entry) => entry.topic);
+
+  return {
+    query: rawQuery,
+    confidence,
+    bestMatch: top.topic,
+    alternatives,
+    suggestedCategory: top.topic.category,
+  };
+}
