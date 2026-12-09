@@ -155,7 +155,7 @@ export const supportTicketSchema = z.object({
   locale: z.enum(["en", "de"]).optional().default("en"),
   privacyAccepted: z.literal(true, {
     error:
-      "Please confirm our Privacy Policy notice so we can process your request.",
+      "Please tick the GDPR & US email transfer consent box (Art. 49(1)(a) GDPR) before submitting.",
   }),
   /** Hidden anti-spam honeypot field — humans never fill this. */
   website: z.string().max(200).optional().default(""),

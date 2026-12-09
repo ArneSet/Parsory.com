@@ -468,17 +468,31 @@ export function SupportTicketForm({
         </div>
       </div>
 
-      <label className="flex cursor-pointer items-start gap-3 text-[13px] leading-relaxed text-[#9BA3B3]">
+      <label className="flex cursor-pointer items-start gap-3 text-[12.5px] leading-relaxed text-[#9BA3B3]">
         <input
           type="checkbox"
+          required
           checked={privacyAccepted}
           onChange={(e) => setPrivacyAccepted(e.target.checked)}
           className="mt-[3px] h-4 w-4 shrink-0 cursor-pointer rounded border-white/20 bg-[#0B0B12] accent-[#6A5CFF]"
         />
         <span>
-          I agree that Parsory processes this request, sends a confirmation via Resend, and handles
-          email correspondence via its US-hosted mailbox pursuant to Art. 6(1)(b)/(f) &amp;
-          Art. 49(1)(a) GDPR, as described in the{" "}
+          <strong className="font-medium text-[#D5DAE8]">
+            GDPR &amp; US Email Transfer Consent (Art. 6(1)(b)/(f) &amp; Art. 49(1)(a) GDPR):
+          </strong>{" "}
+          I expressly consent to Parsory processing this ticket, sending a receipt via Resend, and
+          routing email correspondence through <strong>Purelymail LLC (USA)</strong>. I acknowledge
+          that Purelymail operates in the United States without an EU adequacy decision or
+          EU-U.S. DPF/SCC safeguards (which carries risks such as potential access by US authorities
+          without equivalent EU legal remedies). Consent is voluntary, revocable anytime for the
+          future (Art. 7(3) GDPR), and postal contact remains available via our{" "}
+          <Link
+            href="/impressum"
+            className="text-[#D5DAE8] underline decoration-white/25 underline-offset-2 transition-colors hover:text-[#F5F6FA]"
+          >
+            Legal Notice
+          </Link>
+          . Details in the{" "}
           <Link
             href="/datenschutz"
             className="text-[#D5DAE8] underline decoration-white/25 underline-offset-2 transition-colors hover:text-[#F5F6FA]"

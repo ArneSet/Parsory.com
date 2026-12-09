@@ -358,13 +358,16 @@ export function PrivacyDe() {
           Ticket-Benachrichtigungen) nutzen wir den E-Mail-Hosting-Dienst{" "}
           <strong>Purelymail</strong> (Purelymail LLC, USA). Purelymail LLC ist nicht unter dem
           EU-U.S. Data Privacy Framework zertifiziert; die Verarbeitung erfolgt in den USA ohne
-          Angemessenheitsbeschluss der EU-Kommission. Die Übermittlung erfolgt bei von Ihnen
+          Angemessenheitsbeschluss der EU-Kommission und ohne Standardvertragsklauseln (mögliche
+          Risiken: Zugriff durch US-Behörden zu Kontroll- und Überwachungszwecken ohne
+          gleichwertige EU-Rechtsschutzmöglichkeiten). Die Übermittlung erfolgt bei von Ihnen
           initiierten vertragsbezogenen oder vorvertraglichen Anfragen gemäß{" "}
           <strong>Art. 49 Abs. 1 lit. b DSGVO</strong> (erforderlich zur Durchführung
           vorvertraglicher Maßnahmen bzw. zur Vertragserfüllung) bzw. auf Grundlage Ihrer
-          ausdrücklichen Einwilligung bei Absenden des Support-Formulars (
-          <strong>Art. 49 Abs. 1 lit. a DSGVO</strong>). Für sensible Anfragen ohne
-          E-Mail-Übermittlung steht Ihnen alternativ jederzeit der Postweg gemäß unserem{" "}
+          ausdrücklichen, vorab eingeholten Einwilligung beim Absenden des Support-Formulars (
+          <strong>Art. 49 Abs. 1 lit. a DSGVO</strong>; jederzeit mit Wirkung für die Zukunft
+          widerrufbar gemäß Art. 7 Abs. 3 DSGVO). Für sensible Anfragen ohne E-Mail-Übermittlung
+          steht Ihnen alternativ jederzeit der Postweg gemäß unserem{" "}
           <Link href="/impressum">Impressum</Link> offen.
         </p>
         <p>
@@ -539,10 +542,13 @@ export function PrivacyEn() {
           (including internal ticket alerts) are operated via <strong>Purelymail</strong>{" "}
           (Purelymail LLC, USA). Purelymail LLC is not certified under the EU-U.S. Data Privacy
           Framework and processes email in the United States without an EU Commission adequacy
-          decision. For user-initiated contractual or pre-contractual inquiries, this transfer
-          relies on <strong>Art. 49(1)(b) GDPR</strong> (necessary for contract performance or
-          pre-contractual steps), or on your express consent when submitting the support form (
-          <strong>Art. 49(1)(a) GDPR</strong>). If you prefer to avoid email transmission for
+          decision or Standard Contractual Clauses (possible risks include access by US authorities
+          for oversight/surveillance without equivalent EU judicial remedies). For user-initiated
+          contractual or pre-contractual inquiries, this transfer relies on{" "}
+          <strong>Art. 49(1)(b) GDPR</strong> (necessary for contract performance or
+          pre-contractual steps), or on your express, informed consent via the mandatory checkbox
+          when submitting the support form (<strong>Art. 49(1)(a) GDPR</strong>; revocable anytime
+          for the future under Art. 7(3) GDPR). If you prefer to avoid email transmission for
           sensitive inquiries, you may contact us by postal mail at the address in our{" "}
           <Link href="/legal-notice">Legal Notice</Link>.
         </p>
