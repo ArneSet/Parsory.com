@@ -23,6 +23,9 @@ import {
 describe("Automated Support Knowledge & Intent Engine", () => {
   it("resolves English and German real-world customer queries deterministically", () => {
     const cases: Array<[string, string]> = [
+      ["Muss ich meine Website neu bauen oder mein Hosting wechseln?", "sales-second-door-no-rebuild"],
+      ["Why Parsory instead of Cloudflare or free checkers?", "sales-why-not-free-checkers"],
+      ["Wie schnell werde ich mit Parsory agent-ready?", "sales-how-fast-results"],
       ["Wo kann ich meine Rechnung mit 19 UStG herunterladen?", "billing-invoices-vat"],
       ["Download my Stripe PDF invoice", "billing-invoices-vat"],
       ["I paid 8.99 € but my credits are still missing", "billing-credits-missing"],

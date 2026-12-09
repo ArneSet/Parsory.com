@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   ArrowUpRight,
   CheckCircle2,
+  LifeBuoy,
   MessageSquarePlus,
   Send,
   X,
@@ -25,8 +26,10 @@ import {
 import { cn } from "@/lib/utils/cn";
 
 interface RouteContext {
+  mode: "growth" | "support";
   bubblePrompt: string;
   bubbleSublabel: string;
+  introCopy: string;
   delayMs: number;
   starterIds: readonly string[];
   allowAutoBubble: boolean;
@@ -35,13 +38,16 @@ interface RouteContext {
 function getRouteSupportContext(pathname: string): RouteContext {
   if (pathname.startsWith("/pricing")) {
     return {
-      bubblePrompt: "Choosing between Pass & Pro?",
-      bubbleSublabel: "Instant answers · 0 ms",
-      delayMs: 3200,
+      mode: "growth",
+      bubblePrompt: "Pass (8.99 €) or Pro (18.95 €)?",
+      bubbleSublabel: "Compare ROI · No CDN lock-in",
+      introCopy:
+        "Ask about plans, ROI vs. CDN-locked tools, Hosted MCP, or § 19 UStG invoices — instant verified answers in EN or DE.",
+      delayMs: 3000,
       starterIds: [
         "billing-plans-compare",
-        "billing-invoices-vat",
-        "cancel-subscription",
+        "sales-why-not-free-checkers",
+        "sales-second-door-no-rebuild",
         "agency-custom-b2b",
       ],
       allowAutoBubble: true,
@@ -54,14 +60,17 @@ function getRouteSupportContext(pathname: string): RouteContext {
     pathname.startsWith("/report/")
   ) {
     return {
-      bubblePrompt: "Questions about this score?",
-      bubbleSublabel: "SSR, Kit ZIP & Hosted MCP",
-      delayMs: 3500,
+      mode: "growth",
+      bubblePrompt: "Want to fix this score fast?",
+      bubbleSublabel: "10-file Kit or 1-click Hosted MCP",
+      introCopy:
+        "See how to turn this audit into a live Hosted MCP server or deploy the 10-file Headless Kit without rebuilding your frontend.",
+      delayMs: 3200,
       starterIds: [
+        "sales-how-fast-results",
         "scanner-ssr-gap-score",
         "integration-kit-deploy",
         "integration-hosted-mcp",
-        "scanner-rescan-cache",
       ],
       allowAutoBubble: true,
     };
@@ -69,14 +78,17 @@ function getRouteSupportContext(pathname: string): RouteContext {
 
   if (pathname.startsWith("/api-docs")) {
     return {
-      bubblePrompt: "Setting up MCP or CI/CD?",
-      bubbleSublabel: "Instant config & fixes",
+      mode: "growth",
+      bubblePrompt: "Wiring Hosted MCP or CI/CD?",
+      bubbleSublabel: "Live JSON-RPC & API setup",
+      introCopy:
+        "Instant setup guides for Live Hosted Domain MCP, Pro Remote MCP (Cursor / Claude), CI/CD API keys, and Headless Kits.",
       delayMs: 3500,
       starterIds: [
         "integration-hosted-mcp",
         "integration-ci-api",
         "integration-kit-deploy",
-        "scanner-failed-tls-waf",
+        "sales-why-not-free-checkers",
       ],
       allowAutoBubble: true,
     };
@@ -84,13 +96,16 @@ function getRouteSupportContext(pathname: string): RouteContext {
 
   if (pathname.startsWith("/dashboard")) {
     return {
-      bubblePrompt: "Need an invoice or API key?",
-      bubbleSublabel: "Self-service shortcuts",
-      delayMs: 3500,
+      mode: "support",
+      bubblePrompt: "Need an invoice, key or MCP?",
+      bubbleSublabel: "Instant workspace help",
+      introCopy:
+        "Instant self-service for Stripe invoices, missing unlocks, Hosted MCP endpoints, API keys, and subscription management.",
+      delayMs: 3800,
       starterIds: [
         "billing-invoices-vat",
-        "billing-credits-missing",
         "integration-hosted-mcp",
+        "billing-credits-missing",
         "cancel-subscription",
       ],
       allowAutoBubble: true,
@@ -104,8 +119,11 @@ function getRouteSupportContext(pathname: string): RouteContext {
     pathname.startsWith("/withdrawal")
   ) {
     return {
+      mode: "support",
       bubblePrompt: "Questions on cancellation?",
       bubbleSublabel: "§ 312k BGB & withdrawal",
+      introCopy:
+        "Clear answers on § 312k BGB cancellation, statutory withdrawal (§ 356 BGB), Stripe invoices, and GDPR requests.",
       delayMs: 4000,
       starterIds: [
         "cancel-subscription",
@@ -119,14 +137,17 @@ function getRouteSupportContext(pathname: string): RouteContext {
 
   if (pathname.startsWith("/roadmap")) {
     return {
+      mode: "growth",
       bubblePrompt: "Ask Parsory",
-      bubbleSublabel: "Instant answers",
+      bubbleSublabel: "Instant product & technical answers",
+      introCopy:
+        "Ask how Parsory compiles any website into a live MCP server today — or ask any technical, pricing, or support question.",
       delayMs: 8000,
       starterIds: [
+        "sales-second-door-no-rebuild",
+        "sales-why-not-free-checkers",
         "billing-plans-compare",
         "integration-hosted-mcp",
-        "integration-kit-deploy",
-        "agency-custom-b2b",
       ],
       // Keep the 3D observatory roadmap cinema visually unobstructed
       allowAutoBubble: false,
@@ -134,21 +155,29 @@ function getRouteSupportContext(pathname: string): RouteContext {
   }
 
   return {
-    bubblePrompt: "Questions about Parsory?",
-    bubbleSublabel: "Instant answers · 0 ms",
-    delayMs: 4500,
+    mode: "growth",
+    bubblePrompt: "How does Parsory work?",
+    bubbleSublabel: "No rebuild · Hosted MCP · Plans",
+    introCopy:
+      "Ask anything about Parsory — zero-disruption integration, pricing vs. CDN tools, Hosted MCP setup, or technical support.",
+    delayMs: 4200,
     starterIds: [
+      "sales-second-door-no-rebuild",
+      "sales-why-not-free-checkers",
+      "sales-how-fast-results",
       "billing-plans-compare",
-      "scanner-ssr-gap-score",
-      "integration-hosted-mcp",
-      "scanner-failed-tls-waf",
     ],
     allowAutoBubble: true,
   };
 }
 
 /**
- * Context-aware Obsidian floating Support Launcher with Parsory Ribbon-P mark.
+ * Context-aware Obsidian floating Product Concierge & Support Launcher with Ribbon-P mark.
+ *
+ * Strategy:
+ * - Conversion-first on marketing/report/docs pages (answers pre-sales & technical
+ *   adoption questions to win customers), while seamlessly resolving any billing,
+ *   scanner, OTP, or § 312k support query entered in EN or DE.
  *
  * Privacy & Performance Invariants:
  * - Zero cookies, zero localStorage/sessionStorage (§ 25 TDDDG untouched)
@@ -244,13 +273,13 @@ export function SupportLauncher() {
 
   return (
     <div className="pointer-events-none fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2.5 sm:bottom-5 sm:right-5">
-      {/* Mini Assistant Popover Dialog */}
+      {/* Mini Product & Technical Concierge Popover */}
       {open && (
         <div
           role="dialog"
           aria-modal="false"
-          aria-label="Parsory Support Assistant"
-          className="pointer-events-auto flex w-[min(372px,calc(100vw-2rem))] max-h-[min(560px,calc(100vh-6rem))] flex-col overflow-hidden rounded-2xl border border-white/[0.12] bg-[#0D0E17] shadow-[0_24px_70px_rgba(0,0,0,0.75)]"
+          aria-label="Ask Parsory"
+          className="pointer-events-auto flex w-[min(378px,calc(100vw-2rem))] max-h-[min(568px,calc(100vh-6rem))] flex-col overflow-hidden rounded-2xl border border-white/[0.12] bg-[#0D0E17] shadow-[0_24px_70px_rgba(0,0,0,0.75)]"
         >
           {/* Subtle Obsidian Observatory Top Hairline */}
           <div
@@ -270,14 +299,14 @@ export function SupportLauncher() {
               </span>
               <div className="min-w-0">
                 <p className="truncate text-[13.5px] font-semibold leading-tight text-[#F5F6FA]">
-                  Parsory Assistant
+                  Ask Parsory
                 </p>
                 <p className="mt-0.5 flex items-center gap-1.5 font-mono text-[10.5px] text-[#34D399]">
                   <span
                     aria-hidden="true"
                     className="h-1.5 w-1.5 rounded-full bg-[#34D399]"
                   />
-                  Instant &middot; Verified answers
+                  Product, MCP &amp; Support &middot; 0 ms
                 </p>
               </div>
             </div>
@@ -288,13 +317,13 @@ export function SupportLauncher() {
                 onClick={() => setOpen(false)}
                 className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[11.5px] font-medium text-[#9BA3B3] outline-none transition-colors hover:bg-white/[0.05] hover:text-[#F5F6FA] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
               >
-                Full Center
+                Support Center
                 <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
               </Link>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                aria-label="Close Parsory Assistant"
+                aria-label="Close Ask Parsory"
                 className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#9BA3B3] outline-none transition-colors hover:bg-white/[0.06] hover:text-[#F5F6FA] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
               >
                 <X aria-hidden="true" className="h-4 w-4" />
@@ -312,7 +341,7 @@ export function SupportLauncher() {
                   className="inline-flex items-center gap-1 text-xs font-medium text-[#9BA3B3] outline-none transition-colors hover:text-[#F5F6FA] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
                 >
                   <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
-                  All quick topics
+                  Back to topics
                 </button>
 
                 <div>
@@ -373,7 +402,7 @@ export function SupportLauncher() {
                         className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[#34D399]/35 bg-[#34D399]/10 px-2.5 text-[11.5px] font-medium text-[#34D399] transition-colors hover:bg-[#34D399]/15"
                       >
                         <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />
-                        Solved
+                        Helpful
                       </button>
                       <Link
                         href={escalateHref}
@@ -384,7 +413,7 @@ export function SupportLauncher() {
                           aria-hidden="true"
                           className="h-3.5 w-3.5"
                         />
-                        Still need help &rarr; Open ticket
+                        Ask a human &rarr;
                       </Link>
                     </div>
                   )}
@@ -401,12 +430,12 @@ export function SupportLauncher() {
                   Back
                 </button>
                 <p className="text-xs leading-relaxed text-[#C9CEDB]">
-                  No exact verified playbook matched{" "}
+                  No exact verified answer matched{" "}
                   <span className="font-mono text-[#F5F6FA]">
                     &ldquo;{noMatchQuery}&rdquo;
                   </span>
-                  . Open a structured ticket so we can inspect your exact case
-                  without guessing.
+                  . Send us a quick message in the Support Center — we reply
+                  directly with zero guesswork.
                 </p>
                 <Link
                   href="/support#ticket-escalation"
@@ -414,15 +443,13 @@ export function SupportLauncher() {
                   className={cn(PRIMARY_BUTTON, "min-h-10 w-full px-3.5 text-xs")}
                 >
                   <MessageSquarePlus aria-hidden="true" className="h-3.5 w-3.5" />
-                  Open Support Ticket
+                  Send a Message
                 </Link>
               </div>
             ) : (
               <div className="space-y-3">
                 <p className="text-xs leading-relaxed text-[#C9CEDB]">
-                  Pick a quick topic or ask in English or German — verified
-                  answers for pricing, invoices, § 312k cancellation, scan
-                  errors &amp; Hosted MCP.
+                  {ctx.introCopy}
                 </p>
 
                 <div className="space-y-1.5">
@@ -442,14 +469,22 @@ export function SupportLauncher() {
                   ))}
                 </div>
 
-                <div className="border-t border-white/[0.06] pt-2.5 text-right">
+                <div className="flex items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5">
                   <Link
-                    href="/support#ticket-escalation"
+                    href="/pricing"
+                    onClick={() => setOpen(false)}
+                    className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[#C4BDFF] hover:text-white"
+                  >
+                    Compare Plans
+                    <ArrowUpRight aria-hidden="true" className="h-3 w-3" />
+                  </Link>
+                  <Link
+                    href="/support"
                     onClick={() => setOpen(false)}
                     className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[#9BA3B3] hover:text-[#F5F6FA]"
                   >
-                    <MessageSquarePlus aria-hidden="true" className="h-3.5 w-3.5" />
-                    Contact human support &rarr;
+                    <LifeBuoy aria-hidden="true" className="h-3.5 w-3.5" />
+                    Need support?
                   </Link>
                 </div>
               </div>
@@ -462,7 +497,7 @@ export function SupportLauncher() {
             className="border-t border-white/[0.07] bg-[#090910] px-3.5 py-2.5"
           >
             <label htmlFor="parsory-launcher-input" className="sr-only">
-              Ask Parsory Assistant
+              Ask Parsory about pricing, MCP, integration, or support
             </label>
             <div className="flex items-center gap-2">
               <input
@@ -470,7 +505,7 @@ export function SupportLauncher() {
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Ask (e.g. MCP, invoice, 403, kündigen)..."
+                placeholder="Ask about pricing, MCP, stacks, or support..."
                 maxLength={180}
                 className={cn(INPUT_FIELD, "min-h-10 px-3 text-xs")}
               />
@@ -506,7 +541,7 @@ export function SupportLauncher() {
             <button
               type="button"
               onClick={() => setDismissedBubble(true)}
-              aria-label="Dismiss support prompt"
+              aria-label="Dismiss prompt"
               className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[#7D8597] outline-none transition-colors hover:bg-white/[0.06] hover:text-[#E6E9F5] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
             >
               <X aria-hidden="true" className="h-3.5 w-3.5" />
@@ -518,9 +553,7 @@ export function SupportLauncher() {
           type="button"
           onClick={() => (open ? setOpen(false) : handleOpen())}
           aria-expanded={open}
-          aria-label={
-            open ? "Close Parsory Support Assistant" : "Open Parsory Support Assistant"
-          }
+          aria-label={open ? "Close Ask Parsory" : "Open Ask Parsory"}
           className={cn(
             "group relative flex h-12 w-12 items-center justify-center rounded-2xl border bg-[#11121D] shadow-[0_12px_34px_rgba(0,0,0,0.65)] outline-none transition-[border-color,transform,background-color] duration-200 hover:-translate-y-0.5 hover:border-[#6A5CFF]/55 hover:bg-[#151626] active:translate-y-0 focus-visible:ring-2 focus-visible:ring-[#6A5CFF] focus-visible:ring-offset-2 focus-visible:ring-offset-[#06060A]",
             open ? "border-[#6A5CFF]/60" : "border-white/[0.14]",
