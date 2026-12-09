@@ -476,9 +476,9 @@ export function SupportTicketForm({
           className="mt-[3px] h-4 w-4 shrink-0 cursor-pointer rounded border-white/20 bg-[#0B0B12] accent-[#6A5CFF]"
         />
         <span>
-          I agree that Parsory processes this request and sends a confirmation
-          email via Resend pursuant to Art. 6(1)(b)/(f) GDPR, as described in
-          the{" "}
+          I agree that Parsory processes this request, sends a confirmation via Resend, and handles
+          email correspondence via its US-hosted mailbox pursuant to Art. 6(1)(b)/(f) &amp;
+          Art. 49(1)(a) GDPR, as described in the{" "}
           <Link
             href="/datenschutz"
             className="text-[#D5DAE8] underline decoration-white/25 underline-offset-2 transition-colors hover:text-[#F5F6FA]"
