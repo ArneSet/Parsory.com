@@ -1,22 +1,34 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  Fragment,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowUpRight,
+  ChevronRight,
   LifeBuoy,
   MessageSquarePlus,
   RotateCcw,
   Send,
   X,
 } from "lucide-react";
+import { GatedLink } from "@/components/access/GatedLink";
 import { ParsoryRibbonLogo } from "@/components/brand/ParsoryRibbonLogo";
 import {
   INPUT_FIELD,
   PRIMARY_BUTTON,
   SECONDARY_BUTTON,
 } from "@/components/ui/buttons";
+import { CodeBlock } from "@/components/ui/CodeBlock";
+import type { CodeLanguage } from "@/components/ui/syntax";
 import { useAccessGate } from "@/hooks/useAccessGate";
 import {
   buildLocalConciergeReply,
@@ -25,11 +37,20 @@ import {
 import {
   getSupportTopicById,
   type SupportActionLink,
+  type SupportCodeSnippet,
   type SupportTopic,
 } from "@/lib/support/knowledge";
 import { cn } from "@/lib/utils/cn";
 
+type ReplyLocale = ConciergeReply["locale"];
+
+/** `advisor` on marketing, report and docs routes; `support` on account and cancellation routes. */
+type LauncherMode = "advisor" | "support";
+
 interface RouteContext {
+  mode: LauncherMode;
+  /** Single-line status under the title (kept short so it never wraps once Reset mounts). */
+  subtitle: string;
   bubblePrompt: string;
   bubbleSublabel: string;
   introCopy: string;
@@ -42,6 +63,8 @@ interface LauncherMessage {
   id: string;
   role: "user" | "assistant";
   text: string;
+  locale: ReplyLocale;
+  source?: ConciergeReply["source"];
   topic?: SupportTopic | null;
   suggestedTopics?: readonly SupportTopic[];
   actions?: readonly SupportActionLink[];
@@ -51,10 +74,12 @@ interface LauncherMessage {
 function getRouteSupportContext(pathname: string): RouteContext {
   if (pathname.startsWith("/pricing")) {
     return {
-      bubblePrompt: "Pass (8.99 €) or Pro (18.95 €)?",
-      bubbleSublabel: "Compare ROI · No CDN lock-in",
+      mode: "advisor",
+      subtitle: "Instant · Plans & MCP",
+      bubblePrompt: "Pass (8.99 €) or Pro (18.95 €/mo)?",
+      bubbleSublabel: "Which fits your stack · no CDN lock-in",
       introCopy:
-        "Hi! Ask me anything about Pass vs. Pro, how Parsory compares to CDN-locked tools, Hosted MCP, or § 19 UStG invoices.",
+        "Pass is 8.99 € once for 3 kit unlocks. Pro is 18.95 € / month and hosts a live MCP server for up to 5 domains on any host. Ask which fits your setup.",
       delayMs: 3000,
       starterIds: [
         "billing-plans-compare",
@@ -72,10 +97,12 @@ function getRouteSupportContext(pathname: string): RouteContext {
     pathname.startsWith("/report/")
   ) {
     return {
-      bubblePrompt: "Want to fix this score fast?",
-      bubbleSublabel: "10-file Kit or 1-click Hosted MCP",
+      mode: "advisor",
+      subtitle: "Instant · Score & Fixes",
+      bubblePrompt: "Want to lift this score?",
+      bubbleSublabel: "10-file kit or Hosted MCP · no rebuild",
       introCopy:
-        "Want to lift this score without rebuilding your frontend? Ask about the 10-file Headless Kit, SSR gaps, or 1-click Hosted MCP.",
+        "Every gap in this report can be closed without touching your frontend. Ask what the 10-file kit changes, why the SSR gap matters, or how Hosted MCP serves agents today.",
       delayMs: 3200,
       starterIds: [
         "sales-how-fast-results",
@@ -89,10 +116,12 @@ function getRouteSupportContext(pathname: string): RouteContext {
 
   if (pathname.startsWith("/api-docs")) {
     return {
+      mode: "advisor",
+      subtitle: "Instant · API & MCP",
       bubblePrompt: "Wiring Hosted MCP or CI/CD?",
-      bubbleSublabel: "Live JSON-RPC & API setup",
+      bubbleSublabel: "JSON-RPC, API keys & configs",
       introCopy:
-        "Ask about Live Hosted Domain MCP, Pro Remote MCP (Cursor / Claude), CI/CD API keys, or stack compatibility.",
+        "Ask for the exact endpoint, header or config: Hosted Domain MCP, Pro Remote MCP for Cursor or Claude, CI/CD API keys, or stack compatibility.",
       delayMs: 3500,
       starterIds: [
         "integration-hosted-mcp",
@@ -106,10 +135,12 @@ function getRouteSupportContext(pathname: string): RouteContext {
 
   if (pathname.startsWith("/dashboard")) {
     return {
+      mode: "support",
+      subtitle: "Instant · Billing & Support",
       bubblePrompt: "Need an invoice, key or MCP?",
-      bubbleSublabel: "Instant workspace help",
+      bubbleSublabel: "Instant workspace answers",
       introCopy:
-        "Instant help for Stripe invoices, missing unlocks, Hosted MCP endpoints, API keys, and subscription management.",
+        "Invoices, missing unlocks, API keys and Hosted MCP endpoints, answered instantly. Anything account-specific becomes a tracked ticket in one click.",
       delayMs: 3800,
       starterIds: [
         "billing-invoices-vat",
@@ -128,10 +159,12 @@ function getRouteSupportContext(pathname: string): RouteContext {
     pathname.startsWith("/withdrawal")
   ) {
     return {
-      bubblePrompt: "Questions on cancellation?",
-      bubbleSublabel: "§ 312k BGB & withdrawal",
+      mode: "support",
+      subtitle: "Instant · Billing & Support",
+      bubblePrompt: "Questions about cancelling?",
+      bubbleSublabel: "§ 312k BGB · withdrawal · invoices",
       introCopy:
-        "Clear answers on § 312k BGB cancellation, statutory withdrawal (§ 356 BGB), Stripe invoices, and GDPR requests.",
+        "Cancel Pro Continuous any time, without logging in (§ 312k BGB). Ask about effective dates, statutory withdrawal (§ 356 BGB), invoices or GDPR requests.",
       delayMs: 4000,
       starterIds: [
         "cancel-subscription",
@@ -145,10 +178,12 @@ function getRouteSupportContext(pathname: string): RouteContext {
 
   if (pathname.startsWith("/roadmap")) {
     return {
+      mode: "advisor",
+      subtitle: "Instant · Product & Roadmap",
       bubblePrompt: "Ask Parsory",
       bubbleSublabel: "Product, MCP & roadmap answers",
       introCopy:
-        "Ask how Parsory works today in v1.0, what's ahead on the 2026–2028 roadmap, or paste your domain to get started.",
+        "v1.0 is live today and the roadmap runs 2026–2028. Ask what works now, what ships next, or paste a domain to try it free.",
       delayMs: 8000,
       starterIds: [
         "sales-what-is-parsory",
@@ -161,10 +196,12 @@ function getRouteSupportContext(pathname: string): RouteContext {
   }
 
   return {
+    mode: "advisor",
+    subtitle: "Instant · Product & MCP",
     bubblePrompt: "How does Parsory work?",
-    bubbleSublabel: "No rebuild · Hosted MCP · Plans",
+    bubbleSublabel: "No rebuild · Hosted MCP · 0 € scan",
     introCopy:
-      "Hey! Ask me anything about Parsory — what we compile, your stack (Next.js, Shopify, WordPress…), pricing, Hosted MCP, or paste your domain.",
+      "Parsory compiles your existing site into a live MCP server and headless agent surface — no rebuild, no DNS move. Ask about your stack or pricing, or paste a domain for a free 0 € scan.",
     delayMs: 4200,
     starterIds: [
       "sales-what-is-parsory",
@@ -176,15 +213,353 @@ function getRouteSupportContext(pathname: string): RouteContext {
   };
 }
 
+/** Micro-labels follow the locale of the reply they belong to (product chrome stays English). */
+const UI_COPY = {
+  en: {
+    thinking: "Thinking…",
+    human: "Talk to a human",
+    allTopics: "All topics & tickets",
+    comparePlans: "Compare plans",
+    placeholder: "Ask anything (EN/DE) or paste a domain…",
+  },
+  de: {
+    thinking: "Einen Moment…",
+    human: "Mit Mensch sprechen",
+    allTopics: "Alle Themen & Tickets",
+    comparePlans: "Pläne vergleichen",
+    placeholder: "Frag auf Deutsch oder Englisch – oder füg eine Domain ein…",
+  },
+} as const satisfies Record<ReplyLocale, Record<string, string>>;
+
+const DIALOG_ID = "parsory-ask-dialog";
+const INPUT_ID = "parsory-launcher-input";
+
+/** Breathing room above the newest question when the log scrolls to it. */
+const TURN_SCROLL_OFFSET = 12;
+
+/** Thin obsidian scrollbar: quiet thumb, no OS track (standard + WebKit fallback). */
+const LOG_SCROLLBAR =
+  "[scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.14)_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-0 [&::-webkit-scrollbar-thumb]:bg-white/15 hover:[&::-webkit-scrollbar-thumb]:bg-white/25";
+
+/** INPUT_FIELD at 16px below `sm`, so iOS Safari never zooms the page when the field takes focus. */
+const LAUNCHER_INPUT = INPUT_FIELD.replace(" text-sm ", " text-base sm:text-[13px] ");
+
+/** Routes behind the Private Preview gate: links to them open the in-place access modal while locked. */
+const GATED_ROUTE_PREFIXES = ["/dashboard", "/kuendigen", "/cancel-subscription"] as const;
+
+/** Playbook actions that point at another playbook are answered in the thread, not by navigating away. */
+const IN_CHAT_TOPIC_PREFIX = "/support?topic=";
+
+function topicQuestion(topic: SupportTopic, locale: ReplyLocale): string {
+  return locale === "de" ? (topic.shortQuestionDe ?? topic.shortQuestion) : topic.shortQuestion;
+}
+
+function topicsByIds(ids: readonly string[]): SupportTopic[] {
+  return ids
+    .map((id) => getSupportTopicById(id))
+    .filter((topic): topic is SupportTopic => topic !== null);
+}
+
+function inChatTopic(href: string): SupportTopic | null {
+  if (!href.startsWith(IN_CHAT_TOPIC_PREFIX)) return null;
+  const id = href.slice(IN_CHAT_TOPIC_PREFIX.length).split(/[&#]/)[0];
+  return getSupportTopicById(id);
+}
+
+function isGatedHref(href: string): boolean {
+  const path = href.split(/[?#]/)[0] ?? href;
+  return GATED_ROUTE_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+}
+
+function snippetLanguage(snippet: SupportCodeSnippet): CodeLanguage {
+  if (snippet.language === "json") return "json";
+  if (snippet.language === "bash") return "shell";
+  // Plain-text snippets that carry Markdown links (README badges) read best highlighted as Markdown.
+  return /\]\((?:https?:|\/)/.test(snippet.code) ? "markdown" : "plain";
+}
+
+/** Concierge copy marks emphasis as `**bold**`; render it as <strong>, never as raw HTML. */
+function renderInline(text: string): ReactNode {
+  const parts = text.split(/\*\*([^*]+)\*\*/g);
+  if (parts.length === 1) return text;
+  return parts.map((part, index) =>
+    index % 2 === 1 ? (
+      <strong key={index} className="font-semibold text-[#F5F6FA]">
+        {part}
+      </strong>
+    ) : (
+      <Fragment key={index}>{part}</Fragment>
+    ),
+  );
+}
+
+/** "Perceive (Dual-Fetch Audit): Compares …" → a short lead in Mist, the rest in Graphite. */
+function splitStepLead(step: string): { lead: string | null; body: string } {
+  const match = /^([^:]{3,64}):\s+([\s\S]+)$/.exec(step);
+  return match?.[1] && match[2] ? { lead: match[1], body: match[2] } : { lead: null, body: step };
+}
+
+function lastMessageOf(
+  messages: readonly LauncherMessage[],
+  role: LauncherMessage["role"],
+): LauncherMessage | null {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message?.role === role) return message;
+  }
+  return null;
+}
+
+function prefersReducedMotion(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/**
+ * On the homepage the scan CTA should land the caret in the hero URL field rather than
+ * re-navigate to the same route. The helper is loaded on demand so its smooth-scroll
+ * dependencies never ship with the launcher on other pages.
+ */
+function focusHomeScanner(): void {
+  void import("@/components/scanner/hero-scan-target")
+    .then(({ focusHeroScanInput }) => focusHeroScanInput())
+    .catch(() => undefined);
+}
+
+type NavigateHandler = (event?: ReactMouseEvent) => void;
+
+interface ActionCtaProps {
+  action: SupportActionLink;
+  pathname: string;
+  onAskTopic: (topic: SupportTopic) => void;
+  onNavigate: NavigateHandler;
+}
+
+/**
+ * Chevron = answered right here in the thread; arrow = takes you to a page. Gated routes
+ * (dashboard, cancellation form) go through `GatedLink` so a locked preview opens the
+ * access modal in place.
+ */
+function ActionCta({ action, pathname, onAskTopic, onNavigate }: ActionCtaProps) {
+  const sizing = "min-h-10 px-3 text-[12px] sm:min-h-9";
+  const inChat = inChatTopic(action.href);
+
+  if (inChat) {
+    return (
+      <button
+        type="button"
+        onClick={() => onAskTopic(inChat)}
+        className={cn(SECONDARY_BUTTON, sizing, "gap-1.5")}
+      >
+        {action.label}
+        <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 text-[#9BA3B3]" />
+      </button>
+    );
+  }
+
+  const skin = cn(
+    action.emphasis === "primary" ? PRIMARY_BUTTON : SECONDARY_BUTTON,
+    sizing,
+    "gap-1.5",
+  );
+  const content = (
+    <>
+      {action.label}
+      <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
+    </>
+  );
+
+  if (action.href === "/" && pathname === "/") {
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          onNavigate();
+          focusHomeScanner();
+        }}
+        className={skin}
+      >
+        {content}
+      </button>
+    );
+  }
+
+  if (isGatedHref(action.href)) {
+    return (
+      <span className="contents" onClick={onNavigate}>
+        <GatedLink href={action.href} className={skin}>
+          {content}
+        </GatedLink>
+      </span>
+    );
+  }
+
+  return (
+    <Link href={action.href} onClick={onNavigate} className={skin}>
+      {content}
+    </Link>
+  );
+}
+
+interface TopicChipProps {
+  topic: SupportTopic;
+  locale: ReplyLocale;
+  onAsk: (topic: SupportTopic, locale: ReplyLocale) => void;
+}
+
+/** In-thread follow-up question: answers instantly, never navigates. */
+function TopicChip({ topic, locale, onAsk }: TopicChipProps) {
+  return (
+    <button
+      type="button"
+      lang={locale === "de" ? "de" : undefined}
+      onClick={() => onAsk(topic, locale)}
+      className="group inline-flex min-h-9 max-w-full items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.025] py-1.5 pl-2.5 pr-1.5 text-left text-[11.5px] leading-snug text-[#C9CEDB] outline-none transition-colors duration-150 hover:border-[#6A5CFF]/45 hover:bg-[#6A5CFF]/10 hover:text-[#F5F6FA] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80 sm:min-h-8"
+    >
+      <span className="min-w-0">{topicQuestion(topic, locale)}</span>
+      <ChevronRight
+        aria-hidden="true"
+        className="h-3.5 w-3.5 shrink-0 text-[#7D8597] transition-[color,translate] duration-150 group-hover:translate-x-px group-hover:text-[#C4BDFF] motion-reduce:transition-none"
+      />
+    </button>
+  );
+}
+
+interface ReplyCardProps {
+  message: LauncherMessage;
+  pathname: string;
+  onAskTopic: (topic: SupportTopic, locale: ReplyLocale) => void;
+  onNavigate: NavigateHandler;
+}
+
+function ReplyCard({ message, pathname, onAskTopic, onNavigate }: ReplyCardProps) {
+  const copy = UI_COPY[message.locale];
+  const isDe = message.locale === "de";
+  const topic = message.topic ?? null;
+  // A local reply that differs from the playbook summary is a lead-in ("This looks closest to …").
+  const leadIn =
+    topic && message.source !== "llm" && message.text !== topic.summary ? message.text : null;
+  const body = topic && message.source !== "llm" ? topic.summary : message.text;
+  const actions = message.actions ?? [];
+  const suggestions = message.suggestedTopics ?? [];
+  const actionsReachSupport = actions.some(
+    (action) => action.href.startsWith("/support") && !inChatTopic(action.href),
+  );
+  const showHuman = (topic !== null || Boolean(message.offerEscalation)) && !actionsReachSupport;
+  const escalateHref = topic
+    ? `/support?topic=${encodeURIComponent(topic.id)}&escalate=1#ticket-escalation`
+    : "/support#ticket-escalation";
+
+  return (
+    <div className="min-w-0 space-y-2.5 rounded-2xl rounded-tl-sm border border-white/[0.08] bg-[#11121E] p-3.5 [overflow-wrap:anywhere]">
+      {leadIn && (
+        <p lang={isDe ? "de" : undefined} className="text-[12px] leading-relaxed text-[#9BA3B3]">
+          {renderInline(leadIn)}
+        </p>
+      )}
+
+      {topic && (
+        <h3 className="text-[13px] font-semibold leading-snug tracking-[-0.005em] text-[#F5F6FA]">
+          {topic.title}
+        </h3>
+      )}
+
+      <p
+        lang={isDe && (!topic || message.source === "llm") ? "de" : undefined}
+        className="whitespace-pre-line text-[12.5px] leading-relaxed text-[#C9CEDB]"
+      >
+        {renderInline(body)}
+      </p>
+
+      {topic && topic.steps.length > 0 && (
+        <ol className="space-y-1.5 border-t border-white/[0.06] pt-2.5">
+          {topic.steps.map((step, index) => {
+            const { lead, body: stepBody } = splitStepLead(step);
+            return (
+              <li
+                key={step}
+                className="flex items-start gap-2 text-[12px] leading-relaxed text-[#B5BCCB]"
+              >
+                <span className="mt-[3px] inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-white/[0.12] bg-white/[0.04] font-mono text-[9.5px] font-semibold text-[#C4BDFF]">
+                  {index + 1}
+                </span>
+                <span className="min-w-0">
+                  {lead && <span className="font-medium text-[#ECEFF9]">{lead}: </span>}
+                  {stepBody}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+
+      {topic?.snippet && (
+        <CodeBlock
+          code={topic.snippet.code}
+          label={topic.snippet.title}
+          language={snippetLanguage(topic.snippet)}
+        />
+      )}
+
+      {actions.length > 0 && (
+        <div lang={isDe && !topic ? "de" : undefined} className="flex flex-wrap gap-1.5 pt-0.5">
+          {actions.map((action) => (
+            <ActionCta
+              key={`${action.label}-${action.href}`}
+              action={action}
+              pathname={pathname}
+              onAskTopic={(next) => onAskTopic(next, message.locale)}
+              onNavigate={onNavigate}
+            />
+          ))}
+        </div>
+      )}
+
+      {suggestions.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 border-t border-white/[0.06] pt-2.5">
+          {suggestions.map((suggestion) => (
+            <TopicChip
+              key={suggestion.id}
+              topic={suggestion}
+              locale={message.locale}
+              onAsk={onAskTopic}
+            />
+          ))}
+        </div>
+      )}
+
+      {showHuman && (
+        <div className="flex justify-end border-t border-white/[0.06] pt-1.5">
+          <Link
+            href={escalateHref}
+            onClick={onNavigate}
+            lang={isDe ? "de" : undefined}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-md px-1 text-[11.5px] font-medium text-[#9BA3B3] outline-none transition-colors hover:text-[#C4BDFF] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80 sm:min-h-7"
+          >
+            <MessageSquarePlus aria-hidden="true" className="h-3.5 w-3.5" />
+            {copy.human} &rarr;
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
  * Context-aware Obsidian floating Product Concierge & Support Chat with Ribbon-P mark.
  *
  * Strategy:
  * - Multi-turn natural EN/DE conversation (handles greetings, smalltalk, URLs, typos,
- *   full 24-playbook product/pricing/MCP/support knowledge, plus optional grounded LLM
+ *   the full playbook product/pricing/MCP/support knowledge, plus optional grounded LLM
  *   via `POST /api/assistant/chat` with automatic zero-latency local fallback).
  * - Conversion-first on marketing/report/docs pages while seamlessly resolving any
  *   billing, cancellation, or technical support request.
+ *
+ * Scroll contract:
+ * - Wheel and touch over the popover never reach the page: `data-lenis-prevent*` keeps the
+ *   homepage's Lenis instance out, `overscroll-contain` stops native chaining, and a
+ *   non-passive wheel guard cancels any delta the log itself cannot consume.
+ * - New turns scroll only the log (never `window`), landing on the newest question so the
+ *   answer's headline and summary open in view.
  *
  * Privacy & Performance Invariants:
  * - Zero cookies, zero localStorage/sessionStorage (§ 25 TDDDG untouched)
@@ -199,7 +574,12 @@ export function SupportLauncher() {
   const [query, setQuery] = useState("");
   const [thinking, setThinking] = useState(false);
   const [messages, setMessages] = useState<LauncherMessage[]>([]);
-  const threadEndRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const logRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const launcherRef = useRef<HTMLButtonElement | null>(null);
+  const lastUserTurnRef = useRef<HTMLDivElement | null>(null);
+  const wasOpenRef = useRef(false);
   const msgSeqRef = useRef(0);
 
   const hiddenRoute =
@@ -207,8 +587,13 @@ export function SupportLauncher() {
     pathname.startsWith("/support/") ||
     pathname === "/access" ||
     pathname.startsWith("/access/");
+  // The stacked roadmap keeps a full-width milestone rail on the bottom edge below `lg`.
+  const roadmapRoute = pathname.startsWith("/roadmap");
 
   const ctx = getRouteSupportContext(pathname);
+  const lastUserId = lastMessageOf(messages, "user")?.id ?? null;
+  const lastAssistant = lastMessageOf(messages, "assistant");
+  const copy = UI_COPY[lastAssistant?.locale ?? "en"];
 
   useEffect(() => {
     if (hiddenRoute || !ctx.allowAutoBubble || dismissedBubble || open) {
@@ -223,57 +608,161 @@ export function SupportLauncher() {
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
+      if (event.key !== "Escape") return;
+      const focusInside = dialogRef.current?.contains(document.activeElement) ?? false;
+      setOpen(false);
+      if (focusInside) {
+        requestAnimationFrame(() => launcherRef.current?.focus({ preventScroll: true }));
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open]);
 
+  // Opening moves focus inside: the input on fine pointers (type immediately), the dialog
+  // itself on touch so the on-screen keyboard does not cover the thread on arrival.
   useEffect(() => {
-    if (open && (messages.length > 0 || thinking)) {
-      threadEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    if (!open) return;
+    if (window.matchMedia("(pointer: fine)").matches) {
+      inputRef.current?.focus({ preventScroll: true });
+    } else {
+      dialogRef.current?.focus({ preventScroll: true });
     }
-  }, [open, messages.length, thinking]);
+  }, [open]);
+
+  // Wheel guard: the log scrolls natively while it can; every other delta over the popover
+  // (header, footer, or the log at either end) is cancelled so `window` never moves.
+  useEffect(() => {
+    if (!open) return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey) return; // pinch-zoom
+      if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return; // code blocks scroll sideways
+      const log = logRef.current;
+      const target = event.target;
+      if (log && target instanceof Node && log.contains(target)) {
+        const canScroll =
+          event.deltaY < 0
+            ? log.scrollTop > 0
+            : log.scrollTop + log.clientHeight < log.scrollHeight - 1;
+        if (canScroll) return;
+      }
+      if (event.cancelable) event.preventDefault();
+    };
+    dialog.addEventListener("wheel", onWheel, { passive: false });
+    return () => dialog.removeEventListener("wheel", onWheel);
+  }, [open]);
+
+  // Each new question lands at the top of the log, so the answer's headline and summary open
+  // in view. Only the log scrolls; the page underneath stays exactly where it was.
+  useEffect(() => {
+    const justOpened = open && !wasOpenRef.current;
+    wasOpenRef.current = open;
+    if (!open) return;
+    const log = logRef.current;
+    if (!log) return;
+    const turn = lastUserTurnRef.current;
+    if (!turn) {
+      if (justOpened) log.scrollTop = 0;
+      return;
+    }
+    const top =
+      turn.getBoundingClientRect().top -
+      log.getBoundingClientRect().top +
+      log.scrollTop -
+      TURN_SCROLL_OFFSET;
+    log.scrollTo({
+      top: Math.max(0, top),
+      behavior: justOpened || prefersReducedMotion() ? "auto" : "smooth",
+    });
+  }, [open, lastUserId, messages.length, thinking]);
 
   if (hiddenRoute) {
     return null;
   }
 
-  const starters = ctx.starterIds
-    .map((id) => getSupportTopicById(id))
-    .filter((t): t is SupportTopic => t !== null);
-
+  const starters = topicsByIds(ctx.starterIds);
   const showBubble =
     !open && !dismissedBubble && ctx.allowAutoBubble && bubbleReady;
+  const lastActions = lastAssistant?.actions ?? [];
+  const showComparePlans =
+    ctx.mode === "advisor" &&
+    !pathname.startsWith("/pricing") &&
+    !lastActions.some((action) => action.href.startsWith("/pricing"));
 
   const handleOpen = () => {
     setDismissedBubble(true);
     setOpen(true);
   };
 
-  const appendTopicMessage = (topic: SupportTopic) => {
+  const closeAndRestoreFocus = () => {
+    setOpen(false);
+    requestAnimationFrame(() => launcherRef.current?.focus({ preventScroll: true }));
+  };
+
+  // Navigating away closes the popover; modifier clicks (new tab) leave it open.
+  const handleNavigate: NavigateHandler = (event) => {
+    if (
+      event &&
+      (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)
+    ) {
+      return;
+    }
+    setOpen(false);
+  };
+
+  const handleReset = () => {
+    setMessages([]);
+    setQuery("");
+    logRef.current?.scrollTo({ top: 0 });
+    if (window.matchMedia("(pointer: fine)").matches) {
+      inputRef.current?.focus({ preventScroll: true });
+    }
+  };
+
+  const askTopic = (topic: SupportTopic, locale: ReplyLocale) => {
+    if (thinking) return;
     msgSeqRef.current += 1;
     const seed = `t-${msgSeqRef.current}`;
-    const related = topic.relatedIds
-      .map((id) => getSupportTopicById(id))
-      .filter((t): t is SupportTopic => t !== null)
-      .slice(0, 2);
 
     setMessages((prev) => [
       ...prev,
-      { id: `u-${seed}`, role: "user", text: topic.shortQuestion },
+      { id: `u-${seed}`, role: "user", text: topicQuestion(topic, locale), locale },
       {
         id: `a-${seed}`,
         role: "assistant",
         text: topic.summary,
+        locale,
+        source: "local",
         topic,
-        suggestedTopics: related,
+        suggestedTopics: topicsByIds(topic.relatedIds).slice(0, 2),
         actions: [...topic.actions],
         offerEscalation: false,
       },
     ]);
+  };
+
+  const appendReply = (seed: string, reply: ConciergeReply) => {
+    setMessages((prev) =>
+      // A Reset while the request was in flight removed the question: drop the orphan answer.
+      prev.some((m) => m.id === `u-${seed}`)
+        ? [
+            ...prev,
+            {
+              id: `a-${seed}`,
+              role: "assistant",
+              text: reply.text,
+              locale: reply.locale,
+              source: reply.source,
+              topic: reply.topic,
+              suggestedTopics: reply.suggestedTopics,
+              actions: reply.actions,
+              offerEscalation: reply.offerEscalation,
+            },
+          ]
+        : prev,
+    );
   };
 
   const handleAsk = async (e: FormEvent<HTMLFormElement>) => {
@@ -283,29 +772,22 @@ export function SupportLauncher() {
 
     msgSeqRef.current += 1;
     const seed = `q-${msgSeqRef.current}`;
+    // The chat API caps history turns at 600 characters; longer replies would reject the call.
     const historySnapshot = messages
       .slice(-6)
-      .map((m) => ({ role: m.role, text: m.text }));
+      .map((m) => ({ role: m.role, text: m.text.slice(0, 600) }));
+    const local = buildLocalConciergeReply(trimmed, pathname);
 
-    setMessages((prev) => [...prev, { id: `u-${seed}`, role: "user", text: trimmed }]);
+    setMessages((prev) => [
+      ...prev,
+      { id: `u-${seed}`, role: "user", text: trimmed, locale: local.locale },
+    ]);
     setQuery("");
 
     // When Private Preview Gate is locked for outsiders, answer instantaneously locally
     // without triggering an unnecessary 401 network fetch.
     if (isLocked) {
-      const local = buildLocalConciergeReply(trimmed, pathname);
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `a-${seed}`,
-          role: "assistant",
-          text: local.text,
-          topic: local.topic,
-          suggestedTopics: local.suggestedTopics,
-          actions: local.actions,
-          offerEscalation: local.offerEscalation,
-        },
-      ]);
+      appendReply(seed, local);
       return;
     }
 
@@ -322,19 +804,7 @@ export function SupportLauncher() {
       });
 
       if (res.ok) {
-        const data = (await res.json()) as ConciergeReply;
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `a-${seed}`,
-            role: "assistant",
-            text: data.text,
-            topic: data.topic,
-            suggestedTopics: data.suggestedTopics,
-            actions: data.actions,
-            offerEscalation: data.offerEscalation,
-          },
-        ]);
+        appendReply(seed, (await res.json()) as ConciergeReply);
         return;
       }
     } catch {
@@ -343,43 +813,43 @@ export function SupportLauncher() {
       setThinking(false);
     }
 
-    const fallback = buildLocalConciergeReply(trimmed, pathname);
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: `a-${seed}`,
-        role: "assistant",
-        text: fallback.text,
-        topic: fallback.topic,
-        suggestedTopics: fallback.suggestedTopics,
-        actions: fallback.actions,
-        offerEscalation: fallback.offerEscalation,
-      },
-    ]);
+    appendReply(seed, local);
   };
 
   return (
-    <div className="pointer-events-none fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2.5 sm:bottom-5 sm:right-5">
+    <div
+      className={cn(
+        "pointer-events-none fixed bottom-4 right-4 z-40 flex-col items-end gap-2.5 sm:bottom-5 sm:right-5",
+        roadmapRoute ? "hidden lg:flex" : "flex",
+      )}
+    >
       {/* Multi-Turn Product & Support Concierge Popover */}
       {open && (
         <div
+          ref={dialogRef}
+          id={DIALOG_ID}
           role="dialog"
           aria-modal="false"
           aria-label="Ask Parsory"
-          className="pointer-events-auto flex w-[min(384px,calc(100vw-2rem))] max-h-[min(580px,calc(100vh-6rem))] flex-col overflow-hidden rounded-2xl border border-white/[0.12] bg-[#0D0E17] shadow-[0_24px_70px_rgba(0,0,0,0.75)]"
+          tabIndex={-1}
+          data-lenis-prevent
+          data-lenis-prevent-wheel
+          data-lenis-prevent-touch
+          className={cn(
+            // Phones: symmetric 12px gutters, clear of the 56px navbar, above the home indicator.
+            "pointer-events-auto fixed inset-x-3 bottom-[max(1rem,env(safe-area-inset-bottom))] flex max-h-[calc(100dvh-4.25rem-max(1rem,env(safe-area-inset-bottom)))] w-auto flex-col overflow-hidden overscroll-contain rounded-2xl border border-white/[0.12] bg-[#0D0E17] shadow-[0_24px_70px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.05)] outline-none",
+            "sm:static sm:max-h-[min(640px,calc(100dvh-9.5rem))] sm:w-[396px]",
+            "origin-bottom transition-[opacity,translate,scale] duration-200 ease-out starting:translate-y-2 starting:scale-[0.985] starting:opacity-0 motion-reduce:transition-none sm:origin-bottom-right",
+          )}
         >
-          {/* Subtle Obsidian Observatory Top Hairline */}
+          {/* Observatory hairline: indigo into signal mint */}
           <div
             aria-hidden="true"
-            className="h-[2px] w-full shrink-0"
-            style={{
-              background:
-                "linear-gradient(90deg, transparent 0%, #6A5CFF 38%, #34D399 78%, transparent 100%)",
-            }}
+            className="h-px w-full shrink-0 bg-[linear-gradient(90deg,transparent,#6A5CFF_38%,#34D399_78%,transparent)]"
           />
 
           {/* Popover Header */}
-          <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] bg-[#10111C] px-4 py-3">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.07] bg-[#10111C] py-2 pl-3.5 pr-2">
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-[#090910]">
                 <ParsoryRibbonLogo size={18} />
@@ -388,41 +858,33 @@ export function SupportLauncher() {
                 <p className="truncate text-[13.5px] font-semibold leading-tight text-[#F5F6FA]">
                   Ask Parsory
                 </p>
-                <p className="mt-0.5 flex items-center gap-1.5 font-mono text-[10.5px] text-[#34D399]">
+                <p className="mt-1 flex items-center gap-1.5 whitespace-nowrap font-mono text-[10.5px] leading-none text-[#34D399]">
                   <span
                     aria-hidden="true"
-                    className="h-1.5 w-1.5 rounded-full bg-[#34D399]"
+                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#34D399]"
                   />
-                  Product, MCP &amp; Support
+                  {ctx.subtitle}
                 </p>
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1">
+            <div className="flex shrink-0 items-center gap-0.5">
               {messages.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => setMessages([])}
+                  onClick={handleReset}
                   aria-label="Reset conversation"
                   title="Reset conversation"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#9BA3B3] outline-none transition-colors hover:bg-white/[0.06] hover:text-[#F5F6FA] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#9BA3B3] outline-none transition-colors hover:bg-white/[0.06] hover:text-[#F5F6FA] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
                 >
                   <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
                 </button>
               )}
-              <Link
-                href="/support"
-                onClick={() => setOpen(false)}
-                className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[11.5px] font-medium text-[#9BA3B3] outline-none transition-colors hover:bg-white/[0.05] hover:text-[#F5F6FA] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
-              >
-                Support
-                <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
-              </Link>
               <button
                 type="button"
-                onClick={() => setOpen(false)}
+                onClick={closeAndRestoreFocus}
                 aria-label="Close Ask Parsory"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#9BA3B3] outline-none transition-colors hover:bg-white/[0.06] hover:text-[#F5F6FA] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#9BA3B3] outline-none transition-colors hover:bg-white/[0.06] hover:text-[#F5F6FA] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
               >
                 <X aria-hidden="true" className="h-4 w-4" />
               </button>
@@ -431,28 +893,37 @@ export function SupportLauncher() {
 
           {/* Scrollable Multi-Turn Conversation Thread */}
           <div
+            ref={logRef}
             role="log"
             aria-live="polite"
-            className="flex-1 space-y-3 overflow-y-auto px-4 py-4"
+            aria-busy={thinking}
+            aria-label="Ask Parsory conversation"
+            data-lenis-prevent
+            data-lenis-prevent-wheel
+            data-lenis-prevent-touch
+            className={cn(
+              // `relative`: contains the copy buttons' absolutely positioned live regions, so
+              // they never extend the dialog's own (overflow-hidden) scrollable area.
+              "relative min-h-0 flex-1 space-y-3 overflow-y-auto overflow-x-hidden overscroll-contain px-3.5 py-3.5 sm:px-4",
+              LOG_SCROLLBAR,
+            )}
           >
-            {/* Opening Greeting + Context Starters */}
+            {/* Opening line + context starters */}
             <div className="space-y-2.5 rounded-2xl rounded-tl-sm border border-white/[0.08] bg-[#11121E] p-3.5">
-              <p className="text-xs leading-relaxed text-[#E6E9F5]">
-                {ctx.introCopy}
-              </p>
+              <p className="text-[12.5px] leading-relaxed text-[#E6E9F5]">{ctx.introCopy}</p>
               {messages.length === 0 && (
-                <div className="space-y-1.5 pt-1">
+                <div className="space-y-1.5 pt-0.5">
                   {starters.map((topic) => (
                     <button
                       key={topic.id}
                       type="button"
-                      onClick={() => appendTopicMessage(topic)}
-                      className="group flex w-full items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-left text-xs font-medium text-[#E6E9F5] outline-none transition-colors hover:border-[#6A5CFF]/45 hover:bg-[#6A5CFF]/10 focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
+                      onClick={() => askTopic(topic, "en")}
+                      className="group flex min-h-10 w-full items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-left text-[12px] font-medium leading-snug text-[#E6E9F5] outline-none transition-colors duration-150 hover:border-[#6A5CFF]/45 hover:bg-[#6A5CFF]/10 focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
                     >
-                      <span>{topic.shortQuestion}</span>
-                      <ArrowUpRight
+                      <span className="min-w-0">{topic.shortQuestion}</span>
+                      <ChevronRight
                         aria-hidden="true"
-                        className="h-3.5 w-3.5 shrink-0 text-[#7D8597] group-hover:text-[#C4BDFF]"
+                        className="h-3.5 w-3.5 shrink-0 text-[#7D8597] transition-[color,translate] duration-150 group-hover:translate-x-px group-hover:text-[#C4BDFF] motion-reduce:transition-none"
                       />
                     </button>
                   ))}
@@ -461,148 +932,79 @@ export function SupportLauncher() {
             </div>
 
             {/* Conversation Turns */}
-            {messages.map((msg) => {
-              if (msg.role === "user") {
-                return (
-                  <div key={msg.id} className="flex justify-end">
-                    <div className="max-w-[85%] rounded-2xl rounded-br-sm border border-[#6A5CFF]/35 bg-[#6A5CFF]/15 px-3.5 py-2 text-xs leading-relaxed text-[#F5F6FA]">
-                      {msg.text}
-                    </div>
-                  </div>
-                );
-              }
-
-              const topic = msg.topic;
-              const escalateHref = topic
-                ? `/support?topic=${encodeURIComponent(topic.id)}&escalate=1#ticket-escalation`
-                : "/support#ticket-escalation";
-
-              return (
+            {messages.map((msg) =>
+              msg.role === "user" ? (
                 <div
                   key={msg.id}
-                  className="space-y-2.5 rounded-2xl rounded-tl-sm border border-white/[0.08] bg-[#11121E] p-3.5"
+                  ref={msg.id === lastUserId ? lastUserTurnRef : undefined}
+                  className="flex min-w-0 justify-end"
                 >
-                  {topic && (
-                    <h3 className="text-[13px] font-semibold leading-snug text-[#F5F6FA]">
-                      {topic.title}
-                    </h3>
-                  )}
-
-                  <p className="whitespace-pre-line text-xs leading-relaxed text-[#C9CEDB]">
-                    {msg.text.replace(/\*\*(.*?)\*\*/g, "$1")}
+                  <p className="max-w-[85%] rounded-2xl rounded-br-sm border border-[#6A5CFF]/35 bg-[#6A5CFF]/15 px-3.5 py-2 text-[12.5px] leading-relaxed text-[#F5F6FA] [overflow-wrap:anywhere]">
+                    {msg.text}
                   </p>
-
-                  {topic && topic.steps.length > 0 && (
-                    <ol className="space-y-1.5 border-t border-white/[0.06] pt-2.5">
-                      {topic.steps.map((step, idx) => (
-                        <li
-                          key={step}
-                          className="flex items-start gap-2 text-[11.5px] leading-relaxed text-[#C9CEDB]"
-                        >
-                          <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-white/[0.12] bg-white/[0.04] font-mono text-[9.5px] font-semibold text-[#C4BDFF]">
-                            {idx + 1}
-                          </span>
-                          <span>{step}</span>
-                        </li>
-                      ))}
-                    </ol>
-                  )}
-
-                  {msg.actions && msg.actions.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {msg.actions.map((action) => (
-                        <Link
-                          key={action.label}
-                          href={action.href}
-                          onClick={() => setOpen(false)}
-                          className={cn(
-                            action.emphasis === "primary"
-                              ? PRIMARY_BUTTON
-                              : SECONDARY_BUTTON,
-                            "min-h-8 px-3 text-[11.5px]",
-                          )}
-                        >
-                          {action.label}
-                          <ArrowUpRight aria-hidden="true" className="h-3 w-3" />
-                        </Link>
-                      ))}
-                    </div>
-                  )}
-
-                  {msg.suggestedTopics && msg.suggestedTopics.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 border-t border-white/[0.06] pt-2.5">
-                      {msg.suggestedTopics.map((sug) => (
-                        <button
-                          key={sug.id}
-                          type="button"
-                          onClick={() => appendTopicMessage(sug)}
-                          className="inline-flex min-h-7 items-center rounded-lg border border-white/[0.08] bg-white/[0.025] px-2.5 py-1 text-left text-[11px] text-[#C9CEDB] outline-none transition-colors hover:border-[#6A5CFF]/45 hover:bg-[#6A5CFF]/10 hover:text-[#F5F6FA] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
-                        >
-                          {sug.shortQuestion}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                  {(topic || msg.offerEscalation) && (
-                    <div className="flex items-center justify-end border-t border-white/[0.06] pt-2">
-                      <Link
-                        href={escalateHref}
-                        onClick={() => setOpen(false)}
-                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[#9BA3B3] transition-colors hover:text-[#C4BDFF]"
-                      >
-                        <MessageSquarePlus aria-hidden="true" className="h-3 w-3" />
-                        Talk to a human &rarr;
-                      </Link>
-                    </div>
-                  )}
                 </div>
-              );
-            })}
-
-            {thinking && (
-              <div className="inline-flex items-center gap-1.5 rounded-2xl rounded-tl-sm border border-white/[0.08] bg-[#11121E] px-3.5 py-2.5 text-xs text-[#9BA3B3]">
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#C4BDFF]" />
-                Thinking…
-              </div>
+              ) : (
+                <ReplyCard
+                  key={msg.id}
+                  message={msg}
+                  pathname={pathname}
+                  onAskTopic={askTopic}
+                  onNavigate={handleNavigate}
+                />
+              ),
             )}
 
-            <div ref={threadEndRef} />
+            {thinking && (
+              <div className="inline-flex items-center gap-2 rounded-2xl rounded-tl-sm border border-white/[0.08] bg-[#11121E] px-3.5 py-2.5 text-[12px] text-[#9BA3B3]">
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#C4BDFF] motion-reduce:animate-none"
+                />
+                {copy.thinking}
+              </div>
+            )}
           </div>
 
-          {/* Subtle Footer Shortcut + Quick Input Bar */}
-          <div className="border-t border-white/[0.07] bg-[#090910] px-3.5 pb-3 pt-2">
-            <div className="mb-2 flex items-center justify-between text-[11px]">
-              <Link
-                href="/pricing"
-                onClick={() => setOpen(false)}
-                className="inline-flex items-center gap-1 font-medium text-[#C4BDFF] hover:text-white"
-              >
-                Compare Plans
-                <ArrowUpRight aria-hidden="true" className="h-3 w-3" />
-              </Link>
+          {/* Footer: one calm route out + the composer */}
+          <div className="shrink-0 border-t border-white/[0.07] bg-[#0A0A12] px-3 pb-3 pt-1.5 sm:px-3.5">
+            <div className="mb-1.5 flex min-h-8 items-center justify-between gap-3 text-[11.5px]">
+              {showComparePlans ? (
+                <Link
+                  href="/pricing"
+                  onClick={handleNavigate}
+                  className="inline-flex min-h-8 items-center gap-1 rounded-md font-medium text-[#C4BDFF] outline-none transition-colors hover:text-[#F5F6FA] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
+                >
+                  {copy.comparePlans}
+                  <ArrowUpRight aria-hidden="true" className="h-3 w-3" />
+                </Link>
+              ) : (
+                <span aria-hidden="true" />
+              )}
               <Link
                 href="/support"
-                onClick={() => setOpen(false)}
-                className="inline-flex items-center gap-1 text-[#7D8597] hover:text-[#E6E9F5]"
+                onClick={handleNavigate}
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-md text-[#8A93A5] outline-none transition-colors hover:text-[#E6E9F5] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
               >
                 <LifeBuoy aria-hidden="true" className="h-3 w-3" />
-                Support &amp; Tickets
+                {copy.allTopics}
               </Link>
             </div>
             <form onSubmit={(e) => void handleAsk(e)}>
-              <label htmlFor="parsory-launcher-input" className="sr-only">
+              <label htmlFor={INPUT_ID} className="sr-only">
                 Ask Parsory anything in English or German
               </label>
               <div className="flex items-center gap-2">
                 <input
-                  id="parsory-launcher-input"
+                  ref={inputRef}
+                  id={INPUT_ID}
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Ask anything (EN/DE) or paste a domain..."
+                  placeholder={copy.placeholder}
                   maxLength={300}
-                  className={cn(INPUT_FIELD, "min-h-10 px-3 text-xs")}
+                  autoComplete="off"
+                  enterKeyHint="send"
+                  className={cn(LAUNCHER_INPUT, "h-10 px-3")}
                 />
                 <button
                   type="submit"
@@ -619,18 +1021,24 @@ export function SupportLauncher() {
       )}
 
       {/* Bottom-Right Speech Bubble Prompt + Ribbon-P Obsidian Launcher */}
-      <div className="pointer-events-auto flex items-center gap-2.5">
+      <div
+        className={cn(
+          "pointer-events-auto items-center gap-2.5",
+          // Phones: the popover's own close button replaces the launcher while it is open.
+          open ? "hidden sm:flex" : "flex",
+        )}
+      >
         {showBubble && (
-          <div className="hidden items-center gap-2 rounded-2xl rounded-br-sm border border-white/[0.12] bg-[#11121D] py-2 pl-3.5 pr-2 shadow-[0_14px_40px_rgba(0,0,0,0.6)] sm:flex">
+          <div className="hidden items-center gap-1 rounded-2xl rounded-br-sm border border-white/[0.12] bg-[#11121D] py-1.5 pl-1.5 pr-1.5 shadow-[0_14px_40px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.04)] transition-[opacity,translate] duration-300 ease-out starting:translate-y-1.5 starting:opacity-0 motion-reduce:transition-none sm:flex">
             <button
               type="button"
               onClick={handleOpen}
-              className="text-left outline-none focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
+              className="rounded-xl px-2 py-1 text-left outline-none transition-colors hover:bg-white/[0.03] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
             >
               <span className="block text-xs font-medium leading-tight text-[#F5F6FA]">
                 {ctx.bubblePrompt}
               </span>
-              <span className="mt-0.5 block font-mono text-[10px] text-[#9BA3B3]">
+              <span className="mt-1 block font-mono text-[10px] leading-none text-[#9BA3B3]">
                 {ctx.bubbleSublabel}
               </span>
             </button>
@@ -638,7 +1046,7 @@ export function SupportLauncher() {
               type="button"
               onClick={() => setDismissedBubble(true)}
               aria-label="Dismiss prompt"
-              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[#7D8597] outline-none transition-colors hover:bg-white/[0.06] hover:text-[#E6E9F5] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
+              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#7D8597] outline-none transition-colors hover:bg-white/[0.06] hover:text-[#E6E9F5] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
             >
               <X aria-hidden="true" className="h-3.5 w-3.5" />
             </button>
@@ -646,12 +1054,15 @@ export function SupportLauncher() {
         )}
 
         <button
+          ref={launcherRef}
           type="button"
           onClick={() => (open ? setOpen(false) : handleOpen())}
           aria-expanded={open}
+          aria-haspopup="dialog"
+          aria-controls={open ? DIALOG_ID : undefined}
           aria-label={open ? "Close Ask Parsory" : "Open Ask Parsory"}
           className={cn(
-            "group relative flex h-12 w-12 items-center justify-center rounded-2xl border bg-[#11121D] shadow-[0_12px_34px_rgba(0,0,0,0.65)] outline-none transition-[border-color,transform,background-color] duration-200 hover:-translate-y-0.5 hover:border-[#6A5CFF]/55 hover:bg-[#151626] active:translate-y-0 focus-visible:ring-2 focus-visible:ring-[#6A5CFF] focus-visible:ring-offset-2 focus-visible:ring-offset-[#06060A]",
+            "group relative flex h-12 w-12 items-center justify-center rounded-2xl border bg-[#11121D] shadow-[0_12px_34px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.05)] outline-none transition-[border-color,background-color,translate] duration-200 hover:-translate-y-0.5 hover:border-[#6A5CFF]/55 hover:bg-[#151626] active:translate-y-0 focus-visible:ring-2 focus-visible:ring-[#6A5CFF] focus-visible:ring-offset-2 focus-visible:ring-offset-[#06060A] motion-reduce:transition-none motion-reduce:hover:translate-y-0",
             open ? "border-[#6A5CFF]/60" : "border-white/[0.14]",
           )}
         >

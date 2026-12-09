@@ -18,6 +18,8 @@ export interface SupportTopic {
   category: SupportTicketCategory;
   title: string;
   shortQuestion: string;
+  /** Optional German chip label shown when a reply's locale is "de" (display only; never used for matching). */
+  shortQuestionDe?: string;
   summary: string;
   steps: readonly string[];
   note?: string;
@@ -38,6 +40,7 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     category: "other",
     title: "What is Parsory? The Headless Surface Compiler & Hosted MCP Layer",
     shortQuestion: "What exactly does Parsory do?",
+    shortQuestionDe: "Was macht Parsory genau?",
     summary:
       "Parsory is the bridge between your existing website and the Agentic Web / Generative UI (Claude, ChatGPT, Copilot, voice assistants, and smart glasses). We inspect how machines actually perceive your site and compile it into a live, callable MCP server and portable Headless Agent Surface.",
     steps: [
@@ -88,6 +91,7 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     category: "scanner",
     title: "How Parsory's deterministic 0–100 score & 10 checks work",
     shortQuestion: "How is the 0–100 Agent Readability score calculated?",
+    shortQuestionDe: "Wie wird der 0–100-Score berechnet?",
     summary:
       "Every Parsory score is 100% deterministic and reproducible across 3 pillars (Perception, Structure, Operability) totaling 100 points — zero black-box AI guessing.",
     steps: [
@@ -136,6 +140,7 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     category: "integration",
     title: "What's inside the 10-file Headless Transformation Kit ZIP?",
     shortQuestion: "What exact files are inside the 10-file Headless Kit?",
+    shortQuestionDe: "Welche Dateien stecken im 10-Dateien-Kit?",
     summary:
       "Every unlocked report compiles 10 concrete, host-agnostic, SHA-256 verified files tailored to your scanned domain and detected stack — ready to drop into your repo or hand directly to your AI coding IDE.",
     steps: [
@@ -182,6 +187,7 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     category: "integration",
     title: "Supported frameworks, CMS platforms & hosting providers",
     shortQuestion: "Does Parsory work with Shopify, WordPress, Next.js, Webflow, or custom stacks?",
+    shortQuestionDe: "Läuft Parsory mit Shopify, WordPress, Next.js oder Webflow?",
     summary:
       "Yes — Parsory is 100% host-agnostic and framework-agnostic. Whether your site runs on Next.js/Vercel, Shopify, WordPress, WooCommerce, Webflow, Astro, Vite/React, Framer, AWS, Hetzner, or bare-metal Nginx, Parsory works with zero vendor lock-in.",
     steps: [
@@ -246,6 +252,7 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     category: "privacy",
     title: "Security architecture, SSRF shield & Berlin/EU privacy standards",
     shortQuestion: "Is Parsory GDPR-compliant, secure, and built in Germany?",
+    shortQuestionDe: "Ist Parsory DSGVO-konform und sicher?",
     summary:
       "Yes. Parsory is engineered and operated in Berlin, Germany (An Orchspire Product) with strict German/EU late-2026 compliance (DSGVO, § 25 TDDDG, § 5 DDG, § 19 UStG, § 312k BGB), zero third-party ad trackers, and hardened scanner isolation.",
     steps: [
@@ -293,6 +300,7 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     category: "integration",
     title: "Dynamic SVG Readiness Badges & shareable public reports",
     shortQuestion: "Can I embed a live Agent-Readability SVG badge in my README or site?",
+    shortQuestionDe: "Kann ich ein Live-SVG-Badge einbetten?",
     summary:
       "Yes! Every completed public scan automatically powers a live, dynamic SVG readiness badge (/api/badge/<domain>) and shareable report permalink (/domain/<domain>) you can embed in GitHub READMEs, docs, or investor updates.",
     steps: [
@@ -338,6 +346,7 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     category: "other",
     title: "Parsory Product Roadmap (2026–2028)",
     shortQuestion: "What's coming next on the Parsory roadmap?",
+    shortQuestionDe: "Was kommt als Nächstes auf der Roadmap?",
     summary:
       "Parsory is live today in v1.0 as the Headless Surface Compiler & Hosted MCP Layer — and evolves across a clear multi-stage roadmap toward full transactional and ambient agent infrastructure.",
     steps: [
@@ -382,6 +391,7 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     category: "other",
     title: "Zero-disruption “Second Door” — no site rebuild or DNS migration",
     shortQuestion: "Do I have to rebuild my website or change my host?",
+    shortQuestionDe: "Muss ich meine Website umbauen oder den Hoster wechseln?",
     summary:
       "Never. Parsory leaves your existing human storefront untouched on any host (Vercel, Next.js, Shopify, WordPress, Webflow, AWS, or self-hosted) and adds the invisible Headless & MCP Agent Layer right beside it.",
     steps: [
@@ -433,6 +443,7 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     category: "other",
     title: "Why Parsory instead of free header checkers or CDN-locked tools?",
     shortQuestion: "How is Parsory different from free checkers or Cloudflare?",
+    shortQuestionDe: "Was unterscheidet Parsory von Gratis-Checkern oder Cloudflare?",
     summary:
       "Free header checkers only inspect a few static HTTP flags, and CDN-locked edge tools tie you to one proxy at ~$25/month per single domain. Parsory compiles any website on any host into a callable MCP server and portable Headless Surface.",
     steps: [
@@ -482,6 +493,7 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     category: "other",
     title: "Go from Agent-Blind to Agent-Operable in minutes",
     shortQuestion: "How fast can I turn my site into an Agent-Ready service?",
+    shortQuestionDe: "Wie schnell wird meine Website agent-ready?",
     summary:
       "Most teams go from first scan to a live Hosted MCP surface or deployed 10-file Headless Kit in under 10 minutes — without touching their existing design.",
     steps: [
@@ -531,6 +543,7 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     category: "billing",
     title: "Download PDF invoices & § 19 UStG VAT details",
     shortQuestion: "Where do I download my invoice or PDF receipt?",
+    shortQuestionDe: "Wo lade ich meine Rechnung als PDF herunter?",
     summary:
       "Every paid purchase (Headless Kit Pass 8.99 € or Pro Continuous 18.95 € / month) automatically receives a sequential Stripe PDF receipt and GoBD-compliant invoice directly via your Stripe Billing Portal.",
     steps: [
@@ -590,6 +603,7 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     category: "billing",
     title: "Payment succeeded, but unlocks or Pro status aren't visible yet",
     shortQuestion: "I paid, why don't I see my 3 unlocks or Pro status?",
+    shortQuestionDe: "Bezahlt, aber keine Freischaltungen oder kein Pro-Status?",
     summary:
       "Stripe webhooks normally credit your 3 Headless Kit Pass unlocks or activate Pro Continuous within 2–5 seconds after checkout.",
     steps: [
@@ -644,6 +658,7 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     category: "billing",
     title: "Comparing Free (0 €), Headless Kit Pass (8.99 €) & Pro Continuous (18.95 €/mo)",
     shortQuestion: "What is included in each plan and do Pass unlocks expire?",
+    shortQuestionDe: "Was enthalten die Pläne – und verfallen Pass-Freischaltungen?",
     summary:
       "Parsory uses transparent Euro pricing without CDN lock-in: test any public URL for 0 €, unlock 3 complete transformation kits one-time for 8.99 €, or host live MCP surfaces & monitor up to 5 domains on Pro for 18.95 € / month.",
     steps: [
@@ -705,6 +720,7 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     category: "cancellation",
     title: "Cancel Pro Continuous subscription (§ 312k BGB)",
     shortQuestion: "How do I cancel my Pro Continuous subscription?",
+    shortQuestionDe: "Wie kündige ich Pro Continuous?",
     summary:
       "You can cancel Pro Continuous at any time with two zero-friction self-serve options — either inside Stripe Billing Portal or without logging in via our statutory German § 312k BGB 2-step cancellation page.",
     steps: [
@@ -750,6 +766,7 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     category: "cancellation",
     title: "Right of withdrawal (Widerrufsrecht) & refund policy",
     shortQuestion: "Can I withdraw from a purchase or request a refund?",
+    shortQuestionDe: "Kann ich widerrufen oder eine Erstattung erhalten?",
     summary:
       "EU consumers have a statutory 14-day right of withdrawal (§§ 312g, 355 BGB), subject to the statutory digital-content exception (§ 356 Abs. 4/5 BGB) when immediate execution was explicitly confirmed at checkout.",
     steps: [
@@ -798,6 +815,7 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     category: "auth",
     title: "6-digit sign-in OTP email didn't arrive",
     shortQuestion: "My 6-digit login code isn't arriving — how do I fix it?",
+    shortQuestionDe: "Mein 6-stelliger Login-Code kommt nicht an – was tun?",
     summary:
       "Parsory uses passwordless 6-digit verification codes dispatched via Resend from noreply@parsory.com (valid for 10 minutes, max 5 attempts).",
     steps: [
@@ -851,6 +869,7 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     category: "auth",
     title: "Claiming anonymous scans after signing in",
     shortQuestion: "Where did the scan I ran before signing in go?",
+    shortQuestionDe: "Wo ist mein Scan von vor dem Login?",
     summary:
       "You never need an account to run your first scan. Parsory stores a strictly necessary first-party cookie (parsory_anon_token, 30 days) and automatically links all anonymous scans to your account when you verify your 6-digit OTP in the same browser.",
     steps: [
@@ -893,6 +912,7 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     category: "scanner",
     title: "Scan failed: TLS/SSL alert, HTTP 403/WAF, timeout, or SSRF block",
     shortQuestion: "Why did my domain scan fail with an error?",
+    shortQuestionDe: "Warum ist mein Scan fehlgeschlagen?",
     summary:
       "Parsory runs a dual-fetch pipeline (Raw HTTP + sandboxed Chromium on ports 80/443) with strict SSRF protection. Almost all failed scans trace to one of four concrete origin conditions.",
     steps: [
@@ -962,6 +982,7 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     category: "scanner",
     title: "Low score or SSR Hydration Gap even though the site looks fine in Chrome",
     shortQuestion: "Why is my Agent Readability or SSR score low?",
+    shortQuestionDe: "Warum ist mein Score oder SSR-Wert niedrig?",
     summary:
       "Human browsers execute megabytes of client JavaScript — many AI retrieval crawlers (ChatGPT Search, Claude, Perplexity) inspect raw HTTP HTML first. Parsory compares Raw HTTP against Hydrated Chromium to expose exactly what agents miss.",
     steps: [
@@ -1014,6 +1035,7 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     category: "scanner",
     title: "Deployed fixes, but Parsory still shows an older score",
     shortQuestion: "How do I force a fresh re-scan after deploying my fixes?",
+    shortQuestionDe: "Wie erzwinge ich nach dem Deploy einen frischen Scan?",
     summary:
       "Public anonymous scans are cached for up to 24 hours in Redis to prevent duplicate load on target sites. Signed-in accounts can trigger fresh scans cleanly from their workspace.",
     steps: [
@@ -1058,6 +1080,7 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     category: "integration",
     title: "Deploying the 10-file Headless Transformation Kit ZIP",
     shortQuestion: "How do I integrate the 10-file Headless Kit ZIP into my site?",
+    shortQuestionDe: "Wie baue ich das 10-Dateien-Kit in meine Website ein?",
     summary:
       "Every unlocked report generates a host-agnostic, SHA-256 verified 10-file Headless Transformation Kit that works on Next.js/Vercel, Shopify, WordPress, Webflow, Cloudflare, or self-hosted stacks without altering your human UI.",
     steps: [
@@ -1125,6 +1148,7 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     category: "integration",
     title: "Connecting Parsory's Hosted Live MCP Server & Pro Remote MCP",
     shortQuestion: "How do I connect Parsory's Hosted MCP server to Claude, Cursor, or ChatGPT?",
+    shortQuestionDe: "Wie verbinde ich Hosted MCP mit Claude, Cursor oder ChatGPT?",
     summary:
       "Pro Continuous automatically compiles every monitored domain into a live, callable Streamable HTTP MCP Server at /api/surface/<domain>/mcp (4 read-only tools: get_overview, get_pricing, list_sections, search_content) — plus gives your coding agent access to Parsory's Pro Remote MCP at POST /api/mcp.",
     steps: [
@@ -1175,6 +1199,7 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     category: "integration",
     title: "Using CI/CD API keys (prs_live_...) & POST /api/v1/scan",
     shortQuestion: "How do I automate scans in CI/CD with an API key?",
+    shortQuestionDe: "Wie automatisiere ich Scans in CI/CD per API-Key?",
     summary:
       "Pro Continuous includes programmatic API keys (Authorization: Bearer prs_live_...) to trigger scans, poll results, and fail CI builds if Agent Readability drops below your threshold.",
     steps: [
@@ -1227,6 +1252,7 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     category: "agency",
     title: "Agency & Custom B2B plans (more than 5 monitored domains)",
     shortQuestion: "I need to monitor more than 5 domains or manage client sites — do you offer custom plans?",
+    shortQuestionDe: "Mehr als 5 Domains oder Kundenprojekte – gibt es B2B-Pläne?",
     summary:
       "Pro Continuous covers up to 5 monitored domains on any host for 18.95 € / month. For agencies, multi-brand operators, and enterprises managing larger portfolios, we provide tailored B2B plans on request.",
     steps: [
@@ -1273,6 +1299,7 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     category: "privacy",
     title: "GDPR / DSGVO rights, account deletion & zero-tracking policy",
     shortQuestion: "How do I delete my account or submit a GDPR / DSGVO request?",
+    shortQuestionDe: "Wie lösche ich mein Konto oder stelle eine DSGVO-Anfrage?",
     summary:
       "Parsory runs with zero third-party ad trackers, zero external font CDNs, and only two strictly necessary first-party cookies (§ 25 Abs. 2 Nr. 2 TDDDG). You can exercise all Art. 15–21 GDPR rights directly.",
     steps: [
