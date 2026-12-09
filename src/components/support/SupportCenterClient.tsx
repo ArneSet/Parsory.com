@@ -35,6 +35,7 @@ import {
 interface SupportCenterClientProps {
   initialEmail?: string | null;
   initialTopicId?: string | null;
+  initialEscalate?: boolean;
 }
 
 function createWelcomeMessage(): AssistantMessage {
@@ -79,11 +80,22 @@ const DIRECTORY_CATEGORIES: readonly SupportTicketCategory[] = [
 export function SupportCenterClient({
   initialEmail,
   initialTopicId,
+  initialEscalate = false,
 }: SupportCenterClientProps) {
   const [messages, setMessages] = useState<AssistantMessage[]>(() =>
     buildInitialMessages(initialTopicId),
   );
-  const [prefill, setPrefill] = useState<TicketPrefill | null>(null);
+  const [prefill, setPrefill] = useState<TicketPrefill | null>(() => {
+    if (!initialEscalate) return null;
+    const topic = getSupportTopicById(initialTopicId);
+    if (!topic) return null;
+    return {
+      category: topic.category,
+      subject: topic.defaultTicketSubject,
+      topicId: topic.id,
+      seq: 1,
+    };
+  });
   const [seqCounter, setSeqCounter] = useState(1);
 
   const handleSelectTopic = (topic: SupportTopic, viaLabel?: string) => {

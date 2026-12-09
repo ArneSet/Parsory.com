@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default async function SupportPage({
   searchParams,
 }: {
-  searchParams: Promise<{ topic?: string }>;
+  searchParams: Promise<{ topic?: string; escalate?: string }>;
 }) {
   const params = await searchParams;
 
@@ -30,6 +30,7 @@ export default async function SupportPage({
     <SupportCenterClient
       initialEmail={initialEmail}
       initialTopicId={params.topic ?? null}
+      initialEscalate={params.escalate === "1"}
     />
   );
 }
