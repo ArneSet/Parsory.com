@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildLocalConciergeReply } from "@/lib/support/concierge";
 import {
   buildSupportCustomerAckHtml,
   buildSupportCustomerAckText,
@@ -26,6 +27,15 @@ describe("Automated Support Knowledge & Intent Engine", () => {
       ["Muss ich meine Website neu bauen oder mein Hosting wechseln?", "sales-second-door-no-rebuild"],
       ["Why Parsory instead of Cloudflare or free checkers?", "sales-why-not-free-checkers"],
       ["Wie schnell werde ich mit Parsory agent-ready?", "sales-how-fast-results"],
+      ["Was macht Parsory eigentlich genau?", "sales-what-is-parsory"],
+      ["Wie wird der 0-100 Score mit den 10 Checks berechnet?", "product-scoring-10-checks"],
+      ["Welche 10 Dateien sind im Headless Kit enthalten?", "product-10-files-explained"],
+      ["Funktioniert Parsory mit Shopify oder WooCommerce?", "product-stack-compatibility"],
+      ["Ist Parsory DSGVO konform und Made in Germany?", "product-security-privacy"],
+      ["Can I embed a live SVG badge in my GitHub README?", "product-badges-reports"],
+      ["What is coming next on the product roadmap?", "product-roadmap"],
+      ["Wo kann ich meine Rechnug herunterladen?", "billing-invoices-vat"],
+      ["Wie kann ich mein Abo kuendigne?", "cancel-subscription"],
       ["Wo kann ich meine Rechnung mit 19 UStG herunterladen?", "billing-invoices-vat"],
       ["Download my Stripe PDF invoice", "billing-invoices-vat"],
       ["I paid 8.99 € but my credits are still missing", "billing-credits-missing"],
@@ -61,6 +71,33 @@ describe("Automated Support Knowledge & Intent Engine", () => {
     expect(res.bestMatch).toBeNull();
     expect(res.confidence).toBe("low");
     expect(res.suggestedCategory).toBe("other");
+  });
+
+  it("handles natural smalltalk, German greetings, pasted domains, and graceful clarification without dumping users onto a ticket form", () => {
+    const howAreYou = buildLocalConciergeReply("how are you?", "/pricing");
+    expect(howAreYou.kind).toBe("conversation");
+    expect(howAreYou.locale).toBe("en");
+    expect(howAreYou.offerEscalation).toBe(false);
+    expect(howAreYou.suggestedTopics.length).toBeGreaterThan(0);
+
+    const halloDe = buildLocalConciergeReply("Hallo, wie geht's dir?", "/");
+    expect(halloDe.kind).toBe("conversation");
+    expect(halloDe.locale).toBe("de");
+    expect(halloDe.offerEscalation).toBe(false);
+
+    const domainPaste = buildLocalConciergeReply("socialnoob.com", "/");
+    expect(domainPaste.kind).toBe("domain");
+    expect(domainPaste.text).toContain("socialnoob.com");
+    expect(domainPaste.offerEscalation).toBe(false);
+
+    const vague = buildLocalConciergeReply("hmm interesting", "/pricing");
+    expect(vague.kind).toBe("clarify");
+    expect(vague.offerEscalation).toBe(false);
+    expect(vague.suggestedTopics.length).toBeGreaterThan(0);
+
+    const human = buildLocalConciergeReply("I want to talk to a human", "/pricing");
+    expect(human.kind).toBe("human");
+    expect(human.offerEscalation).toBe(true);
   });
 
   it("keeps all playbooks structurally valid, legally compliant, and free of legacy labels", () => {

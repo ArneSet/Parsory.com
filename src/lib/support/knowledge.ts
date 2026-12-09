@@ -32,6 +32,350 @@ export interface SupportTopic {
 }
 
 export const SUPPORT_TOPICS: readonly SupportTopic[] = [
+  /* ---------------------- PRODUCT & CONVERSION --------------------------- */
+  {
+    id: "sales-what-is-parsory",
+    category: "other",
+    title: "What is Parsory? The Headless Surface Compiler & Hosted MCP Layer",
+    shortQuestion: "What exactly does Parsory do?",
+    summary:
+      "Parsory is the bridge between your existing website and the Agentic Web / Generative UI (Claude, ChatGPT, Copilot, voice assistants, and smart glasses). We inspect how machines actually perceive your site and compile it into a live, callable MCP server and portable Headless Agent Surface.",
+    steps: [
+      "Perceive (Dual-Fetch Audit): Compares raw HTTP HTML against sandboxed Chromium rendering so you see the exact SSR hydration blind spots, AI crawler blocks, and missing structured data hurting your visibility.",
+      "Compile (10-File Headless Kit — 8.99 € one-time · 3 unlocks): Deterministically generates SHA-256 verified llms.txt, llms-full.txt, MCP Server Card, RFC 9727 API Catalog, Schema.org JSON-LD, robots patch, middleware, MCP starter, and AI_IDE_FIX_PROMPT.md.",
+      "Serve (Hosted Live MCP — 18.95 € / mo Pro · up to 5 domains): Instantly hosts a callable Streamable HTTP MCP Server (/api/surface/<domain>/mcp) with 4 read-only tools plus weekly drift monitoring, CI/CD API keys, and Pro Remote MCP.",
+    ],
+    actions: [
+      { label: "Run a Free 0 € Scan", href: "/", emphasis: "primary" },
+      { label: "Explore Plans", href: "/pricing", emphasis: "secondary" },
+    ],
+    relatedIds: ["sales-second-door-no-rebuild", "product-10-files-explained", "sales-why-not-free-checkers"],
+    keywords: [
+      "what is parsory",
+      "was ist parsory",
+      "was macht parsory",
+      "about parsory",
+      "ueber parsory",
+      "explain",
+      "erklaere",
+      "overview",
+      "ueberblick",
+      "features",
+      "funktionen",
+      "capabilities",
+      "sensory layer",
+      "headless surface",
+      "compiler",
+      "generative ui",
+      "agentic web",
+      "smart glasses",
+      "mission",
+    ],
+    phrases: [
+      "what is parsory",
+      "was ist parsory",
+      "what does parsory do",
+      "was macht parsory",
+      "tell me about parsory",
+      "erzaehl mir von parsory",
+      "all features",
+      "alle funktionen",
+    ],
+    defaultTicketSubject: "General question about Parsory",
+  },
+  {
+    id: "product-scoring-10-checks",
+    category: "scanner",
+    title: "How Parsory's deterministic 0–100 score & 10 checks work",
+    shortQuestion: "How is the 0–100 Agent Readability score calculated?",
+    summary:
+      "Every Parsory score is 100% deterministic and reproducible across 3 pillars (Perception, Structure, Operability) totaling 100 points — zero black-box AI guessing.",
+    steps: [
+      "Perception (36 pts): SSR Content Availability Raw vs. Chromium (14 pts), AI Crawler Policy for GPTBot/OAI-SearchBot/ClaudeBot/PerplexityBot/Google-Extended (12 pts), and HTTP/WAF Access & TTFB (10 pts).",
+      "Structure (39 pts): Schema.org JSON-LD @graph & Offer verification (12 pts), Core Metadata Integrity (10 pts), Semantic Landmarks vs. Div Density (10 pts), and Heading Hierarchy H1–H3 (7 pts).",
+      "Operability (25 pts): /llms.txt & /llms-full.txt manifests (12 pts), Readable Signal & Token Efficiency (7 pts), and Open Agent-Web Protocols — MCP Server Card, RFC 9727 API Catalog, OpenAPI, Accept: text/markdown, RFC 8288 Link & WebMCP (6 pts).",
+      "Score tiers: 85–100 Agent-Ready · 65–84 Good · 45–64 Needs Signals · 0–44 Agent-Blind.",
+    ],
+    actions: [
+      { label: "Inspect a Live URL Free", href: "/", emphasis: "primary" },
+      { label: "Read Full Technical Docs", href: "/api-docs", emphasis: "secondary" },
+    ],
+    relatedIds: ["scanner-ssr-gap-score", "product-10-files-explained", "sales-how-fast-results"],
+    keywords: [
+      "scoring",
+      "algorithm",
+      "formula",
+      "10 checks",
+      "100 points",
+      "punkte",
+      "berechnung",
+      "berechnet",
+      "pillars",
+      "saeulen",
+      "agent-blind",
+      "agent-ready",
+      "deterministic",
+      "deterministisch",
+      "weights",
+      "gewichtung",
+      "criteria",
+      "kriterien",
+    ],
+    phrases: [
+      "how is the score calculated",
+      "wie wird der score berechnet",
+      "10 checks",
+      "scoring model",
+      "3 pillars",
+      "agent readability score",
+    ],
+    defaultTicketSubject: "Question about the 10-check scoring model",
+  },
+  {
+    id: "product-10-files-explained",
+    category: "integration",
+    title: "What's inside the 10-file Headless Transformation Kit ZIP?",
+    shortQuestion: "What exact files are inside the 10-file Headless Kit?",
+    summary:
+      "Every unlocked report compiles 10 concrete, host-agnostic, SHA-256 verified files tailored to your scanned domain and detected stack — ready to drop into your repo or hand directly to your AI coding IDE.",
+    steps: [
+      "Agent Manifests & Discovery: llms.txt (root summary), llms-full.txt (complete structured reference), well-known-mcp-server-card.json (SEP-1649), and well-known-api-catalog.json (RFC 9727 linkset+json).",
+      "Executable Starters: mcp-server-starter.ts (injection-safe read-only TypeScript MCP server) and markdown-middleware.ts (stack-aware Accept: text/markdown + RFC 8288 Link headers).",
+      "Structured Data & Crawler Policy: schema-org.jsonld (sanitized Organization/WebSite/WebPage/Offer @graph) and robots-ai-patch.txt (explicit AI crawler Allow rules + Content-Signal).",
+      "1-Prompt Deployment & Integrity: AI_IDE_FIX_PROMPT.md (tailored architect prompt for Cursor, Claude Code, Copilot & Antigravity) plus MANIFEST.sha256 checksums.",
+    ],
+    actions: [
+      { label: "Unlock 3 Kits for 8.99 €", href: "/pricing", emphasis: "primary" },
+      { label: "See Deployment Guide", href: "/support?topic=integration-kit-deploy", emphasis: "secondary" },
+    ],
+    relatedIds: ["integration-kit-deploy", "billing-plans-compare", "integration-hosted-mcp"],
+    keywords: [
+      "10 files",
+      "10 dateien",
+      "what files",
+      "welche dateien",
+      "included",
+      "enthalten",
+      "contents",
+      "inhalt",
+      "kit contents",
+      "zip contents",
+      "artifacts",
+      "artefakte",
+      "starter",
+      "server-card",
+      "api-catalog",
+      "robots-ai-patch",
+    ],
+    phrases: [
+      "what is in the zip",
+      "what files are included",
+      "welche dateien",
+      "10 files",
+      "10 dateien",
+      "whats inside the kit",
+    ],
+    defaultTicketSubject: "Question about the 10-file Headless Kit contents",
+  },
+  {
+    id: "product-stack-compatibility",
+    category: "integration",
+    title: "Supported frameworks, CMS platforms & hosting providers",
+    shortQuestion: "Does Parsory work with Shopify, WordPress, Next.js, Webflow, or custom stacks?",
+    summary:
+      "Yes — Parsory is 100% host-agnostic and framework-agnostic. Whether your site runs on Next.js/Vercel, Shopify, WordPress, WooCommerce, Webflow, Astro, Vite/React, Framer, AWS, Hetzner, or bare-metal Nginx, Parsory works with zero vendor lock-in.",
+    steps: [
+      "Automatic Stack Fingerprinting: Parsory detects your framework and tailors AI_IDE_FIX_PROMPT.md and middleware snippets to your stack.",
+      "Full Code Stacks (Next.js, Astro, Remix, Nuxt, Vite, FastAPI, Rails, Laravel): Deploy static manifests in /public and wire the TypeScript middleware/MCP starter, or proxy to Parsory's Hosted Surface.",
+      "Managed CMS / Storefronts (Shopify, WordPress, WooCommerce, Webflow, Framer): Activate Pro Continuous (18.95 €/mo) for an instant Hosted Live MCP Server (/api/surface/<domain>/mcp) with zero theme rewrite, and paste your JSON-LD & robots/llms patches where supported.",
+    ],
+    actions: [
+      { label: "Test Your Site Free (0 €)", href: "/", emphasis: "primary" },
+      { label: "Read Proxy & Rewrite Examples", href: "/api-docs", emphasis: "secondary" },
+    ],
+    relatedIds: ["sales-second-door-no-rebuild", "integration-kit-deploy", "integration-hosted-mcp"],
+    keywords: [
+      "stack",
+      "stacks",
+      "framework",
+      "cms",
+      "shopify",
+      "wordpress",
+      "woocommerce",
+      "webflow",
+      "framer",
+      "wix",
+      "squarespace",
+      "nextjs",
+      "next.js",
+      "react",
+      "vite",
+      "vue",
+      "nuxt",
+      "astro",
+      "angular",
+      "svelte",
+      "laravel",
+      "django",
+      "fastapi",
+      "hetzner",
+      "aws",
+      "vercel",
+      "netlify",
+      "nginx",
+      "compatible",
+      "kompatibel",
+      "supported",
+      "unterstuetzt",
+    ],
+    phrases: [
+      "work with shopify",
+      "work with wordpress",
+      "work with webflow",
+      "work with woocommerce",
+      "mit shopify",
+      "mit wordpress",
+      "mit webflow",
+      "supported stacks",
+      "which frameworks",
+    ],
+    defaultTicketSubject: "Stack or CMS compatibility question",
+  },
+  {
+    id: "product-security-privacy",
+    category: "privacy",
+    title: "Security architecture, SSRF shield & Berlin/EU privacy standards",
+    shortQuestion: "Is Parsory GDPR-compliant, secure, and built in Germany?",
+    summary:
+      "Yes. Parsory is engineered and operated in Berlin, Germany (An Orchspire Product) with strict German/EU late-2026 compliance (DSGVO, § 25 TDDDG, § 5 DDG, § 19 UStG, § 312k BGB), zero third-party ad trackers, and hardened scanner isolation.",
+    steps: [
+      "Hardened Scanner Isolation: Every scan runs inside a non-root sandboxed Playwright container protected by our strict SSRF shield (ports 80/443 only, IP-pinned DNS, redirect re-validation, full private/loopback/cloud-metadata IPv4+IPv6 blocking).",
+      "Zero Third-Party Tracking: Zero analytics pixels, zero Google Fonts CDN calls (100% locally self-hosted fonts), and only two strictly necessary HttpOnly first-party cookies (§ 25 Abs. 2 Nr. 2 TDDDG).",
+      "Trusted EU/Enterprise Sub-Processors: Payments & GoBD invoicing via Stripe; passwordless 6-digit OTP & ticket emails via Resend (DKIM/SPF signed, SCC/DPF safeguards).",
+    ],
+    actions: [
+      { label: "Read Privacy Policy (/datenschutz)", href: "/datenschutz", emphasis: "primary" },
+      { label: "View Legal Notice (/impressum)", href: "/impressum", emphasis: "secondary" },
+    ],
+    relatedIds: ["privacy-gdpr-request", "scanner-failed-tls-waf"],
+    keywords: [
+      "secure",
+      "security",
+      "sicherheit",
+      "sicher",
+      "germany",
+      "deutschland",
+      "berlin",
+      "eu",
+      "orchspire",
+      "compliance",
+      "rechtskonform",
+      "tracker",
+      "tracking",
+      "google fonts",
+      "ssrf",
+      "sandbox",
+      "safe",
+      "trust",
+    ],
+    phrases: [
+      "is parsory safe",
+      "gdpr compliant",
+      "dsgvo konform",
+      "made in germany",
+      "who built parsory",
+      "wer steckt hinter",
+    ],
+    defaultTicketSubject: "Security or EU compliance inquiry",
+  },
+  {
+    id: "product-badges-reports",
+    category: "integration",
+    title: "Dynamic SVG Readiness Badges & shareable public reports",
+    shortQuestion: "Can I embed a live Agent-Readability SVG badge in my README or site?",
+    summary:
+      "Yes! Every completed public scan automatically powers a live, dynamic SVG readiness badge (/api/badge/<domain>) and shareable report permalink (/domain/<domain>) you can embed in GitHub READMEs, docs, or investor updates.",
+    steps: [
+      "Run a public scan of your domain on parsory.com so your latest verified score is recorded.",
+      "Embed the Markdown snippet below in your GitHub README or documentation — the SVG updates automatically whenever your domain is re-scanned.",
+      "Combine with Pro Continuous weekly drift checks so your badge always reflects your live production readiness.",
+    ],
+    snippet: {
+      title: "Embed live Parsory SVG badge in Markdown",
+      language: "text",
+      code: "[![Parsory Agent Readability](https://parsory.com/api/badge/yourdomain.com)](https://parsory.com/domain/yourdomain.com)",
+    },
+    actions: [
+      { label: "View Badge Docs on /api-docs", href: "/api-docs", emphasis: "primary" },
+      { label: "Run a Scan First", href: "/", emphasis: "secondary" },
+    ],
+    relatedIds: ["integration-ci-api", "product-scoring-10-checks"],
+    keywords: [
+      "badge",
+      "badges",
+      "svg",
+      "readme",
+      "github",
+      "embed",
+      "einbetten",
+      "share",
+      "teilen",
+      "permalink",
+      "public report",
+      "shield",
+    ],
+    phrases: [
+      "svg badge",
+      "readme badge",
+      "embed badge",
+      "share report",
+      "badge einbetten",
+    ],
+    defaultTicketSubject: "Question about SVG badges or public reports",
+  },
+  {
+    id: "product-roadmap",
+    category: "other",
+    title: "Parsory Product Roadmap (2026–2028)",
+    shortQuestion: "What's coming next on the Parsory roadmap?",
+    summary:
+      "Parsory is live today in v1.0 as the Headless Surface Compiler & Hosted MCP Layer — and evolves across a clear multi-stage roadmap toward full transactional and ambient agent infrastructure.",
+    steps: [
+      "v1.0 (Live Now): Dual-Fetch Perception Engine, 10-File Host-Agnostic Headless Kits (8.99 € Pass), Instant Hosted Live Domain MCP Surfaces & Weekly Drift Governance (18.95 €/mo Pro), CI/CD API, and Pro Remote MCP.",
+      "Next (v1.1–v1.2): One-command CLI & automated PR deployment, custom-domain edge sync, deeper multi-page crawling, and agent citation & telemetry visibility.",
+      "Long-Term Horizon (v2.0–v3.0): Authenticated transactional agent surfaces, commerce protocol bridges, and ambient Generative-UI readiness.",
+    ],
+    actions: [
+      { label: "Explore Interactive 3D Roadmap", href: "/roadmap", emphasis: "primary" },
+      { label: "Compare Live v1.0 Plans", href: "/pricing", emphasis: "secondary" },
+    ],
+    relatedIds: ["sales-what-is-parsory", "billing-plans-compare"],
+    keywords: [
+      "roadmap",
+      "future",
+      "zukunft",
+      "planned",
+      "geplant",
+      "coming soon",
+      "next",
+      "v1.1",
+      "v2.0",
+      "v3.0",
+      "cli",
+      "github app",
+      "horizon",
+      "vision",
+    ],
+    phrases: [
+      "whats on the roadmap",
+      "product roadmap",
+      "coming next",
+      "was kommt als naechstes",
+      "future features",
+    ],
+    defaultTicketSubject: "Roadmap or feature suggestion",
+  },
+
   /* ---------------------- PRE-SALES / CONVERSION ------------------------- */
   {
     id: "sales-second-door-no-rebuild",
@@ -1027,8 +1371,41 @@ export interface SupportMatchResult {
 }
 
 /**
- * Deterministic, zero-hallucination intent matcher covering English & German
- * customer queries and technical error codes.
+ * Lightweight bounded Levenshtein distance for typo-tolerant matching
+ * (returns `maxDist + 1` early if exceeded).
+ */
+function boundedEditDistance(a: string, b: string, maxDist: number): number {
+  const m = a.length;
+  const n = b.length;
+  if (Math.abs(m - n) > maxDist) return maxDist + 1;
+  if (a === b) return 0;
+
+  let prev = new Array<number>(n + 1);
+  let curr = new Array<number>(n + 1);
+  for (let j = 0; j <= n; j++) prev[j] = j;
+
+  for (let i = 1; i <= m; i++) {
+    curr[0] = i;
+    let rowMin = curr[0];
+    const ca = a.charCodeAt(i - 1);
+    for (let j = 1; j <= n; j++) {
+      const cost = ca === b.charCodeAt(j - 1) ? 0 : 1;
+      const val = Math.min(prev[j]! + 1, curr[j - 1]! + 1, prev[j - 1]! + cost);
+      curr[j] = val;
+      if (val < rowMin) rowMin = val;
+    }
+    if (rowMin > maxDist) return maxDist + 1;
+    const swap = prev;
+    prev = curr;
+    curr = swap;
+  }
+
+  return prev[n]!;
+}
+
+/**
+ * Deterministic, typo-tolerant, zero-hallucination intent matcher covering
+ * English & German customer queries and technical error codes.
  */
 export function matchSupportQuery(rawQuery: string): SupportMatchResult {
   const normalized = normalizeSupportText(rawQuery);
@@ -1059,7 +1436,7 @@ export function matchSupportQuery(rawQuery: string): SupportMatchResult {
       }
     }
 
-    // 2. Keyword exact & prefix/substring matches
+    // 2. Keyword exact, prefix, substring & typo-tolerant fuzzy matches
     for (const keyword of topic.keywords) {
       const kNorm = normalizeSupportText(keyword);
       if (!kNorm) continue;
@@ -1080,6 +1457,15 @@ export function matchSupportQuery(rawQuery: string): SupportMatchResult {
         score += 3;
       } else if (kNorm.length >= 4 && normalized.includes(kNorm)) {
         score += 2;
+      } else if (kNorm.length >= 5) {
+        const maxDist = kNorm.length >= 8 ? 2 : 1;
+        if (
+          tokens.some(
+            (tok) => tok.length >= 5 && boundedEditDistance(tok, kNorm, maxDist) <= maxDist,
+          )
+        ) {
+          score += 4;
+        }
       }
     }
 
@@ -1110,7 +1496,7 @@ export function matchSupportQuery(rawQuery: string): SupportMatchResult {
   }
 
   const confidence: "high" | "medium" | "low" =
-    top.score >= 8 ? "high" : top.score >= 5 ? "medium" : "low";
+    top.score >= 8 ? "high" : top.score >= 4 ? "medium" : "low";
 
   const alternatives = scored
     .slice(1, 4)

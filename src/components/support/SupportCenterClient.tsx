@@ -15,10 +15,10 @@ import { GatedLink } from "@/components/access/GatedLink";
 import { EYEBROW_CLASS, PANEL_CLASS } from "@/components/ui/panel";
 import { LEGAL_ENTITY } from "@/config/legal";
 import type { SupportTicketCategory } from "@/db/schema";
+import { buildLocalConciergeReply } from "@/lib/support/concierge";
 import {
   SUPPORT_TOPICS,
   getSupportTopicById,
-  matchSupportQuery,
   type SupportTopic,
 } from "@/lib/support/knowledge";
 import { SUPPORT_CATEGORIES } from "@/lib/support/validation";
@@ -119,25 +119,8 @@ export function SupportCenterClient({
   };
 
   const handleAskQuery = (query: string) => {
-    const match = matchSupportQuery(query);
+    const reply = buildLocalConciergeReply(query, "/support");
     const idSeed = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-
-    if (match.bestMatch) {
-      setMessages((prev) => [
-        ...prev,
-        { id: `u-${idSeed}`, role: "user", text: query },
-        {
-          id: `a-${idSeed}`,
-          role: "assistant",
-          text: match.bestMatch!.summary,
-          topic: match.bestMatch,
-          alternatives: match.alternatives,
-          confidence: match.confidence,
-          suggestedCategory: match.suggestedCategory,
-        },
-      ]);
-      return;
-    }
 
     setMessages((prev) => [
       ...prev,
@@ -145,11 +128,12 @@ export function SupportCenterClient({
       {
         id: `a-${idSeed}`,
         role: "assistant",
-        text: "I couldn't match that directly to a verified playbook without guessing. Check the related guides below, or open a structured support ticket so we can inspect your exact case.",
-        topic: null,
-        alternatives: match.alternatives,
-        confidence: "low",
-        suggestedCategory: match.suggestedCategory,
+        text: reply.text.replace(/\*\*(.*?)\*\*/g, "$1"),
+        topic: reply.topic,
+        alternatives: reply.suggestedTopics,
+        actions: reply.topic ? undefined : reply.actions,
+        offerEscalation: reply.offerEscalation,
+        suggestedCategory: reply.suggestedCategory,
       },
     ]);
   };

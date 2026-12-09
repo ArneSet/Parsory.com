@@ -25,6 +25,7 @@ import type { SupportTicketCategory } from "@/db/schema";
 import {
   SUPPORT_QUICK_STARTERS,
   getSupportTopicById,
+  type SupportActionLink,
   type SupportTopic,
 } from "@/lib/support/knowledge";
 import { cn } from "@/lib/utils/cn";
@@ -35,6 +36,8 @@ export interface AssistantMessage {
   text: string;
   topic?: SupportTopic | null;
   alternatives?: readonly SupportTopic[];
+  actions?: readonly SupportActionLink[];
+  offerEscalation?: boolean;
   confidence?: "high" | "medium" | "low";
   suggestedCategory?: SupportTicketCategory;
   resolved?: boolean;
@@ -350,7 +353,29 @@ export function SupportAssistant({
                     <p className="text-[13.5px] leading-relaxed text-[#C9CEDB]">
                       {msg.text}
                     </p>
-                    {msg.id !== "welcome" && (
+                    {msg.actions && msg.actions.length > 0 && (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {msg.actions.map((action) => (
+                          <Link
+                            key={action.label}
+                            href={action.href}
+                            className={cn(
+                              action.emphasis === "primary"
+                                ? PRIMARY_BUTTON
+                                : SECONDARY_BUTTON,
+                              "min-h-10 px-3.5 text-xs",
+                            )}
+                          >
+                            {action.label}
+                            <ArrowUpRight
+                              aria-hidden="true"
+                              className="h-3.5 w-3.5"
+                            />
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                    {msg.offerEscalation && (
                       <div className="flex flex-wrap items-center gap-2 pt-1">
                         <button
                           type="button"
@@ -360,7 +385,7 @@ export function SupportAssistant({
                               subject: "Support request from Parsory Assistant",
                             })
                           }
-                          className={cn(PRIMARY_BUTTON, "min-h-10 px-3.5 text-xs")}
+                          className={cn(SECONDARY_BUTTON, "min-h-10 px-3.5 text-xs")}
                         >
                           <MessageSquarePlus
                             aria-hidden="true"
