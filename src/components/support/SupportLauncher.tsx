@@ -140,7 +140,7 @@ function getRouteSupportContext(pathname: string): RouteContext {
       bubblePrompt: "Need an invoice, key or MCP?",
       bubbleSublabel: "Instant workspace answers",
       introCopy:
-        "Invoices, missing unlocks, API keys and Hosted MCP endpoints, answered instantly. Anything account-specific becomes a tracked ticket in one click.",
+        "Invoices, missing unlocks, API keys, and Hosted MCP endpoints — answered directly right here.",
       delayMs: 3800,
       starterIds: [
         "billing-invoices-vat",
@@ -217,15 +217,15 @@ function getRouteSupportContext(pathname: string): RouteContext {
 const UI_COPY = {
   en: {
     thinking: "Thinking…",
-    human: "Talk to a human",
-    allTopics: "All topics & tickets",
+    human: "Still unresolved? Open a ticket",
+    allTopics: "Help Center",
     comparePlans: "Compare plans",
     placeholder: "Ask anything (EN/DE) or paste a domain…",
   },
   de: {
     thinking: "Einen Moment…",
-    human: "Mit Mensch sprechen",
-    allTopics: "Alle Themen & Tickets",
+    human: "Noch offen? Ticket eröffnen",
+    allTopics: "Hilfe-Center",
     comparePlans: "Pläne vergleichen",
     placeholder: "Frag auf Deutsch oder Englisch – oder füg eine Domain ein…",
   },
@@ -447,7 +447,7 @@ function ReplyCard({ message, pathname, onAskTopic, onNavigate }: ReplyCardProps
   const showHuman = (topic !== null || Boolean(message.offerEscalation)) && !actionsReachSupport;
   const escalateHref = topic
     ? `/support?topic=${encodeURIComponent(topic.id)}&escalate=1#ticket-escalation`
-    : "/support#ticket-escalation";
+    : "/support?escalate=1#ticket-escalation";
 
   return (
     <div className="min-w-0 space-y-2.5 rounded-2xl rounded-tl-sm border border-white/[0.08] bg-[#11121E] p-3.5 [overflow-wrap:anywhere]">

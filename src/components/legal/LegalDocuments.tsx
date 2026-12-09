@@ -325,6 +325,11 @@ export function PrivacyDe() {
             <code>parsory_anon_token</code> (HttpOnly, SameSite=Lax, Laufzeit 30 Tage): Zuordnung
             anonymer Scans zu Ihrer Browsersitzung sowie nahtlose Übernahme nach späterem Login.
           </li>
+          <li>
+            <code>parsory_preview_access</code> (HttpOnly, SameSite=Lax, ausschließlich während
+            eines aktivierten Private-Preview-Modus): Temporärer Zugangs-Nachweis für freigeschaltete
+            Preview-Nutzerinnen und -Nutzer.
+          </li>
         </ul>
       </section>
 
@@ -475,7 +480,7 @@ export function PrivacyEn() {
         <h2>6. Strictly Necessary Cookies (§ 25 TDDDG)</h2>
         <p>
           We do <strong>not</strong> deploy advertising trackers, third-party analytics pixels, or
-          cross-site cookies. Only two strictly necessary first-party cookies are set pursuant to{" "}
+          cross-site cookies. Only strictly necessary first-party cookies are set pursuant to{" "}
           <code>§ 25 Abs. 2 Nr. 2 TDDDG</code>:
         </p>
         <ul className="space-y-1.5">
@@ -485,6 +490,10 @@ export function PrivacyEn() {
           <li>
             <code>parsory_anon_token</code> (HttpOnly, SameSite=Lax, 30 days): Associates anonymous
             teaser scans with your session and claims them upon sign-in.
+          </li>
+          <li>
+            <code>parsory_preview_access</code> (HttpOnly, SameSite=Lax, only while the invite-only
+            Private Preview gate is enabled): Temporary access grant for verified preview accounts.
           </li>
         </ul>
       </section>
@@ -547,8 +556,8 @@ export function TermsDe() {
           Parsory stellt eine automatisierte Diagnose-Plattform für das Agentic Web bereit, die
           öffentlich erreichbare Webseiten hinsichtlich Maschinenlesbarkeit, SSR-Retention,
           AI-Crawler-Richtlinien, semantischer DOM-Struktur, Schema.org-Entitäten sowie
-          generierbarer Fix-Packs (<code>llms.txt</code>, JSON-LD, <code>robots.txt</code>-Patches,
-          AI-IDE-Prompts) analysiert.
+          generierbarer Headless Transformation Kits (<code>llms.txt</code>, JSON-LD,{" "}
+          <code>robots.txt</code>-Patches, Middleware-/MCP-Artefakte und AI-IDE-Prompts) analysiert.
         </p>
       </section>
 
@@ -561,7 +570,8 @@ export function TermsDe() {
             Erst-Scan erforderlich).
           </li>
           <li>
-            <strong>Headless Kit Pass (8,99 € Einmalzahlung):</strong> Schaltet <strong>3 Deep-Scan-Credits</strong>{" "}
+            <strong>Headless Kit Pass (8,99 € Einmalzahlung):</strong> Schaltet{" "}
+            <strong>3 Report-Freischaltungen (Credits)</strong>{" "}
             auf Ihrem Konto frei. Jeder Credit schaltet einen vollständigen Diagnosebericht samt
             host-agnostischem 10-Datei Headless Transformation Kit ZIP (<code>llms.txt</code>,{" "}
             <code>llms-full.txt</code>, <code>well-known-mcp-server-card.json</code>,{" "}
@@ -646,8 +656,8 @@ export function TermsDe() {
         </p>
         <p>
           <strong>Prüfpflicht für generierte Dateien:</strong> Alle durch Parsory erzeugten
-          Fix-Pack-Artefakte (insbesondere <code>llms.txt</code>, <code>schema-org.jsonld</code>,{" "}
-          <code>robots-ai-patch.txt</code>, <code>AI_IDE_FIX_PROMPT.md</code> sowie künftige
+          Headless-Kit-Artefakte (insbesondere <code>llms.txt</code>, <code>schema-org.jsonld</code>,{" "}
+          <code>robots-ai-patch.txt</code>, <code>AI_IDE_FIX_PROMPT.md</code> sowie
           Middleware-/MCP-Dateien) werden mit kryptografischen SHA-256-Prüfsummen (
           <code>MANIFEST.sha256</code>) bereitgestellt. Sie dienen als technische
           Implementierungsvorlagen und sind vor dem Einsatz in produktiven Kundenumgebungen
@@ -726,8 +736,8 @@ export function TermsEn() {
         <p>
           Parsory provides an automated Agentic Web &amp; sensory readiness diagnostic platform
           measuring SSR retention, AI crawler rules, semantic DOM structure, Schema.org entities,
-          and generating actionable Fix-Packs (<code>llms.txt</code>, JSON-LD,{" "}
-          <code>robots.txt</code> patches, AI-IDE repair prompts).
+          and generating actionable Headless Transformation Kits (<code>llms.txt</code>, JSON-LD,{" "}
+          <code>robots.txt</code> patches, middleware/MCP artifacts, and AI-IDE repair prompts).
         </p>
       </section>
 
@@ -740,7 +750,7 @@ export function TermsEn() {
           </li>
           <li>
             <strong>Headless Kit Pass (8.99 € one-time payment):</strong> Grants{" "}
-            <strong>3 deep-scan credits</strong> on your account to unlock full diagnostic reports,
+            <strong>3 report unlocks (credits)</strong> on your account to unlock full diagnostic reports,
             remediation prompts, and 10-file host-agnostic Headless Transformation Kit ZIP downloads.
             One-time purchase; no recurring subscription.
           </li>
@@ -793,9 +803,10 @@ export function TermsEn() {
           subsequent performance (<em>Nacherfüllung</em>).
         </p>
         <p>
-          <strong>Review Duty for Generated Artifacts:</strong> Generated Fix-Pack files (
-          <code>llms.txt</code>, <code>schema-org.jsonld</code>, <code>robots-ai-patch.txt</code>,{" "}
-          <code>AI_IDE_FIX_PROMPT.md</code>, verified via <code>MANIFEST.sha256</code>) are
+          <strong>Review Duty for Generated Artifacts:</strong> Generated Headless Transformation Kit
+          files (<code>llms.txt</code>, <code>schema-org.jsonld</code>, <code>robots-ai-patch.txt</code>,{" "}
+          <code>AI_IDE_FIX_PROMPT.md</code>, middleware/MCP starters, verified via{" "}
+          <code>MANIFEST.sha256</code>) are
           engineering templates and must be reviewed by the customer in staging before production
           deployment.
         </p>
@@ -900,8 +911,8 @@ export function WithdrawalDe() {
         <h2>Vorzeitiges Erlöschen des Widerrufsrechts (§ 356 Abs. 4 &amp; Abs. 5 BGB)</h2>
         <p>
           Bei einem Vertrag über die Bereitstellung nicht auf einem körperlichen Datenträger
-          befindlicher digitaler Inhalte (z. B. sofortige Freischaltung von Deep-Audit-Pass-Credits,
-          Fix-Pack-ZIP-Archiven, <code>llms.txt</code>- und JSON-LD-Dateien) erlischt das
+          befindlicher digitaler Inhalte (z. B. sofortige Freischaltung von
+          Headless-Kit-Pass-Credits, Headless-Transformation-Kit-ZIP-Archiven, <code>llms.txt</code>- und JSON-LD-Dateien) erlischt das
           Widerrufsrecht vorzeitig gemäß <strong>§ 356 Abs. 5 BGB</strong>, wenn wir mit der
           Vertragserfüllung begonnen haben, nachdem Sie ausdrücklich zugestimmt haben, dass wir mit
           der Vertragserfüllung vor Ablauf der Widerrufsfrist beginnen, und Ihre Kenntnis davon
@@ -984,8 +995,9 @@ export function WithdrawalEn() {
       <section className="space-y-3 rounded-xl border border-[#FF8A3D]/25 bg-[#FF8A3D]/[0.04] p-5">
         <h2>Premature Expiry for Immediate Digital Execution (§ 356(4) &amp; (5) BGB)</h2>
         <p>
-          For contracts supplying digital content not on a tangible medium (such as instant Deep
-          Audit Pass credits, Fix-Pack ZIP downloads, and generated <code>llms.txt</code> / JSON-LD
+          For contracts supplying digital content not on a tangible medium (such as instant Headless
+          Kit Pass unlocks, Headless Transformation Kit ZIP downloads, and generated{" "}
+          <code>llms.txt</code> / JSON-LD
           files), the right of withdrawal expires prematurely pursuant to{" "}
           <strong>§ 356 Abs. 5 BGB</strong> once we begin execution after you have expressly
           consented to immediate performance before expiry of the withdrawal period and acknowledged

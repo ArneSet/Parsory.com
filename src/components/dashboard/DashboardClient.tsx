@@ -11,7 +11,7 @@ import { DashboardWorkspace } from "./DashboardWorkspace";
 const WORKSPACE_FEATURES = [
   { label: "Monitored domains", detail: "Weekly rescans and score alerts", Icon: FolderKanban },
   { label: "Scan history", detail: "Every report, filterable by domain", Icon: History },
-  { label: "Fix-Pack ZIPs", detail: "Re-download repair files any time", Icon: PackageCheck },
+  { label: "Headless Kit ZIPs", detail: "Re-download 10-file kits any time", Icon: PackageCheck },
   { label: "API keys", detail: "Gate releases from CI/CD", Icon: KeyRound },
 ] as const;
 
@@ -29,8 +29,8 @@ const GATE_COPY: Record<string, { title: string; body: string; reason: string }>
   },
   projects: {
     title: "Sign in to your workspace",
-    // U+2011 non-breaking hyphens: no line ever ends on "re-" or "Fix-".
-    body: "Monitor domains weekly, revisit every report and re‑download Fix‑Packs, all behind a passwordless email code.",
+    // U+2011 non-breaking hyphens: no line ever ends on "re-".
+    body: "Monitor domains weekly, revisit every report and re‑download Headless Kits, all behind a passwordless email code.",
     reason: "Sign in with a 6-digit code to open your workspace.",
   },
 };

@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, ChevronRight } from "lucide-react";
+import { ArrowUpRight, ChevronDown, ChevronRight, ChevronUp } from "lucide-react";
 import { GatedLink } from "@/components/access/GatedLink";
-import { CopyButton } from "@/components/ui/CopyButton";
+import { SECONDARY_BUTTON } from "@/components/ui/buttons";
 import { HairlineTabs, hairlineTabIds } from "@/components/ui/HairlineTabs";
 import { EYEBROW_CLASS } from "@/components/ui/panel";
-import { LEGAL_ENTITY } from "@/config/legal";
 import type { SupportTicketCategory } from "@/db/schema";
+import { cn } from "@/lib/utils/cn";
 import {
   buildLocalConciergeReply,
   type ConciergeReply,
@@ -125,12 +125,6 @@ const TOPICS_TAB_ID_BASE = "support-topics";
 /*  Contact                                                                   */
 /* -------------------------------------------------------------------------- */
 
-const EMAIL_CHANNELS = [
-  { email: LEGAL_ENTITY.emailSupport, purpose: "Technical & account support" },
-  { email: LEGAL_ENTITY.emailPrimary, purpose: "Billing, contracts & § 5 DDG" },
-  { email: LEGAL_ENTITY.emailSecondary, purpose: "Agency & B2B (> 5 domains)" },
-] as const;
-
 const EXIT_LINK =
   "inline-flex min-h-11 items-center gap-1 rounded-md text-[13px] text-[#9BA3B3] outline-none transition-colors duration-150 hover:text-[#F5F6FA] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80 sm:min-h-9";
 const LEGAL_LINK =
@@ -228,6 +222,7 @@ export function SupportCenterClient({
   });
   const [seqCounter, setSeqCounter] = useState(1);
   const [topicTab, setTopicTab] = useState<string>(ALL_TAB);
+  const [ticketOpen, setTicketOpen] = useState<boolean>(initialEscalate);
 
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const sheetHeadingRef = useRef<HTMLHeadingElement | null>(null);
@@ -294,9 +289,15 @@ export function SupportCenterClient({
       ?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
   };
 
+  const openTicketPanel = () => {
+    setTicketOpen(true);
+    requestAnimationFrame(() => scrollToContact());
+  };
+
   const escalate = (request: EscalationRequest) => {
     const nextSeq = seqCounter + 1;
     setSeqCounter(nextSeq);
+    setTicketOpen(true);
     setPrefill({
       category: request.category,
       subject: request.subject,
@@ -305,15 +306,7 @@ export function SupportCenterClient({
       locale: request.locale,
       seq: nextSeq,
     });
-    scrollToContact();
-  };
-
-  const handleContactLink = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    scrollToContact();
+    requestAnimationFrame(() => scrollToContact());
   };
 
   const visibleGroups =
@@ -345,15 +338,8 @@ export function SupportCenterClient({
             How can we help?
           </h1>
           <p className="mx-auto mt-5 max-w-xl text-pretty text-[15px] leading-relaxed text-[#9BA3B3] sm:text-[16px]">
-            Search billing, § 312k cancellation, scanner diagnostics, and Hosted MCP — or{" "}
-            <a
-              href={`#${CONTACT_ANCHOR_ID}`}
-              onClick={handleContactLink}
-              className="rounded-sm text-[#D5DAE8] underline decoration-white/25 underline-offset-4 outline-none transition-colors hover:text-[#F5F6FA] hover:decoration-white/50 focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
-            >
-              write to us directly
-            </a>
-            .
+            Instant, verified answers for billing, § 312k cancellation, scanner diagnostics, and
+            Hosted MCP.
           </p>
 
           <div className="mx-auto mt-9 max-w-3xl">
@@ -466,55 +452,98 @@ export function SupportCenterClient({
           </div>
         </section>
 
-        {/* Chapter 3 — a person */}
+        {/* Chapter 3 — secondary escalation (collapsed by default so assistant stays layer 1) */}
         <section
+          id={CONTACT_ANCHOR_ID}
           aria-labelledby="support-contact-heading"
-          className="mx-auto mt-20 max-w-5xl border-t border-white/[0.07] pt-16 sm:mt-24"
+          className="mx-auto mt-20 max-w-5xl scroll-mt-20 border-t border-white/[0.07] pt-14 sm:mt-24"
         >
-          <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
-            <div className="min-w-0 lg:col-span-4">
-              <h2
-                id="support-contact-heading"
-                className="text-xl font-semibold tracking-[-0.015em] text-[#F5F6FA]"
-              >
-                Write to us
-              </h2>
-              <p className="mt-3 text-[14px] leading-relaxed text-[#9BA3B3]">
-                Couldn&rsquo;t find what you needed? Send a note — we answer directly from Berlin,
-                typically within one business day.
-              </p>
+          {ticketOpen ? (
+            <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
+              <div className="min-w-0 lg:col-span-4">
+                <h2
+                  id="support-contact-heading"
+                  className="text-xl font-semibold tracking-[-0.015em] text-[#F5F6FA]"
+                >
+                  Open a tracked ticket
+                </h2>
+                <p className="mt-3 text-[14px] leading-relaxed text-[#9BA3B3]">
+                  Couldn&rsquo;t resolve it through the assistant? Share the exact details here — we
+                  reply directly from Berlin, typically within one business day.
+                </p>
 
-              <ul
-                aria-label="Email addresses"
-                className="mt-8 divide-y divide-white/[0.07] border-y border-white/[0.07]"
-              >
-                {EMAIL_CHANNELS.map((channel) => (
-                  <li key={channel.email} className="flex items-center justify-between gap-3 py-3.5">
-                    <div className="min-w-0">
-                      <a
-                        href={`mailto:${channel.email}`}
-                        className="block truncate rounded-sm font-mono text-[13.5px] text-[#F5F6FA] underline decoration-transparent underline-offset-4 outline-none transition-[color,text-decoration-color] hover:decoration-white/40 focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
-                      >
-                        {channel.email}
-                      </a>
-                      <p className="mt-0.5 text-[12.5px] text-[#7D8597]">{channel.purpose}</p>
-                    </div>
-                    <CopyButton
-                      text={channel.email}
-                      iconOnly
-                      label="Copy"
-                      ariaLabel={`Copy ${channel.email}`}
-                    />
-                  </li>
-                ))}
-              </ul>
+                <button
+                  type="button"
+                  aria-expanded={true}
+                  aria-controls="support-ticket-panel"
+                  onClick={() => setTicketOpen(false)}
+                  className="mt-6 inline-flex min-h-10 items-center gap-1.5 rounded-md text-[13px] text-[#8A93A5] outline-none transition-colors hover:text-[#F5F6FA] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80"
+                >
+                  <ChevronUp aria-hidden="true" className="h-3.5 w-3.5" />
+                  Hide ticket form
+                </button>
+
+                <nav
+                  aria-label="Legal"
+                  className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/[0.06] pt-5 text-[12.5px]"
+                >
+                  <Link href="/impressum" className={LEGAL_LINK}>
+                    Impressum (§ 5 DDG)
+                  </Link>
+                  <Link href="/datenschutz" className={LEGAL_LINK}>
+                    Datenschutz
+                  </Link>
+                  <Link href="/widerruf" className={LEGAL_LINK}>
+                    Widerruf
+                  </Link>
+                  <GatedLink
+                    href="/kuendigen"
+                    reason={CANCELLATION_GATE_REASON}
+                    className={LEGAL_LINK}
+                  >
+                    Kündigen (§ 312k)
+                  </GatedLink>
+                </nav>
+              </div>
+
+              <div id="support-ticket-panel" className="min-w-0 lg:col-span-8">
+                <SupportTicketForm initialEmail={initialEmail} prefill={prefill} />
+              </div>
+            </div>
+          ) : (
+            <div>
+              <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+                <div className="max-w-xl">
+                  <h2
+                    id="support-contact-heading"
+                    className="text-[16px] font-semibold tracking-[-0.015em] text-[#F5F6FA]"
+                  >
+                    Still unresolved after checking the assistant?
+                  </h2>
+                  <p className="mt-2 text-[14px] leading-relaxed text-[#8A93A5]">
+                    Most billing, cancellation, and setup questions resolve in seconds above. For
+                    account-specific edge cases, critical incidents, or custom agency plans, open a
+                    tracked support ticket.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-expanded={false}
+                  aria-controls="support-ticket-panel"
+                  onClick={openTicketPanel}
+                  className={cn(SECONDARY_BUTTON, "h-11 shrink-0 gap-2 px-5 text-[13.5px]")}
+                >
+                  Open a tracked ticket
+                  <ChevronDown aria-hidden="true" className="h-4 w-4 text-[#9BA3B3]" />
+                </button>
+              </div>
 
               <nav
                 aria-label="Legal"
-                className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-[12.5px]"
+                className="mt-10 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/[0.06] pt-6 text-[12.5px]"
               >
                 <Link href="/impressum" className={LEGAL_LINK}>
-                  Impressum
+                  Impressum (§ 5 DDG)
                 </Link>
                 <Link href="/datenschutz" className={LEGAL_LINK}>
                   Datenschutz
@@ -522,16 +551,16 @@ export function SupportCenterClient({
                 <Link href="/widerruf" className={LEGAL_LINK}>
                   Widerruf
                 </Link>
-                <GatedLink href="/kuendigen" reason={CANCELLATION_GATE_REASON} className={LEGAL_LINK}>
+                <GatedLink
+                  href="/kuendigen"
+                  reason={CANCELLATION_GATE_REASON}
+                  className={LEGAL_LINK}
+                >
                   Kündigen (§ 312k)
                 </GatedLink>
               </nav>
             </div>
-
-            <div id={CONTACT_ANCHOR_ID} className="min-w-0 scroll-mt-8 lg:col-span-8">
-              <SupportTicketForm initialEmail={initialEmail} prefill={prefill} />
-            </div>
-          </div>
+          )}
         </section>
       </div>
     </div>

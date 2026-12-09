@@ -224,6 +224,33 @@ export async function unlockScanWithEntitlement(params: {
       };
     }
 
+    // Prevent double-spend when a buyer clicks Download/Unlock repeatedly on another user's public scan:
+    // reuse their existing unlocked private clone for the exact same completed snapshot.
+    if (scanRow.userId !== null && scanRow.userId !== params.userId) {
+      const existingClones = await tx
+        .select({ id: scans.id })
+        .from(scans)
+        .where(
+          and(
+            eq(scans.userId, params.userId),
+            eq(scans.targetUrl, scanRow.targetUrl),
+            eq(scans.deepUnlocked, true),
+            ...(scanRow.completedAt
+              ? [eq(scans.completedAt, scanRow.completedAt)]
+              : []),
+          ),
+        )
+        .limit(1);
+      if (existingClones[0]) {
+        return {
+          unlocked: true,
+          via: "already_unlocked",
+          remainingCredits: userRow.auditPassCredits,
+          unlockedScanId: existingClones[0].id,
+        };
+      }
+    }
+
     // Atomic conditional decrement prevents race-condition double spend
     const decremented = await tx
       .update(users)

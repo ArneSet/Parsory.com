@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Activity, CheckCircle2, ShieldCheck, XCircle } from "lucide-react";
 import { EYEBROW_CLASS, PANEL_CLASS } from "@/components/ui/panel";
-import { LEGAL_ENTITY } from "@/config/legal";
 import { checkDatabaseHealth } from "@/db";
 import { validateRuntimeEnv } from "@/lib/env";
 import { checkRedisHealth, readWorkerHeartbeat } from "@/lib/redis";
@@ -138,7 +137,7 @@ export default async function StatusPage() {
             >
               /.well-known/security.txt
             </a>
-            . All Fix-Pack ZIP downloads ship with SHA-256 checksums (<code className="font-mono">MANIFEST.sha256</code>).
+            . All Headless Transformation Kit ZIP downloads ship with SHA-256 checksums (<code className="font-mono">MANIFEST.sha256</code>).
           </p>
         </div>
 
@@ -152,13 +151,13 @@ export default async function StatusPage() {
             >
               /api/health
             </a>
-            . Report incidents to{" "}
-            <a
-              href={`mailto:${LEGAL_ENTITY.emailPrimary}`}
-              className="text-[#E6E9F5] underline decoration-white/25 underline-offset-4"
+            . Report incidents via our{" "}
+            <Link
+              href="/support"
+              className="text-[#E6E9F5] underline decoration-white/25 underline-offset-4 hover:text-white"
             >
-              {LEGAL_ENTITY.emailPrimary}
-            </a>
+              Support Center
+            </Link>
             . See{" "}
             <Link
               href="/agb"

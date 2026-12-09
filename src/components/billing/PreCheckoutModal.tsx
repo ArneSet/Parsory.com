@@ -53,20 +53,21 @@ function PreCheckoutModalDialog({
   returnPath,
   returnScanId,
 }: Omit<PreCheckoutModalProps, "tier"> & { tier: PaidTier }) {
-  const { user, openAuthModal } = useAuthModal();
+  const { user, isModalOpen: authModalOpen, openAuthModal } = useAuthModal();
   const { isLocked, openAccessGateModal, markLocked } = useAccessGate();
   const [waiverAccepted, setWaiverAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Escape closes cleanly when not mid-redirect
+  // Escape closes cleanly when not mid-redirect and AuthModal is not stacked above
   useEffect(() => {
+    if (submitting || authModalOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !submitting) onClose();
+      if (event.key === "Escape" && !event.defaultPrevented) onClose();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [submitting, onClose]);
+  }, [submitting, authModalOpen, onClose]);
 
   const plan = getPaidPlanDefinition(tier);
 
@@ -168,7 +169,7 @@ function PreCheckoutModalDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="pre-checkout-title"
-        className="relative my-auto w-full max-w-lg rounded-2xl border border-white/[0.1] bg-[#101018] p-6 shadow-[0_32px_90px_-20px_rgba(0,0,0,0.9)] sm:p-7"
+        className="relative my-auto w-full max-w-lg rounded-2xl border border-white/[0.1] bg-[#101018] p-5 shadow-[0_32px_90px_-20px_rgba(0,0,0,0.9)] sm:p-6"
       >
         <div className="flex items-start justify-between gap-4">
           <div>
@@ -194,7 +195,7 @@ function PreCheckoutModalDialog({
         </div>
 
         {/* Order breakdown box */}
-        <div className="mt-5 rounded-xl border border-white/[0.07] bg-[#0B0B12] p-4">
+        <div className="mt-4 rounded-xl border border-white/[0.07] bg-[#0B0B12] p-3.5">
           <div className="flex items-baseline justify-between gap-4">
             <div>
               <p className="text-sm font-medium text-[#F5F6FA]">{plan.name}</p>
@@ -208,7 +209,7 @@ function PreCheckoutModalDialog({
             </p>
           </div>
 
-          <ul className="mt-3.5 space-y-1.5 border-t border-white/[0.06] pt-3 text-xs text-[#C9CEDB]">
+          <ul className="mt-3 space-y-1.5 border-t border-white/[0.06] pt-2.5 text-xs text-[#C9CEDB]">
             {plan.features.slice(0, 3).map((feat) => (
               <li key={feat} className="flex items-start gap-2">
                 <Check aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#34D399]" />
@@ -217,7 +218,7 @@ function PreCheckoutModalDialog({
             ))}
           </ul>
 
-          <div className="mt-3.5 border-t border-white/[0.06] pt-3 text-[11.5px] leading-relaxed text-[#9BA3B3]">
+          <div className="mt-3 border-t border-white/[0.06] pt-2.5 text-[11.5px] leading-relaxed text-[#9BA3B3]">
             <p className="font-medium text-[#E6E9F5]">{VAT_NOTICE_BILINGUAL}</p>
             <p className="mt-1 text-[#7D8597]">
               Anbieter / Supplier: {LEGAL_ENTITY.ownerName} ({LEGAL_ENTITY.legalFormDe}),{" "}
@@ -229,7 +230,7 @@ function PreCheckoutModalDialog({
         </div>
 
         {/* Direct statutory links */}
-        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#9BA3B3]">
+        <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#9BA3B3]">
           <Link
             href="/agb"
             target="_blank"
@@ -257,7 +258,7 @@ function PreCheckoutModalDialog({
         </div>
 
         {/* Mandatory initially-unticked § 356 Abs. 4/5 BGB digital execution waiver */}
-        <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-white/[0.09] bg-[#0B0B12] p-3.5 text-left transition-colors hover:border-white/[0.16]">
+        <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl border border-white/[0.09] bg-[#0B0B12] p-3 text-left transition-colors hover:border-white/[0.16]">
           <input
             type="checkbox"
             checked={waiverAccepted}
@@ -295,12 +296,12 @@ function PreCheckoutModalDialog({
         )}
 
         {/* Statutory CTA (§ 312j Abs. 3 BGB) */}
-        <div className="mt-5 flex flex-col gap-2.5">
+        <div className="mt-4 flex flex-col gap-2">
           <button
             type="button"
             disabled={!waiverAccepted || submitting}
             onClick={handleProceed}
-            className={cn(PRIMARY_BUTTON, "min-h-12 w-full px-4 text-[13.5px]")}
+            className={cn(PRIMARY_BUTTON, "min-h-11 w-full px-4 text-[13.5px]")}
           >
             <Lock aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
             <span>
@@ -313,13 +314,13 @@ function PreCheckoutModalDialog({
             type="button"
             disabled={submitting}
             onClick={onClose}
-            className={cn(GHOST_BUTTON, "h-10 w-full text-xs")}
+            className={cn(GHOST_BUTTON, "h-9 w-full text-xs")}
           >
             Abbrechen / Cancel
           </button>
         </div>
 
-        <p className="mt-4 flex items-center justify-center gap-1.5 text-center font-mono text-[10.5px] text-[#7D8597]">
+        <p className="mt-3 flex items-center justify-center gap-1.5 text-center font-mono text-[10.5px] text-[#7D8597]">
           <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5 text-[#34D399]" />
           Secure Stripe Direct Checkout &middot; GoBD PDF Invoice &middot; 0% VAT (§ 19 UStG)
         </p>

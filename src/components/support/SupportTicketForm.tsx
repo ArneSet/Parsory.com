@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import Link from "next/link";
-import { AlertCircle, ChevronDown, Loader2, Plus } from "lucide-react";
+import { AlertCircle, Check, ChevronDown, Loader2, Plus } from "lucide-react";
 import { INPUT_FIELD, PRIMARY_BUTTON } from "@/components/ui/buttons";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { LEGAL_ENTITY } from "@/config/legal";
@@ -70,12 +70,54 @@ export function SupportTicketForm({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<TicketReceipt | null>(null);
+  const [topicMenuOpen, setTopicMenuOpen] = useState(false);
 
   const emailRef = useRef<HTMLInputElement | null>(null);
   const messageRef = useRef<HTMLTextAreaElement | null>(null);
   const domainRef = useRef<HTMLInputElement | null>(null);
+  const topicPickerRef = useRef<HTMLDivElement | null>(null);
   // The prefill a deep link arrives with is not a fresh escalation: no focus jump on load.
   const focusedSeqRef = useRef(prefill?.seq ?? 0);
+
+  useEffect(() => {
+    if (!topicMenuOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (
+        topicPickerRef.current &&
+        event.target instanceof Node &&
+        !topicPickerRef.current.contains(event.target)
+      ) {
+        setTopicMenuOpen(false);
+      }
+    };
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setTopicMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [topicMenuOpen]);
+
+  const handleTopicTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const idx = SUPPORT_CATEGORIES.findIndex((item) => item.id === category);
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      const next = SUPPORT_CATEGORIES[(idx + 1) % SUPPORT_CATEGORIES.length];
+      if (next) setCategory(next.id);
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      const prev =
+        SUPPORT_CATEGORIES[
+          (idx - 1 + SUPPORT_CATEGORIES.length) % SUPPORT_CATEGORIES.length
+        ];
+      if (prev) setCategory(prev.id);
+    }
+  };
 
   // Synchronize prefill cleanly during render when a new escalation trigger fires
   if (prefill && prefill.seq !== appliedPrefillSeq) {
@@ -232,7 +274,7 @@ export function SupportTicketForm({
     <form
       onSubmit={handleSubmit}
       noValidate
-      aria-label="Write to Parsory support"
+      aria-label="Open a Parsory support ticket"
       className="space-y-6"
     >
       {/* Anti-spam honeypot — invisible to humans */}
@@ -269,32 +311,71 @@ export function SupportTicketForm({
         </div>
 
         <div className="min-w-0">
-          <label htmlFor="support-category" className={LABEL}>
+          <label id="support-category-label" htmlFor="support-category" className={LABEL}>
             Topic
           </label>
-          <div className="relative">
-            <select
+          <div ref={topicPickerRef} className="relative">
+            <button
               id="support-category"
-              value={category}
-              onChange={(e) =>
-                setCategory(e.target.value as SupportTicketCategory)
-              }
-              className={cn(FIELD, "h-11 cursor-pointer appearance-none truncate pl-3.5 pr-10")}
+              type="button"
+              role="combobox"
+              aria-labelledby="support-category-label"
+              aria-haspopup="listbox"
+              aria-expanded={topicMenuOpen}
+              aria-controls="support-category-listbox"
+              onClick={() => setTopicMenuOpen((open) => !open)}
+              onKeyDown={handleTopicTriggerKeyDown}
+              className={cn(
+                FIELD,
+                "flex h-11 cursor-pointer items-center justify-between gap-2 px-3.5 text-left",
+              )}
             >
-              {SUPPORT_CATEGORIES.map((item) => (
-                <option
-                  key={item.id}
-                  value={item.id}
-                  className="bg-[#10101A] text-[#E6E9F5]"
-                >
-                  {item.shortLabel}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              aria-hidden="true"
-              className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7D8597]"
-            />
+              <span className="min-w-0 truncate text-[#E6E9F5]">
+                {activeCategoryMeta.shortLabel}
+              </span>
+              <ChevronDown
+                aria-hidden="true"
+                className={cn(
+                  "h-4 w-4 shrink-0 text-[#7D8597] transition-transform duration-150",
+                  topicMenuOpen && "rotate-180 text-[#C4BDFF]",
+                )}
+              />
+            </button>
+
+            {topicMenuOpen && (
+              <ul
+                id="support-category-listbox"
+                role="listbox"
+                aria-labelledby="support-category-label"
+                className="absolute inset-x-0 top-[calc(100%+0.375rem)] z-30 overflow-hidden rounded-xl border border-white/[0.1] bg-[#0D0E16] py-1 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.95)]"
+              >
+                {SUPPORT_CATEGORIES.map((item) => {
+                  const selected = item.id === category;
+                  return (
+                    <li
+                      key={item.id}
+                      role="option"
+                      aria-selected={selected}
+                      onClick={() => {
+                        setCategory(item.id);
+                        setTopicMenuOpen(false);
+                      }}
+                      className={cn(
+                        "flex cursor-pointer items-center justify-between gap-3 px-3.5 py-2 text-[13.5px] transition-colors duration-100",
+                        selected
+                          ? "bg-white/[0.06] font-medium text-[#F5F6FA]"
+                          : "text-[#C9CEDB] hover:bg-white/[0.04] hover:text-[#F5F6FA]",
+                      )}
+                    >
+                      <span className="min-w-0 truncate">{item.shortLabel}</span>
+                      {selected && (
+                        <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#34D399]" />
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
         </div>
       </div>
@@ -429,7 +510,7 @@ export function SupportTicketForm({
             Sending…
           </>
         ) : (
-          "Send message"
+          "Submit support ticket"
         )}
       </button>
     </form>

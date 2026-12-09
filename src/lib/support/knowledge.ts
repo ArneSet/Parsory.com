@@ -96,8 +96,8 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
       "Every Parsory score is 100% deterministic and reproducible across 3 pillars (Perception, Structure, Operability) totaling 100 points — zero black-box AI guessing.",
     steps: [
       "Perception (36 pts): SSR Content Availability Raw vs. Chromium (14 pts), AI Crawler Policy for GPTBot/OAI-SearchBot/ClaudeBot/PerplexityBot/Google-Extended (12 pts), and HTTP/WAF Access & TTFB (10 pts).",
-      "Structure (39 pts): Schema.org JSON-LD @graph & Offer verification (12 pts), Core Metadata Integrity (10 pts), Semantic Landmarks vs. Div Density (10 pts), and Heading Hierarchy H1–H3 (7 pts).",
-      "Operability (25 pts): /llms.txt & /llms-full.txt manifests (12 pts), Readable Signal & Token Efficiency (7 pts), and Open Agent-Web Protocols — MCP Server Card, RFC 9727 API Catalog, OpenAPI, Accept: text/markdown, RFC 8288 Link & WebMCP (6 pts).",
+      "Structure (46 pts): Schema.org JSON-LD @graph & Offer verification (12 pts), Core Metadata Integrity (10 pts), Semantic Landmarks vs. Div Density (10 pts), Heading Hierarchy H1–H3 (7 pts), and Readable Signal & Token Efficiency (7 pts).",
+      "Operability (18 base pts, scaled 0–100 with protocol & action coverage): /llms.txt & /llms-full.txt manifests (12 pts) and Open Agent-Web Protocols — sitemap.xml, MCP Server Card, RFC 9727 API Catalog, OpenAPI, Accept: text/markdown, RFC 8288 Link & WebMCP (6 pts), plus callable capability and protocol bonuses.",
       "Score tiers: 85–100 Agent-Ready · 65–84 Good · 45–64 Needs Signals · 0–44 Agent-Blind.",
     ],
     actions: [

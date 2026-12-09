@@ -372,6 +372,51 @@ describe("Deterministic Analyzer, Fix-Pack ZIP & Badge SVG", () => {
     const ssrCheck = output.checks.find((c) => c.id === "ssr_hydration_gap");
     expect(ssrCheck?.status).toBe("fail");
     expect(ssrCheck?.score).toBeLessThanOrEqual(3);
+
+    const schemaCheck = output.checks.find((c) => c.id === "structured_data_jsonld");
+    expect(schemaCheck?.fixHint).not.toMatch(/Fix-Pack/i);
+  });
+
+  it("never interpolates literal 'unknown' stack labels into generativeUiPreview prose", () => {
+    const unknownHtml = `<html><head><title>Plain</title></head><body><main>Short</main></body></html>`;
+    const { domTree, totalNodes } = buildSemanticDomTree(unknownHtml);
+
+    const parseData: ParseStageOutput = {
+      requestedUrl: "https://mystery.example.com/",
+      finalUrl: "https://mystery.example.com/",
+      normalizedDomain: "mystery.example.com",
+      httpStatus: 200,
+      ttfbMs: 180,
+      responseHeaders: {},
+      rawHtml: unknownHtml,
+      rawTextLength: 5,
+      wafOrChallengeDetected: false,
+      supportsMarkdownAccept: false,
+      xRobotsTag: null,
+      robotsTxt: null,
+      robotsPolicies: evaluateRobotsAiPolicies(null, "/"),
+      llmsTxt: null,
+      hasLlmsFullTxt: false,
+      hasSitemapXml: false,
+      hasMcpManifest: false,
+      hasOpenApiSpec: false,
+    };
+    const perceiveData: PerceiveStageOutput = {
+      renderedHtml: unknownHtml,
+      renderedText: "Hydrated content with details.".repeat(10),
+      renderedTextLength: 300,
+      nodeCount: totalNodes,
+      domTree,
+      playwrightFallbackUsed: false,
+      blockedSubrequests: 0,
+    };
+
+    const output = analyzeScannedDocument(parseData, perceiveData);
+    expect(output.machineOutputJson.detectedStack).toBe("unknown");
+    const preview = output.machineOutputJson.generativeUiPreview!;
+    expect(preview.before.visibleSummary).not.toContain("unknown shell");
+    expect(preview.before.blindSpots.join(" ")).not.toContain("unknown hydration gap");
+    expect(preview.after.bridgeSummary).not.toContain("(unknown)");
   });
 
   it("renders valid Obsidian + Signal Mint SVG badges across unified 85/65/45 tiers", () => {

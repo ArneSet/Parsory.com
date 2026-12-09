@@ -101,6 +101,8 @@ describe("Automated Support Knowledge & Intent Engine", () => {
     const human = buildLocalConciergeReply("I want to talk to a human", "/pricing");
     expect(human.kind).toBe("human");
     expect(human.offerEscalation).toBe(true);
+    expect(human.text).not.toMatch(/@parsory\.com/i);
+    expect(human.actions[0]?.href).toBe("/support?escalate=1#ticket-escalation");
   });
 
   it("keeps all playbooks structurally valid, legally compliant, and free of legacy labels", () => {

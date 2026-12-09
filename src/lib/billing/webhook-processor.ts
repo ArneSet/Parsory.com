@@ -278,27 +278,53 @@ export function createDrizzleWebhookStore(): WebhookStore {
         // If user purchased directly from a locked scan report, auto-unlock it immediately (consuming 1 of the 3 credits)
         if (params.unlockScanId && creditsToAdd > 0) {
           const [scanRow] = await tx
-            .select({
-              id: scans.id,
-              userId: scans.userId,
-              deepUnlocked: scans.deepUnlocked,
-            })
+            .select()
             .from(scans)
             .where(eq(scans.id, params.unlockScanId))
             .limit(1);
-          if (
-            scanRow &&
-            !scanRow.deepUnlocked &&
-            (scanRow.userId === null || scanRow.userId === targetUserId)
-          ) {
-            await tx
-              .update(scans)
-              .set({
+          if (scanRow) {
+            if (
+              !scanRow.deepUnlocked &&
+              (scanRow.userId === null || scanRow.userId === targetUserId)
+            ) {
+              await tx
+                .update(scans)
+                .set({
+                  deepUnlocked: true,
+                  ...(scanRow.userId === null ? { userId: targetUserId } : {}),
+                })
+                .where(eq(scans.id, params.unlockScanId));
+              creditsToAdd -= 1;
+            } else if (
+              scanRow.isPublic &&
+              scanRow.userId !== null &&
+              scanRow.userId !== targetUserId
+            ) {
+              // Public report owned by another user: clone a private unlocked copy for the buyer
+              await tx.insert(scans).values({
+                userId: targetUserId,
+                targetUrl: scanRow.targetUrl,
+                normalizedDomain: scanRow.normalizedDomain,
+                status: scanRow.status,
+                filterMode: scanRow.filterMode,
+                agentReadabilityScore: scanRow.agentReadabilityScore,
+                metadataIntegrityScore: scanRow.metadataIntegrityScore,
+                nodeCount: scanRow.nodeCount,
+                durationMs: scanRow.durationMs,
+                errorMessage: scanRow.errorMessage,
+                checks: scanRow.checks,
+                metadataChecks: scanRow.metadataChecks,
+                domTree: scanRow.domTree,
+                entities: scanRow.entities,
+                contentSignals: scanRow.contentSignals,
+                machineOutputJson: scanRow.machineOutputJson,
+                generatedLlmsTxt: scanRow.generatedLlmsTxt,
+                isPublic: false,
                 deepUnlocked: true,
-                ...(scanRow.userId === null ? { userId: targetUserId } : {}),
-              })
-              .where(eq(scans.id, params.unlockScanId));
-            creditsToAdd -= 1;
+                completedAt: scanRow.completedAt,
+              });
+              creditsToAdd -= 1;
+            }
           }
         }
 

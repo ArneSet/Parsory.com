@@ -153,8 +153,8 @@ export function buildLocalConciergeReply(
   ) {
     return {
       text: isDe
-        ? "Klar — du erreichst uns direkt über unser Support-Center (mit automatischer Ticket-ID) oder per E-Mail an service@parsory.com bzw. support@parsory.com. Worum geht es genau? Oft kann ich dir vorab schon sofort weiterhelfen."
-        : "Of course — you can reach our team directly in the Support Center (with an instant tracked ticket ID) or via service@parsory.com / support@parsory.com. If you tell me what you need, I can also point you to the fastest shortcut right away.",
+        ? "Klar — am schnellsten helfe ich dir direkt hier im Chat. Falls dein Anliegen darüber nicht gelöst wird (z. B. kritischer Vorfall, Billing-Sonderfall oder Agency-Anfrage), kannst du im Support-Center ein getracktes Ticket eröffnen. Worum geht es genau?"
+        : "Of course — the fastest way is right here in chat. If your issue still needs direct follow-up (such as an urgent incident, billing edge case, or custom agency request), you can open a tracked ticket in the Support Center. What can I help you with?",
       locale,
       source: "local",
       kind: "human",
@@ -166,8 +166,8 @@ export function buildLocalConciergeReply(
       ]),
       actions: [
         {
-          label: isDe ? "Nachricht im Support-Center senden" : "Open Support Center",
-          href: "/support#ticket-escalation",
+          label: isDe ? "Support-Ticket eröffnen" : "Open Support Ticket",
+          href: "/support?escalate=1#ticket-escalation",
           emphasis: "primary",
         },
       ],
@@ -378,12 +378,12 @@ CORE RULES (STRICT — NEVER VIOLATE):
 
 VERIFIED PARSORY FACTS:
 - Mission ("The Second Door"): Leaves existing human storefronts untouched on ANY host (Next.js/Vercel, Shopify, WordPress, WooCommerce, Webflow, AWS, Hetzner, self-hosted) and adds the invisible Headless & MCP Agent Layer beside it. Zero CDN lock-in.
-- Free Tier (0 €): Unlimited public Dual-Fetch scans (Raw HTTP vs. sandboxed Chromium), 3-pillar deterministic 0–100 score (Perception 36 / Structure 39 / Operability 25 across 10 checks), SSR hydration gap, AI crawler matrix, Generative-UI blind-spot preview, 1 complete top-blocker fix, 5-line llms.txt teaser. Zero signup required.
+- Free Tier (0 €): Unlimited public Dual-Fetch scans (Raw HTTP vs. sandboxed Chromium), 3-pillar deterministic 0–100 score (Perception 36 / Structure 46 / Operability 18 base pts across 10 checks), SSR hydration gap, AI crawler matrix, Generative-UI blind-spot preview, 1 complete top-blocker fix, 5-line llms.txt teaser. Zero signup required.
 - Headless Kit Pass (8.99 € one-time, 0% VAT pursuant to § 19 UStG): 3 permanent report unlocks (2.99 €/domain), never expire, no subscription. Unlocks full report + SHA-256 verified 10-file host-agnostic Headless Transformation Kit ZIP (llms.txt, llms-full.txt, well-known-mcp-server-card.json, well-known-api-catalog.json, mcp-server-starter.ts, markdown-middleware.ts, schema-org.jsonld, robots-ai-patch.txt, AI_IDE_FIX_PROMPT.md, MANIFEST.sha256).
 - Pro Continuous (18.95 € / month, 0% VAT pursuant to § 19 UStG): Up to 5 continuously monitored domains on any host, Instant Live Hosted Domain MCP Server (/api/surface/<domain>/mcp with get_overview, get_pricing, list_sections, search_content), auto-synced hosted llms.txt & Server Card, weekly drift checks, unlimited unlocks on monitored projects, CI/CD API keys (POST /api/v1/scan), Pro Remote MCP (POST /api/mcp). Cancellable monthly via Stripe Billing Portal or without login at /kuendigen (§ 312k BGB).
 - Agency / > 5 domains: Custom B2B plans on request (never quote an unapproved agency price).
-- Privacy & Security: Berlin/EU operated, zero third-party ad trackers, locally self-hosted fonts, only 2 strictly necessary first-party cookies (§ 25 Abs. 2 Nr. 2 TDDDG), strict SSRF shield (blocks localhost/private/Tailscale IPs), passwordless 6-digit Resend OTP, GoBD PDF invoices via Stripe.
-- Support contacts: /support (self-service & ticket), service@parsory.com, support@parsory.com, info@parsory.com.`;
+- Privacy & Security: Berlin/EU operated, zero third-party ad trackers, locally self-hosted fonts, strictly necessary first-party cookies only (§ 25 Abs. 2 Nr. 2 TDDDG), strict SSRF shield (blocks localhost/private/Tailscale IPs), passwordless 6-digit Resend OTP, GoBD PDF invoices via Stripe.
+- Support & escalation: Resolve questions directly in chat first; only for unresolved edge cases, urgent incidents, or custom B2B plans point users to open a tracked ticket at /support?escalate=1#ticket-escalation (statutory contact details live on /impressum).`;
 
 /**
  * Calls an optional OpenAI-compatible endpoint (e.g. local Mac mini M4 Ollama at

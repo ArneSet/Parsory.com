@@ -3,10 +3,10 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { scans } from "@/db/schema";
 import { authenticateApiKey } from "@/lib/auth/session";
-import { env } from "@/lib/env";
 import { enqueueScanJob } from "@/lib/queue";
 import { checkRateLimit } from "@/lib/redis";
 import { assertSafeUrl, SsrfBlockedError } from "@/lib/security/ssrf-guard";
+import { getPublicAppOrigin } from "@/lib/utils/public-origin";
 import { normalizeTargetUrl } from "@/lib/utils/url";
 
 const apiScanSchema = z.object({
@@ -91,6 +91,7 @@ export async function POST(request: Request) {
         status: "queued",
         filterMode: parsed.data.filterMode,
         isPublic: parsed.data.isPublic,
+        deepUnlocked: auth.user.plan === "pro",
       })
       .returning();
 
@@ -102,14 +103,15 @@ export async function POST(request: Request) {
       filterMode: parsed.data.filterMode,
     });
 
+    const origin = getPublicAppOrigin();
     return NextResponse.json(
       {
         scanId: row.id,
         status: row.status,
         domain: row.normalizedDomain,
-        resultUrl: `${env.appOrigin}/api/scan/${row.id}`,
-        streamUrl: `${env.appOrigin}/api/scan/${row.id}/stream`,
-        reportUrl: `${env.appOrigin}/scan/${row.id}`,
+        resultUrl: `${origin}/api/scan/${row.id}`,
+        streamUrl: `${origin}/api/scan/${row.id}/stream`,
+        reportUrl: `${origin}/scan/${row.id}`,
       },
       { status: 202 },
     );

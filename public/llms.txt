@@ -22,7 +22,7 @@
 ## Pricing (EUR — Final Prices Pursuant to § 19 UStG, No VAT Charged)
 - **Free Tier (`0 €`)**: Instant Dual-Fetch public URL audit, 3-pillar scores, SSR gap telemetry, crawler matrix, Generative-UI "Today" blind-spot preview, 1 complete top-blocker fix, and 5-line `llms.txt` teaser. Zero login required.
 - **Headless Kit Pass (`8.99 €` one-time payment)**: Grants 3 full report unlocks (`2.99 € / domain`) including the complete 10-file host-agnostic Headless Transformation Kit ZIP (`llms.txt`, `llms-full.txt`, `well-known-mcp-server-card.json`, `well-known-api-catalog.json`, `mcp-server-starter.ts`, `markdown-middleware.ts`, `schema-org.jsonld`, `robots-ai-patch.txt`, `AI_IDE_FIX_PROMPT.md`, `MANIFEST.sha256`). No subscription.
-- **Pro Continuous (`18.95 € / month`)**: Up to 5 continuously monitored domains on any host (weekly drift checks), unlimited deep scans & Headless Kit ZIP downloads, programmatic CI/CD API keys (`POST /api/v1/scan`), and Pro Native Remote MCP Server (`POST /api/mcp`). Cancellable monthly.
+- **Pro Continuous (`18.95 € / month`)**: Up to 5 continuously monitored domains on any host with Instant Hosted Live MCP Servers (`/api/surface/<domain>/mcp`), auto-synced hosted `/llms.txt`, Server Card & RFC 9727 API Catalog, weekly drift monitoring, unlimited deep scans & Headless Kit ZIP downloads, programmatic CI/CD API keys (`POST /api/v1/scan`), and Pro Native Remote MCP Server (`POST /api/mcp`). Cancellable monthly.
 
 ## Core Routes
 - [Scanner Home](https://parsory.com/)

@@ -833,7 +833,7 @@ export function analyzeScannedDocument(
         ? `Found ${jsonLd.validBlocks} valid JSON-LD block(s) describing: ${jsonLd.types.join(", ") || "Structured Entity"}.`
         : "No application/ld+json Schema.org markup detected — AI systems cannot verify Organization, Product, or Pricing entities deterministically.",
     fixHint:
-      "Embed the Parsory Fix-Pack schema-org.jsonld snippet inside your <head> with Organization, WebSite, and SoftwareApplication/Product graphs.",
+      "Embed the Parsory Headless Kit schema-org.jsonld snippet inside your <head> with Organization, WebSite, and SoftwareApplication/Product graphs.",
   });
 
   // 6. Core Metadata Integrity (10 pts)
@@ -1048,8 +1048,10 @@ export function analyzeScannedDocument(
 
   const blindSpots: string[] = [];
   if (ssrRetentionRatio < 0.65) {
+    const hydrationLabel =
+      detectedStack === "unknown" ? "client-rendered" : detectedStack;
     blindSpots.push(
-      `Raw HTTP exposes only ${Math.round(ssrRetentionRatio * 100)}% of rendered copy (${detectedStack} hydration gap)`,
+      `Raw HTTP exposes only ${Math.round(ssrRetentionRatio * 100)}% of rendered copy (${hydrationLabel} hydration gap)`,
     );
   }
   if (blockedBots.length > 0 || noAiHeader || noAiMeta) {
@@ -1106,7 +1108,7 @@ export function analyzeScannedDocument(
       agentConfidence,
       visibleSummary:
         ssrRetentionRatio < 0.25
-          ? `HTTP-only agents see an almost empty ${detectedStack} shell (${rawLen} raw chars).`
+          ? `HTTP-only agents see an almost empty ${detectedStack === "unknown" ? "JavaScript" : detectedStack} shell (${rawLen} raw chars).`
           : summaryExcerpt.slice(0, 180) || `Fragmented HTML extracted from ${parseData.normalizedDomain}.`,
       detectedPrice: jsonLd.pricingSignals[0] ?? null,
       callableActionsCount: callableCount,
@@ -1116,7 +1118,7 @@ export function analyzeScannedDocument(
       headline: title || orgName || parseData.normalizedDomain,
       verifiedPrice: discoveredPrice,
       suggestedTools: suggestedTools.slice(0, 4),
-      bridgeSummary: `Host-agnostic headless layer for ${parseData.normalizedDomain} (${detectedStack}): verified Schema.org @graph, /llms.txt, /.well-known/mcp/server-card.json, RFC 8288 Link headers & ${suggestedTools.length} read-only MCP tools — zero visual frontend changes.`,
+      bridgeSummary: `Host-agnostic headless layer for ${parseData.normalizedDomain}${detectedStack === "unknown" ? "" : ` (${detectedStack})`}: verified Schema.org @graph, /llms.txt, /.well-known/mcp/server-card.json, RFC 8288 Link headers & ${suggestedTools.length} read-only MCP tools — zero visual frontend changes.`,
     },
   };
 

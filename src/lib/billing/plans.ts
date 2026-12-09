@@ -49,7 +49,7 @@ export const COMMERCIAL_PLANS: readonly PlanDefinition[] = [
     priceDisplay: "8.99 €",
     priceDisplayDe: "8,99 €",
     billingLabel: "One-time payment · 3 unlocks",
-    billingLabelDe: "Einmalzahlung · 3 Deep-Scan-Credits",
+    billingLabelDe: "Einmalzahlung · 3 Report-Freischaltungen",
     stripeMode: "payment",
     ctaLabel: "Get Headless Kit Pass",
     features: [
