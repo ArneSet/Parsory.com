@@ -374,7 +374,7 @@ async function runPerceiveStage(
   let blockedSubrequests = 0;
   const context = await browser.newContext({
     userAgent:
-      "Mozilla/5.0 (compatible; ParsoryBot/1.0; +https://parsory.com/bot) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+      "Mozilla/5.0 (compatible; ParsoryBot/1.0; +https://parsory.com) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
     viewport: { width: 1440, height: 900 },
     javaScriptEnabled: true,
     ignoreHTTPSErrors: false,

@@ -10,9 +10,28 @@ export default function GlobalError({
   reset: () => void;
 }) {
   return (
-    <html lang="en" className="dark">
-      <body className="flex min-h-screen flex-col items-center justify-center bg-[#06060A] px-6 text-[#E6E9F5] antialiased">
-        <main className="w-full max-w-lg rounded-2xl border border-white/[0.08] bg-[#101018] p-8">
+    <html lang="en" className="dark" style={{ backgroundColor: "#06060A", colorScheme: "dark" }}>
+      <body
+        className="flex min-h-screen flex-col items-center justify-center bg-[#06060A] px-6 text-[#E6E9F5] antialiased"
+        style={{
+          margin: 0,
+          minHeight: "100vh",
+          backgroundColor: "#06060A",
+          color: "#E6E9F5",
+          fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+        }}
+      >
+        <main
+          className="w-full max-w-lg rounded-2xl border border-white/[0.08] bg-[#101018] p-8"
+          style={{
+            backgroundColor: "#101018",
+            border: "1px solid rgba(255, 255, 255, 0.08)",
+            borderRadius: "16px",
+            padding: "32px",
+            maxWidth: "32rem",
+            width: "100%",
+          }}
+        >
           <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#FB7185]">
             500 &middot; Application error
           </p>

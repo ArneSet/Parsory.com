@@ -10,6 +10,7 @@ import { checkRateLimit } from "@/lib/redis";
 import { buildFixPackFiles } from "@/lib/scanner/fix-pack";
 import { assertSafeUrl, SsrfBlockedError } from "@/lib/security/ssrf-guard";
 import { mapScanRowToResult } from "@/lib/utils/scan-mapper";
+import { getPublicAppOrigin } from "@/lib/utils/public-origin";
 import { normalizeDomain, normalizeTargetUrl } from "@/lib/utils/url";
 
 const MCP_PROTOCOL_VERSION = "2025-03-26";
@@ -200,7 +201,7 @@ async function runAuditUrlTool(
         scanId: mapped.id,
         status: mapped.status,
         domain: mapped.normalizedDomain,
-        reportUrl: `${env.appOrigin}/scan/${mapped.id}`,
+        reportUrl: `${getPublicAppOrigin()}/scan/${mapped.id}`,
         scores: {
           agentReadability: mapped.agentReadabilityScore,
           metadataIntegrity: mapped.metadataIntegrityScore,
@@ -254,7 +255,7 @@ async function runAuditUrlTool(
             status: mapped.status,
             errorMessage: mapped.errorMessage,
             domain: mapped.normalizedDomain,
-            reportUrl: `${env.appOrigin}/scan/${mapped.id}`,
+            reportUrl: `${getPublicAppOrigin()}/scan/${mapped.id}`,
             scores: {
               agentReadability: mapped.agentReadabilityScore,
               metadataIntegrity: mapped.metadataIntegrityScore,
@@ -275,7 +276,7 @@ async function runAuditUrlTool(
     scanId: row.id,
     status: "queued",
     domain: row.normalizedDomain,
-    reportUrl: `${env.appOrigin}/scan/${row.id}`,
+    reportUrl: `${getPublicAppOrigin()}/scan/${row.id}`,
     message:
       "Scan is still processing. Call `parsory_get_report` with this `scanId` in a few seconds.",
   });
@@ -327,7 +328,7 @@ async function runGetReportTool(
     status: mapped.status,
     domain: mapped.normalizedDomain,
     targetUrl: mapped.targetUrl,
-    reportUrl: `${env.appOrigin}/scan/${mapped.id}`,
+    reportUrl: `${getPublicAppOrigin()}/scan/${mapped.id}`,
     scores: {
       agentReadability: mapped.agentReadabilityScore,
       metadataIntegrity: mapped.metadataIntegrityScore,
@@ -449,7 +450,7 @@ export async function POST(request: Request) {
           },
           serverInfo: {
             name: "parsory",
-            title: "Parsory Headless & Agentic Web Scanner",
+            title: "Parsory Headless Surface Compiler & Hosted MCP Layer",
             version: "1.1.0",
           },
           instructions:
@@ -491,13 +492,14 @@ export async function POST(request: Request) {
 }
 
 export async function GET() {
+  const origin = getPublicAppOrigin();
   return NextResponse.json({
     server: "parsory",
     version: "1.1.0",
     transport: "streamable-http",
     protocolVersion: MCP_PROTOCOL_VERSION,
-    endpoint: `${env.appOrigin}/api/mcp`,
-    serverCard: `${env.appOrigin}/.well-known/mcp/server-card.json`,
+    endpoint: `${origin}/api/mcp`,
+    serverCard: `${origin}/.well-known/mcp/server-card.json`,
     authentication: "Bearer prs_live_* (Pro Continuous)",
     tools: PARSORY_MCP_TOOLS.map((t) => t.name),
   });

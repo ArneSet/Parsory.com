@@ -29,6 +29,7 @@ export const LEGAL_ENTITY = {
   phoneDisplay: "+49 177 4858753",
   phoneHref: "tel:+491774858753",
   emailPrimary: "service@parsory.com",
+  emailSupport: "support@parsory.com",
   emailSecondary: "info@parsory.com",
   taxRegimeDe: "Kleinunternehmer gemäß § 19 UStG",
   taxRegimeEn: "Small Business Regulation pursuant to § 19 UStG (Germany)",
@@ -77,4 +78,5 @@ export const LEGAL_ROUTES = {
   kuendigen: "/kuendigen",
   cancelSubscription: "/cancel-subscription",
   pricing: "/pricing",
+  support: "/support",
 } as const;

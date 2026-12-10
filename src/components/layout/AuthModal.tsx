@@ -81,13 +81,18 @@ function AuthModalInner({
     };
   }, []);
 
-  // Escape closes from anywhere while the dialog is open (not mid-request).
+  // Escape closes ONLY AuthModal (capture phase + stopPropagation keeps any underlying modal open).
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape" && !submitting) closeAuthModal();
+      if (event.key === "Escape" && !submitting) {
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        closeAuthModal();
+      }
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [closeAuthModal, submitting]);
 
   const focusDigit = (index: number) => {
@@ -273,7 +278,7 @@ function AuthModalInner({
     <div
       data-lenis-prevent
       className={cn(
-        "fixed inset-0 z-[70] flex overflow-y-auto bg-[#05050A]/75 p-4 backdrop-blur-sm",
+        "fixed inset-0 z-[78] flex overflow-y-auto bg-[#05050A]/75 p-4 backdrop-blur-sm",
         backdropDismisses && "cursor-pointer",
       )}
       onMouseDown={(event) => {

@@ -236,6 +236,70 @@ export const cancellationRequests = pgTable(
   ],
 );
 
+export type SupportTicketCategory =
+  | "billing"
+  | "cancellation"
+  | "auth"
+  | "scanner"
+  | "integration"
+  | "agency"
+  | "privacy"
+  | "other";
+
+export type SupportTicketPriority = "normal" | "high";
+export type SupportTicketStatus = "open" | "answered" | "resolved";
+export type SupportAccountTier = "anonymous" | "free" | "pass" | "pro";
+
+/**
+ * Structured customer support tickets escalated after Self-Service Assistant deflection.
+ * Stores durable ticket codes (`PRS-YYYYMMDD-XXXX`) and Resend delivery timestamps.
+ */
+export const supportTickets = pgTable(
+  "support_tickets",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ticketCode: text("ticket_code").notNull(),
+    email: text("email").notNull(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    accountTier: text("account_tier")
+      .$type<SupportAccountTier>()
+      .notNull()
+      .default("anonymous"),
+    category: text("category").$type<SupportTicketCategory>().notNull(),
+    priority: text("priority")
+      .$type<SupportTicketPriority>()
+      .notNull()
+      .default("normal"),
+    subject: text("subject").notNull(),
+    message: text("message").notNull(),
+    domainOrUrl: text("domain_or_url"),
+    scanId: text("scan_id"),
+    assistantTopicId: text("assistant_topic_id"),
+    locale: text("locale").$type<"en" | "de">().notNull().default("en"),
+    status: text("status")
+      .$type<SupportTicketStatus>()
+      .notNull()
+      .default("open"),
+    customerAckSentAt: timestamp("customer_ack_sent_at", {
+      withTimezone: true,
+    }),
+    founderAlertSentAt: timestamp("founder_alert_sent_at", {
+      withTimezone: true,
+    }),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("support_tickets_code_unique_idx").on(table.ticketCode),
+    index("support_tickets_email_created_idx").on(table.email, table.createdAt),
+    index("support_tickets_status_created_idx").on(table.status, table.createdAt),
+    index("support_tickets_user_id_idx").on(table.userId),
+  ],
+);
+
 export type UserRow = typeof users.$inferSelect;
 export type NewUserRow = typeof users.$inferInsert;
 export type OtpCodeRow = typeof otpCodes.$inferSelect;
@@ -247,3 +311,5 @@ export type ApiKeyRow = typeof apiKeys.$inferSelect;
 export type CheckoutConsentRow = typeof checkoutConsents.$inferSelect;
 export type ProcessedStripeEventRow = typeof processedStripeEvents.$inferSelect;
 export type CancellationRequestRow = typeof cancellationRequests.$inferSelect;
+export type SupportTicketRow = typeof supportTickets.$inferSelect;
+export type NewSupportTicketRow = typeof supportTickets.$inferInsert;

@@ -27,6 +27,32 @@ export const env = {
       process.env.NODE_ENV === "production"),
   resendApiKey: process.env.RESEND_API_KEY ?? "",
   fromEmail: process.env.PARSORY_FROM_EMAIL ?? "Parsory <noreply@parsory.com>",
+  get supportInboxEmail(): string {
+    return (
+      process.env.PARSORY_SUPPORT_INBOX_EMAIL ?? "service@parsory.com"
+    ).trim();
+  },
+  get supportFromEmail(): string {
+    const configured = (process.env.PARSORY_SUPPORT_FROM_EMAIL ?? "").trim();
+    return configured.length > 0
+      ? configured
+      : (process.env.PARSORY_FROM_EMAIL ?? "Parsory <noreply@parsory.com>").trim();
+  },
+  get supportReplyToEmail(): string {
+    return (
+      process.env.PARSORY_SUPPORT_REPLY_TO ?? "service@parsory.com"
+    ).trim();
+  },
+  // Optional OpenAI-compatible LLM backend for Ask Parsory (e.g. local Mac mini M4 Ollama for 0 € or Mistral EU)
+  get assistantLlmBaseUrl(): string {
+    return (process.env.ASSISTANT_LLM_BASE_URL ?? "").trim();
+  },
+  get assistantLlmModel(): string {
+    return (process.env.ASSISTANT_LLM_MODEL ?? "").trim();
+  },
+  get assistantLlmApiKey(): string {
+    return (process.env.ASSISTANT_LLM_API_KEY ?? "").trim();
+  },
   scanWorkerConcurrency: parseNumberEnv(process.env.SCAN_WORKER_CONCURRENCY, 2),
   scanTimeoutMs: parseNumberEnv(process.env.SCAN_TIMEOUT_MS, 15_000),
   scanCacheTtlSeconds: parseNumberEnv(process.env.SCAN_CACHE_TTL_SECONDS, 86_400),

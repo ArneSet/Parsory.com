@@ -13,7 +13,7 @@ export const FIX_PACK_FILES = [
 ] as const;
 
 export type FixPackDownloadResult =
-  | { ok: true }
+  | { ok: true; unlockedScanId: string }
   | { ok: false; status: number; error: string };
 
 /**
@@ -27,6 +27,8 @@ export async function downloadFixPackZip(scanId: string, domain: string): Promis
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       return { ok: false, status: res.status, error: data.error || "Unable to download Headless Kit ZIP." };
     }
+    const unlockedScanId =
+      res.headers.get("X-Parsory-Unlocked-Scan-Id")?.trim() || scanId;
     const blob = await res.blob();
     const href = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
@@ -37,7 +39,7 @@ export async function downloadFixPackZip(scanId: string, domain: string): Promis
     anchor.remove();
     // Give the browser a beat to start the download before releasing the blob.
     setTimeout(() => URL.revokeObjectURL(href), 1000);
-    return { ok: true };
+    return { ok: true, unlockedScanId };
   } catch {
     return { ok: false, status: 0, error: "Network error while downloading the Headless Kit ZIP." };
   }

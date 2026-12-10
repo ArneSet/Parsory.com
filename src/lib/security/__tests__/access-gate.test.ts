@@ -77,6 +77,8 @@ describe("Private Beta Access Gate security", () => {
     expect(isAccessGateExemptPath("/", "HEAD")).toBe(true);
     expect(isAccessGateExemptPath("/pricing", "GET")).toBe(true);
     expect(isAccessGateExemptPath("/api-docs", "GET")).toBe(true);
+    expect(isAccessGateExemptPath("/support", "GET")).toBe(true);
+    expect(isAccessGateExemptPath("/help", "GET")).toBe(true);
     expect(isAccessGateExemptPath("/api/health", "GET")).toBe(true);
     expect(isAccessGateExemptPath("/access", "GET")).toBe(true);
     expect(isAccessGateExemptPath("/robots.txt", "GET")).toBe(true);
@@ -109,6 +111,7 @@ describe("Private Beta Access Gate security", () => {
     expect(isAccessGateExemptPath("/api/auth/verify-otp", "POST")).toBe(false);
     expect(isAccessGateExemptPath("/api/auth/me", "GET")).toBe(false);
     expect(isAccessGateExemptPath("/api/billing/checkout", "POST")).toBe(false);
+    expect(isAccessGateExemptPath("/api/support/tickets", "POST")).toBe(false);
     expect(isAccessGateExemptPath("/api/badge/example.com", "GET")).toBe(false);
   });
 
