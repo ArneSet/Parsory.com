@@ -74,7 +74,7 @@ const CATEGORY_LABEL: Readonly<Record<SupportTicketCategory, string>> = {
 
 /** Whisper-quiet starting points under the command bar; each answers in place. */
 const PROMPTS: ReadonlyArray<{ id: string; label: string }> = [
-  { id: "sales-sme-trades-non-technical", label: "For trades & small businesses" },
+  { id: "sales-sme-trades-non-technical", label: "Not a developer?" },
   { id: "integration-kit-deploy", label: "How setup works (10-file Kit)" },
   { id: "integration-hosted-mcp", label: "Connect Hosted MCP" },
   { id: "billing-invoices-vat", label: "Invoices & § 19 UStG" },

@@ -198,8 +198,8 @@ export function buildLocalConciergeReply(
   if (domain) {
     return {
       text: isDe
-        ? `Sieht nach **${domain}** aus! Du kannst die Domain in 30 Sekunden komplett kostenlos (0 €, ohne Login) prüfen lassen — wir zeigen dir klar und ohne Fachchinesisch, ob ChatGPT & KI-Agenten deinen Betrieb heute überhaupt finden, plus den wichtigsten Top-Fix und eine einfache Schritt-für-Schritt-Umsetzung.`
-        : `Looks like **${domain}**! You can run a free 0 € check right now (30 seconds, zero signup) — we'll show you in plain language what ChatGPT and AI agents currently see (or miss) on your site, plus your #1 fix and the easiest path to get set up.`,
+        ? `Sieht nach **${domain}** aus! Du kannst die Domain in 30 Sekunden kostenlos (0 €, ohne Login) prüfen lassen. Wir zeigen dir klar und ohne Fachchinesisch, ob ChatGPT und KI-Agenten deine Website heute richtig verstehen, plus den wichtigsten Fix und einfache Schritte für die Umsetzung.`
+        : `Looks like **${domain}**! You can run a free 0 € check right now (30 seconds, zero signup). We'll show you in plain language what ChatGPT and AI agents currently see on your site, plus your #1 fix and the easiest path to get set up.`,
       locale,
       source: "local",
       kind: "domain",
@@ -258,11 +258,11 @@ export function buildLocalConciergeReply(
     return {
       text: isDe
         ? askedWellbeing
-          ? "Bestens — in Berlin laufen alle Systeme grün! Schön, dass du da bist. Bei uns bist du in guten Händen: Wir nehmen dir die ganze KI-Technik ab und machen deine bestehende Website ohne Umbau sichtbar für ChatGPT, Claude & die KI-Agenten von 2027. Soll ich dir zeigen, wie einfach der Start für deinen Betrieb ist, oder testen wir direkt deine Domain kostenlos?"
-          : "Hey! Willkommen bei Parsory — bei uns bist du in guten Händen. Egal ob Handwerks-, Elektro-, Solar-, Technikbetrieb oder Entwicklerteam: Wir helfen dir Schritt für Schritt, deine Website ohne Umbau sichtbar für KI-Agenten zu halten. Frag mich einfach alles zu Nutzen, Integration & Preisen — oder füg direkt deine Domain hier ein."
+          ? "Bestens, in Berlin laufen alle Systeme grün! Schön, dass du da bist. Bei uns bist du in guten Händen: Du musst kein Entwickler sein und deine Website nicht umbauen. Parsory hält sie für ChatGPT, Claude und die KI-Agenten von 2027 sauber lesbar. Soll ich dir zeigen, wie einfach der Start ist, oder testen wir direkt deine Domain kostenlos?"
+          : "Hey! Willkommen bei Parsory. Bei uns bist du in guten Händen: Du musst kein Entwickler sein, um deine bestehende Website für KI-Agenten sichtbar zu halten. Frag mich einfach alles zu Nutzen, Integration und Preisen oder füg direkt deine Domain hier ein."
         : askedWellbeing
-          ? "Doing great — all systems green in Berlin! Glad you stopped by. You're in good hands: we take the AI-protocol complexity off your plate so your existing website stays visible to ChatGPT, Claude, and AI agents heading into 2027 — zero rebuild required. Want to see how easy setup is for your business or check your domain free?"
-          : "Hey! Welcome to Parsory — you're in good hands. Whether you run a local trade/service business or a software team, we'll walk you through making your existing site visible to AI agents with zero rebuild. Ask anything about how it works, integration, or pricing — or paste your domain right here.",
+          ? "Doing great, all systems green in Berlin! Glad you stopped by. You're in good hands: you don't need to be a developer or rebuild your website. Parsory keeps it readable for ChatGPT, Claude, and AI agents heading into 2027. Want to see how easy setup is, or check your domain free?"
+          : "Hey! Welcome to Parsory. You're in good hands: you don't need to be a developer to keep your existing website visible to AI agents. Ask anything about how it works, integration, or pricing, or paste your domain right here.",
       locale,
       source: "local",
       kind: "conversation",

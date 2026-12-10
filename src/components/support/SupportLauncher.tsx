@@ -79,7 +79,7 @@ function getRouteSupportContext(pathname: string): RouteContext {
       bubblePrompt: "Not sure which plan fits your business?",
       bubbleSublabel: "8.99 € once or 18.95 €/mo · no rebuild",
       introCopy:
-        "We take the AI tech complexity off your plate: Headless Kit Pass (8.99 € once) gives you ready-to-deploy kits for 3 sites to install or email to your webmaster; Pro Continuous (18.95 € / month) hosts and monitors your live AI surface automatically for up to 5 domains. Ask which fits your business.",
+        "We take the AI tech complexity off your plate. Headless Kit Pass (8.99 € once) gives you ready-to-use kits for 3 sites to install or email to your webmaster. Pro Continuous (18.95 € / month) hosts and monitors your live AI surface automatically for up to 5 domains. Ask which fits your business.",
       delayMs: 3000,
       starterIds: [
         "billing-plans-compare",
@@ -102,7 +102,7 @@ function getRouteSupportContext(pathname: string): RouteContext {
       bubblePrompt: "Need help fixing this score easily?",
       bubbleSublabel: "Step-by-step · Webmaster-ready · No rebuild",
       introCopy:
-        "Don't worry about the technical terms — your existing website stays untouched. Ask what this score means for your business visibility, how to hand the 10-file kit to your webmaster in 2 minutes, or how Pro keeps your live AI layer updated automatically.",
+        "Don't worry about the technical terms. Your existing website stays untouched. Ask what this score means for your visibility, how to hand the 10-file kit to your webmaster in 2 minutes, or how Pro keeps your live AI layer updated automatically.",
       delayMs: 3200,
       starterIds: [
         "sales-sme-trades-non-technical",
@@ -201,7 +201,7 @@ function getRouteSupportContext(pathname: string): RouteContext {
     bubblePrompt: "Will AI agents find your business?",
     bubbleSublabel: "Stay visible in 2027 · No rebuild · 0 € check",
     introCopy:
-      "You're in good hands — you don't need to rebuild your website or learn AI protocols. As more customers ask ChatGPT and AI agents for trades, specialists, and local businesses, Parsory keeps your site readable automatically. Ask how it works, how easy setup is, or paste your domain for a free 0 € check.",
+      "You're in good hands. You don't need to be a developer or rebuild your website. As more customers ask ChatGPT and AI agents for recommendations, Parsory keeps your existing site readable automatically. Ask how it works, how easy setup is, or paste your domain for a free 0 € check.",
     delayMs: 4200,
     starterIds: [
       "sales-sme-trades-non-technical",

@@ -42,11 +42,11 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     shortQuestion: "What exactly does Parsory do?",
     shortQuestionDe: "Was macht Parsory genau?",
     summary:
-      "Parsory is the effortless bridge between your existing website and the AI agents shaping customer discovery in 2026–2027 (ChatGPT, Claude, Copilot, Perplexity, voice assistants, and smart glasses). We translate your live site into a clean, callable MCP server and Headless Agent Surface — without rebuilding your website or switching hosts.",
+      "Parsory is the effortless bridge between your existing website and the AI agents shaping customer discovery in 2026 and 2027 (ChatGPT, Claude, Copilot, Perplexity, voice assistants, and smart glasses). We turn your live site into a clean, callable MCP server and Headless Agent Surface without rebuilding your website or switching hosts.",
     steps: [
       "Perceive (Free 0 € Dual-Fetch Check): Shows in 30 seconds what AI agents actually see on your website vs. what stays invisible to them (hydration gaps, blocked crawlers, missing structured offers).",
-      "Compile (10-File Headless Kit — 8.99 € one-time · 3 unlocks): Generates ready-to-use, SHA-256 verified files (llms.txt, Schema.org JSON-LD, MCP Server Card, robots patch, middleware, and step-by-step AI_IDE_FIX_PROMPT.md) you can install yourself or simply email to your webmaster.",
-      "Serve & Monitor (Pro Continuous — 18.95 € / mo · up to 5 domains): Parsory automatically hosts your live callable MCP Server (/api/surface/<domain>/mcp), keeps your AI manifests synced, and checks weekly for drift so you stay visible while focusing on your business.",
+      "Compile (10-File Headless Kit, 8.99 € one-time for 3 unlocks): Generates ready-to-use, SHA-256 verified files (llms.txt, Schema.org JSON-LD, MCP Server Card, robots patch, middleware, and step-by-step AI_IDE_FIX_PROMPT.md) you can install yourself or simply email to your webmaster.",
+      "Serve & Monitor (Pro Continuous, 18.95 € / month for up to 5 domains): Parsory automatically hosts your live callable MCP Server (/api/surface/<domain>/mcp), keeps your AI manifests synced, and checks weekly for drift so you stay visible while focusing on your business.",
     ],
     actions: [
       { label: "Run a Free 0 € Scan", href: "/", emphasis: "primary" },
@@ -89,18 +89,18 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
   {
     id: "sales-sme-trades-non-technical",
     category: "other",
-    title: "Built for trades, local businesses & non-technical owners — stay visible to AI agents",
-    shortQuestion: "I'm not a developer (trades, electrical, solar, SMB) — how does Parsory help me?",
-    shortQuestionDe: "Kein Entwickler (Handwerk, Elektro, Solar, KMU) — wie hilft Parsory mir?",
+    title: "No developer required. How Parsory works for your business",
+    shortQuestion: "I'm not a developer. Can I still use Parsory?",
+    shortQuestionDe: "Ich bin kein Entwickler. Kann ich Parsory trotzdem nutzen?",
     summary:
-      "You're in good hands — you don't need to code, learn AI protocols, or rebuild your website. As more customers heading into 2027 ask ChatGPT, Claude, Copilot, and voice assistants to recommend reliable local businesses, Parsory turns your existing website into clear machine-readable signals so AI agents can find and understand your business instead of skipping to competitors.",
+      "You don't need to be a developer, learn AI protocols, or rebuild your website. As more customers heading into 2027 ask ChatGPT, Claude, Copilot, and voice assistants for recommendations, Parsory turns your existing website into clear machine-readable signals so AI agents can find and understand your business instead of skipping to competitors.",
     steps: [
-      "Stay visible as search shifts to AI agents (2026–2027): When homeowners or companies ask an AI assistant for an electrician, solar installer, technician, or craft business nearby, agents rely on structured machine signals. Parsory closes the technical blind spots that otherwise make good businesses invisible.",
-      "Hands-off ongoing layer — Pro Continuous (18.95 € / month · up to 5 domains): Add your domain once and Parsory automatically hosts your live AI agent surface (/api/surface/<domain>/mcp), keeps llms.txt and Server Card synced, and monitors weekly for changes — zero website rebuild, cancel monthly anytime.",
-      "2-minute webmaster handoff — Headless Kit Pass (8.99 € one-time · 3 unlocks): Prefer a one-time setup on your own host? Download the complete 10-file Headless Kit ZIP and forward it straight to your webmaster, agency, or IT partner — AI_IDE_FIX_PROMPT.md includes exact step-by-step instructions so nothing breaks.",
-      "See your starting point free (0 € · 30 seconds): Enter your website on the homepage right now to see what AI agents currently understand — and what they miss — about your business.",
+      "Stay visible as search shifts to AI agents: When customers ask an AI assistant for a reliable provider nearby, agents rely on structured machine signals. Parsory closes the technical blind spots that otherwise make strong businesses invisible.",
+      "Hands-off ongoing layer (Pro Continuous, 18.95 € / month for up to 5 domains): Add your domain once and Parsory automatically hosts your live AI agent surface (/api/surface/<domain>/mcp), keeps llms.txt and Server Card synced, and monitors weekly for changes. Zero website rebuild, cancel monthly anytime.",
+      "2-minute webmaster handoff (Headless Kit Pass, 8.99 € one-time for 3 unlocks): Prefer a one-time setup on your own host? Download the complete 10-file Headless Kit ZIP and forward it straight to your webmaster, agency, or IT partner. AI_IDE_FIX_PROMPT.md includes exact step-by-step instructions so nothing breaks.",
+      "See your starting point free (0 €, 30 seconds): Enter your website on the homepage right now to see what AI agents currently understand and what they miss about your business.",
     ],
-    note: "Honest engineering, zero hype: Parsory builds the verified technical foundation so AI assistants can accurately read your services, pricing, and contact paths. Third-party AI systems control their own recommendations, so we never promise guaranteed rankings or revenue — just rock-solid technical visibility.",
+    note: "Honest engineering, zero hype: Parsory builds the verified technical foundation so AI assistants can accurately read your services, pricing, and contact paths. Third-party AI systems control their own recommendations, so we never promise guaranteed rankings or revenue.",
     actions: [
       { label: "Check Your Website Free (0 €)", href: "/", emphasis: "primary" },
       { label: "Compare Pass (8.99 €) & Pro (18.95 €)", href: "/pricing", emphasis: "secondary" },
@@ -1188,9 +1188,9 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     shortQuestion: "How do I integrate the 10-file Headless Kit ZIP into my site?",
     shortQuestionDe: "Wie baue ich das 10-Dateien-Kit in meine Website ein?",
     summary:
-      "Every unlocked report generates a host-agnostic, SHA-256 verified 10-file Headless Transformation Kit that works on Next.js/Vercel, Shopify, WordPress, Webflow, Cloudflare, or self-hosted stacks without altering your human UI — whether you deploy it yourself or simply hand the ZIP to your webmaster.",
+      "Every unlocked report generates a host-agnostic, SHA-256 verified 10-file Headless Transformation Kit that works on Next.js/Vercel, Shopify, WordPress, Webflow, Cloudflare, or self-hosted stacks without altering your human UI. Deploy it yourself or simply hand the ZIP to your webmaster.",
     steps: [
-      "Not a developer? 2-minute webmaster handoff: Simply email the downloaded ZIP to your webmaster, agency, or IT partner. AI_IDE_FIX_PROMPT.md explains every file and target path clearly so they can deploy it in minutes without guesswork — or skip manual hosting with Pro Continuous's Hosted MCP Surface.",
+      "Not a developer? Forward the downloaded ZIP straight to your webmaster, agency, or IT partner. AI_IDE_FIX_PROMPT.md explains every file and target path clearly so they can deploy it in minutes, or skip manual hosting with Pro Continuous's Hosted MCP Surface.",
       "Fastest developer path (AI IDE — 1 prompt): Unzip the kit and open AI_IDE_FIX_PROMPT.md in Cursor, Claude Code, Windsurf, Copilot, or Antigravity. Paste it directly — it contains your stack fingerprint, exact failing checks, and file target paths.",
       "Static / Public root files: Place llms.txt, llms-full.txt, well-known-mcp-server-card.json (as /.well-known/mcp/server-card.json), and well-known-api-catalog.json (as /.well-known/api-catalog) into your public/ static root.",
       "HTML & Robots: Merge schema-org.jsonld into your <head> as <script type=\"application/ld+json\"> and merge robots-ai-patch.txt into /robots.txt.",

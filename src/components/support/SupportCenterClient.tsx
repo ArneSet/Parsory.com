@@ -67,7 +67,7 @@ const TOPIC_GROUPS: readonly TopicGroup[] = [
     id: "getting-started",
     tab: "Getting Started",
     title: "Product, Business & Onboarding",
-    scope: "Stay visible to AI agents without rebuilding — for trades, SMBs & developers.",
+    scope: "Stay visible to AI agents without rebuilding your website. No developer required.",
     categories: ["other"],
   },
   {
