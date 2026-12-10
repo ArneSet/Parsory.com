@@ -5,7 +5,6 @@ import Link from "next/link";
 import { AlertTriangle, ArrowLeft, CheckCircle2, Mail } from "lucide-react";
 import { GHOST_BUTTON, INPUT_FIELD, PRIMARY_BUTTON } from "@/components/ui/buttons";
 import { EYEBROW_CLASS } from "@/components/ui/panel";
-import { LEGAL_ENTITY } from "@/config/legal";
 import { cn } from "@/lib/utils/cn";
 
 type Step = "entry" | "confirm" | "done";
@@ -359,11 +358,15 @@ export function CancelSubscriptionFlow({ defaultLang = "de" }: { defaultLang?: "
               <dd className="font-mono text-[#F5F6FA]">{email}</dd>
             </div>
             <div className="flex justify-between gap-4 px-4 py-3">
-              <dt className="text-[#8A93A5]">Art / Type</dt>
+              <dt className="text-[#8A93A5]">{lang === "de" ? "Art" : "Type"}</dt>
               <dd className="text-right text-[#F5F6FA]">
                 {terminationType === "ordinary"
-                  ? "Ordentliche Kündigung zum Laufzeitende"
-                  : "Außerordentliche Kündigung"}
+                  ? lang === "de"
+                    ? "Ordentliche Kündigung zum Laufzeitende"
+                    : "Ordinary cancellation at period end"
+                  : lang === "de"
+                    ? "Außerordentliche Kündigung"
+                    : "Extraordinary termination"}
               </dd>
             </div>
             {reference && (
@@ -461,12 +464,25 @@ export function CancelSubscriptionFlow({ defaultLang = "de" }: { defaultLang?: "
           <p className="flex items-center gap-2 text-xs text-[#9BA3B3]">
             <Mail aria-hidden="true" className="h-4 w-4 shrink-0 text-[#34D399]" />
             <span>
-              Bestätigung auf dauerhaftem Datenträger (§ 312k Abs. 4 BGB) an{" "}
-              <strong className="text-[#F5F6FA]">{email}</strong> versandt. Rückfragen:{" "}
-              <a href={`mailto:${LEGAL_ENTITY.emailPrimary}`} className="underline">
-                {LEGAL_ENTITY.emailPrimary}
-              </a>
-              .
+              {lang === "de" ? (
+                <>
+                  Bestätigung auf dauerhaftem Datenträger (§ 312k Abs. 4 BGB) an{" "}
+                  <strong className="text-[#F5F6FA]">{email}</strong> versandt. Rückfragen über unser{" "}
+                  <Link href="/support" className="underline">
+                    Support-Center
+                  </Link>
+                  .
+                </>
+              ) : (
+                <>
+                  Durable confirmation receipt (§ 312k Abs. 4 BGB) dispatched to{" "}
+                  <strong className="text-[#F5F6FA]">{email}</strong>. Questions? Visit our{" "}
+                  <Link href="/support" className="underline">
+                    Support Center
+                  </Link>
+                  .
+                </>
+              )}
             </span>
           </p>
 

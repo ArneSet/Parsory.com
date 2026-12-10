@@ -10,6 +10,10 @@ import {
   getCurrentUser,
 } from "@/lib/auth/session";
 import { env } from "@/lib/env";
+import {
+  hasDeepReportAccess,
+  redactScanResultForViewer,
+} from "@/lib/billing/entitlements";
 import { enqueueScanJob } from "@/lib/queue";
 import { checkRateLimit, getCachedScanId } from "@/lib/redis";
 import { assertSafeUrl, SsrfBlockedError } from "@/lib/security/ssrf-guard";
@@ -121,10 +125,11 @@ export async function POST(request: Request) {
           .limit(1);
         const cached = cachedRows[0];
         if (cached) {
+          const unlocked = hasDeepReportAccess(user, cached);
           return NextResponse.json({
             scanId: cached.id,
             cached: true,
-            scan: mapScanRowToResult(cached),
+            scan: redactScanResultForViewer(mapScanRowToResult(cached), unlocked),
           });
         }
       }
@@ -181,15 +186,23 @@ export async function GET(request: Request) {
     const db = getDb();
 
     if (scope === "public") {
-      const rows = await db
-        .select()
-        .from(scans)
-        .where(and(eq(scans.isPublic, true), eq(scans.status, "completed")))
-        .orderBy(desc(scans.createdAt))
-        .limit(limit);
+      const [user, rows] = await Promise.all([
+        getCurrentUser(),
+        db
+          .select()
+          .from(scans)
+          .where(and(eq(scans.isPublic, true), eq(scans.status, "completed")))
+          .orderBy(desc(scans.createdAt))
+          .limit(limit),
+      ]);
 
       return NextResponse.json({
-        scans: rows.map(mapScanRowToResult),
+        scans: rows.map((row) =>
+          redactScanResultForViewer(
+            mapScanRowToResult(row),
+            hasDeepReportAccess(user, row),
+          ),
+        ),
       });
     }
 
@@ -215,7 +228,12 @@ export async function GET(request: Request) {
       .limit(limit);
 
     return NextResponse.json({
-      scans: rows.map(mapScanRowToResult),
+      scans: rows.map((row) =>
+        redactScanResultForViewer(
+          mapScanRowToResult(row),
+          hasDeepReportAccess(user, row),
+        ),
+      ),
     });
   } catch (err) {
     console.error("[api/scan GET] Error:", err);

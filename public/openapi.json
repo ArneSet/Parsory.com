@@ -54,13 +54,14 @@
           "202": { "description": "Scan queued" },
           "400": { "description": "Invalid URL or SSRF blocked" },
           "401": { "description": "Unauthorized" },
+          "402": { "description": "Pro Continuous plan required" },
           "429": { "description": "Rate limit exceeded" }
         }
       }
     },
     "/api/scan/{id}": {
       "get": {
-        "summary": "Retrieve scan result JSON",
+        "summary": "Retrieve scan result JSON (optional Bearer key for private scans & full Pro payload)",
         "parameters": [
           {
             "name": "id",
@@ -72,6 +73,88 @@
         "responses": {
           "200": { "description": "Scan report payload" },
           "404": { "description": "Scan not found" }
+        }
+      }
+    },
+    "/api/scan/{id}/stream": {
+      "get": {
+        "summary": "Stream live scan pipeline stages via Server-Sent Events (text/event-stream)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "SSE stage event stream" },
+          "404": { "description": "Scan not found" }
+        }
+      }
+    },
+    "/api/surface/{domain}/mcp": {
+      "post": {
+        "summary": "Hosted Live Domain MCP Server (JSON-RPC 2.0 Streamable HTTP)",
+        "parameters": [
+          {
+            "name": "domain",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "JSON-RPC 2.0 MCP response for compiled domain surface" },
+          "404": { "description": "Hosted domain surface not active" },
+          "429": { "description": "Rate limit exceeded" }
+        }
+      },
+      "get": {
+        "summary": "Inspect Hosted Domain MCP Server metadata & available tools",
+        "parameters": [
+          {
+            "name": "domain",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Hosted domain MCP surface descriptor" },
+          "404": { "description": "Hosted domain surface not active" }
+        }
+      }
+    },
+    "/api/surface/{domain}/{artifact}": {
+      "get": {
+        "summary": "Fetch auto-synced hosted Headless Surface artifact (llms.txt, llms-full.txt, server-card.json, api-catalog.json, surface.json)",
+        "parameters": [
+          {
+            "name": "domain",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "artifact",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "llms.txt",
+                "llms-full.txt",
+                "server-card.json",
+                "api-catalog.json",
+                "surface.json"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Compiled hosted artifact payload" },
+          "404": { "description": "Hosted domain surface or artifact not found" }
         }
       }
     },

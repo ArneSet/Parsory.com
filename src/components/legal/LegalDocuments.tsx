@@ -244,8 +244,9 @@ export function PrivacyDe() {
           des Session-Tokens, IP-Adresse und User-Agent in unserer PostgreSQL-Datenbank.
         </p>
         <p>
-          Für den Versand transaktionaler E-Mails (6-stellige Anmeldecodes sowie gesetzliche
-          Eingangs- und Kündigungsbestätigungen nach § 312k BGB) setzen wir den Dienst{" "}
+          Für den Versand transaktionaler E-Mails (6-stellige Anmeldecodes, Eingangsbestätigungen
+          für Support-Tickets sowie gesetzliche Eingangs- und Kündigungsbestätigungen nach § 312k
+          BGB) setzen wir den Dienst{" "}
           <strong>Resend</strong> (Resend, Inc., USA) als Auftragsverarbeiter ein. Die
           Drittlandübermittlung stützt sich auf EU-Standardvertragsklauseln (SCC) bzw. das
           EU-U.S. Data Privacy Framework (DPF).
@@ -324,11 +325,62 @@ export function PrivacyDe() {
             <code>parsory_anon_token</code> (HttpOnly, SameSite=Lax, Laufzeit 30 Tage): Zuordnung
             anonymer Scans zu Ihrer Browsersitzung sowie nahtlose Übernahme nach späterem Login.
           </li>
+          <li>
+            <code>parsory_preview_access</code> (HttpOnly, SameSite=Lax, ausschließlich während
+            eines aktivierten Private-Preview-Modus): Temporärer Zugangs-Nachweis für freigeschaltete
+            Preview-Nutzerinnen und -Nutzer.
+          </li>
         </ul>
       </section>
 
       <section className="space-y-3">
-        <h2>7. Ihre Rechte als betroffene Person &amp; Beschwerderecht</h2>
+        <h2>7. Support-Center, Self-Service-Assistent &amp; Kontaktanfragen</h2>
+        <p>
+          Unser interaktiver Self-Service-Assistent auf <Link href="/support">/support</Link>{" "}
+          arbeitet vollständig deterministisch auf einer lokalen Wissensbasis; Ihre dort eingegebenen
+          Suchbegriffe werden <strong>nicht</strong> an externe KI- oder LLM-Drittanbieter
+          übertragen.
+        </p>
+        <p>
+          Wenn Sie über das Support-Formular ein Ticket einreichen oder uns per E-Mail (
+          <code>{LEGAL_ENTITY.emailPrimary}</code>, <code>{LEGAL_ENTITY.emailSupport}</code>,{" "}
+          <code>{LEGAL_ENTITY.emailSecondary}</code>) kontaktieren, verarbeiten wir Ihre
+          E-Mail-Adresse, Kategorie, Betreff, Nachricht, optionale Domain-/Scan-Referenzen sowie
+          IP-Adresse und User-Agent in unserer PostgreSQL-Datenbank (<code>support_tickets</code>)
+          und versenden eine automatische Eingangsbestätigung über Resend. Zum Schutz vor Spam und
+          Missbrauch greift ein kurzfristiges Redis-Rate-Limiting (15 Minuten TTL).
+        </p>
+        <p>
+          <strong>E-Mail-Postfachbetrieb &amp; Drittlandtransfer (Purelymail):</strong> Für den
+          Empfang, die Weiterleitung und die Beantwortung eingehender E-Mails an{" "}
+          <code>{LEGAL_ENTITY.emailPrimary}</code>, <code>{LEGAL_ENTITY.emailSupport}</code> und{" "}
+          <code>{LEGAL_ENTITY.emailSecondary}</code> (einschließlich interner
+          Ticket-Benachrichtigungen) nutzen wir den E-Mail-Hosting-Dienst{" "}
+          <strong>Purelymail</strong> (Purelymail LLC, USA). Purelymail LLC ist nicht unter dem
+          EU-U.S. Data Privacy Framework zertifiziert; die Verarbeitung erfolgt in den USA ohne
+          Angemessenheitsbeschluss der EU-Kommission und ohne Standardvertragsklauseln (mögliche
+          Risiken: Zugriff durch US-Behörden zu Kontroll- und Überwachungszwecken ohne
+          gleichwertige EU-Rechtsschutzmöglichkeiten). Die Übermittlung erfolgt bei von Ihnen
+          initiierten vertragsbezogenen oder vorvertraglichen Anfragen gemäß{" "}
+          <strong>Art. 49 Abs. 1 lit. b DSGVO</strong> (erforderlich zur Durchführung
+          vorvertraglicher Maßnahmen bzw. zur Vertragserfüllung) bzw. auf Grundlage Ihrer
+          ausdrücklichen, vorab eingeholten Einwilligung beim Absenden des Support-Formulars (
+          <strong>Art. 49 Abs. 1 lit. a DSGVO</strong>; jederzeit mit Wirkung für die Zukunft
+          widerrufbar gemäß Art. 7 Abs. 3 DSGVO). Für sensible Anfragen ohne E-Mail-Übermittlung
+          steht Ihnen alternativ jederzeit der Postweg gemäß unserem{" "}
+          <Link href="/impressum">Impressum</Link> offen.
+        </p>
+        <p>
+          <strong>Rechtsgrundlage &amp; Speicherdauer:</strong> Art. 6 Abs. 1 lit. b DSGVO
+          (Vertragserfüllung bzw. vorvertragliche Anfragen) sowie Art. 6 Abs. 1 lit. f DSGVO
+          (effiziente Bearbeitung und Missbrauchsabwehr). Support-Tickets werden gelöscht, sobald sie
+          für die Bearbeitung nicht mehr erforderlich sind und keine gesetzlichen
+          Aufbewahrungspflichten (§ 147 AO, § 257 HGB) entgegenstehen.
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2>8. Ihre Rechte als betroffene Person &amp; Beschwerderecht</h2>
         <p>Sie haben nach der DSGVO jederzeit das Recht auf:</p>
         <ul className="space-y-1">
           <li>Auskunft über Ihre gespeicherten Daten (Art. 15 DSGVO),</li>
@@ -406,8 +458,9 @@ export function PrivacyEn() {
           address, and user agent in PostgreSQL (Art. 6(1)(b) GDPR).
         </p>
         <p>
-          Transactional emails (6-digit sign-in codes and statutory cancellation confirmations under
-          § 312k BGB) are delivered via <strong>Resend</strong> (Resend, Inc., USA) under EU
+          Transactional emails (6-digit sign-in codes, support ticket confirmations, and statutory
+          cancellation confirmations under § 312k BGB) are delivered via <strong>Resend</strong>{" "}
+          (Resend, Inc., USA) under EU
           Standard Contractual Clauses (SCCs) / EU-U.S. Data Privacy Framework safeguards.
         </p>
       </section>
@@ -447,7 +500,7 @@ export function PrivacyEn() {
         <h2>6. Strictly Necessary Cookies (§ 25 TDDDG)</h2>
         <p>
           We do <strong>not</strong> deploy advertising trackers, third-party analytics pixels, or
-          cross-site cookies. Only two strictly necessary first-party cookies are set pursuant to{" "}
+          cross-site cookies. Only strictly necessary first-party cookies are set pursuant to{" "}
           <code>§ 25 Abs. 2 Nr. 2 TDDDG</code>:
         </p>
         <ul className="space-y-1.5">
@@ -458,11 +511,51 @@ export function PrivacyEn() {
             <code>parsory_anon_token</code> (HttpOnly, SameSite=Lax, 30 days): Associates anonymous
             teaser scans with your session and claims them upon sign-in.
           </li>
+          <li>
+            <code>parsory_preview_access</code> (HttpOnly, SameSite=Lax, only while the invite-only
+            Private Preview gate is enabled): Temporary access grant for verified preview accounts.
+          </li>
         </ul>
       </section>
 
       <section className="space-y-3">
-        <h2>7. Your GDPR Rights &amp; Supervisory Authority</h2>
+        <h2>7. Support Center, Self-Service Assistant &amp; Tickets</h2>
+        <p>
+          Our interactive Self-Service Assistant on <Link href="/support">/support</Link> runs
+          strictly deterministically against a local knowledge base — queries entered into the
+          assistant are <strong>never</strong> transmitted to external AI or LLM providers.
+        </p>
+        <p>
+          When you escalate a structured support ticket or contact us via email (
+          <code>{LEGAL_ENTITY.emailPrimary}</code>, <code>{LEGAL_ENTITY.emailSupport}</code>,{" "}
+          <code>{LEGAL_ENTITY.emailSecondary}</code>), we store your email address, category,
+          subject, message, optional domain/scan references, IP address, and user agent in
+          PostgreSQL (<code>support_tickets</code>) and dispatch an automated receipt via Resend,
+          protected by short-lived Redis rate limits (Art. 6(1)(b) &amp; (f) GDPR). Tickets are
+          erased once no longer required unless statutory retention rules (<code>§ 147 AO</code>,{" "}
+          <code>§ 257 HGB</code>) apply.
+        </p>
+        <p>
+          <strong>Mailbox Hosting &amp; Third-Country Transfer (Purelymail):</strong> Inbound and
+          outbound mailbox hosting and routing for <code>{LEGAL_ENTITY.emailPrimary}</code>,{" "}
+          <code>{LEGAL_ENTITY.emailSupport}</code>, and <code>{LEGAL_ENTITY.emailSecondary}</code>{" "}
+          (including internal ticket alerts) are operated via <strong>Purelymail</strong>{" "}
+          (Purelymail LLC, USA). Purelymail LLC is not certified under the EU-U.S. Data Privacy
+          Framework and processes email in the United States without an EU Commission adequacy
+          decision or Standard Contractual Clauses (possible risks include access by US authorities
+          for oversight/surveillance without equivalent EU judicial remedies). For user-initiated
+          contractual or pre-contractual inquiries, this transfer relies on{" "}
+          <strong>Art. 49(1)(b) GDPR</strong> (necessary for contract performance or
+          pre-contractual steps), or on your express, informed consent via the mandatory checkbox
+          when submitting the support form (<strong>Art. 49(1)(a) GDPR</strong>; revocable anytime
+          for the future under Art. 7(3) GDPR). If you prefer to avoid email transmission for
+          sensitive inquiries, you may contact us by postal mail at the address in our{" "}
+          <Link href="/legal-notice">Legal Notice</Link>.
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2>8. Your GDPR Rights &amp; Supervisory Authority</h2>
         <p>
           You have the right to access (Art. 15), rectification (Art. 16), erasure (Art. 17),
           restriction (Art. 18), data portability (Art. 20), objection (Art. 21), withdrawal of
@@ -500,8 +593,8 @@ export function TermsDe() {
           Parsory stellt eine automatisierte Diagnose-Plattform für das Agentic Web bereit, die
           öffentlich erreichbare Webseiten hinsichtlich Maschinenlesbarkeit, SSR-Retention,
           AI-Crawler-Richtlinien, semantischer DOM-Struktur, Schema.org-Entitäten sowie
-          generierbarer Fix-Packs (<code>llms.txt</code>, JSON-LD, <code>robots.txt</code>-Patches,
-          AI-IDE-Prompts) analysiert.
+          generierbarer Headless Transformation Kits (<code>llms.txt</code>, JSON-LD,{" "}
+          <code>robots.txt</code>-Patches, Middleware-/MCP-Artefakte und AI-IDE-Prompts) analysiert.
         </p>
       </section>
 
@@ -514,7 +607,8 @@ export function TermsDe() {
             Erst-Scan erforderlich).
           </li>
           <li>
-            <strong>Headless Kit Pass (8,99 € Einmalzahlung):</strong> Schaltet <strong>3 Deep-Scan-Credits</strong>{" "}
+            <strong>Headless Kit Pass (8,99 € Einmalzahlung):</strong> Schaltet{" "}
+            <strong>3 Report-Freischaltungen (Credits)</strong>{" "}
             auf Ihrem Konto frei. Jeder Credit schaltet einen vollständigen Diagnosebericht samt
             host-agnostischem 10-Datei Headless Transformation Kit ZIP (<code>llms.txt</code>,{" "}
             <code>llms-full.txt</code>, <code>well-known-mcp-server-card.json</code>,{" "}
@@ -599,8 +693,8 @@ export function TermsDe() {
         </p>
         <p>
           <strong>Prüfpflicht für generierte Dateien:</strong> Alle durch Parsory erzeugten
-          Fix-Pack-Artefakte (insbesondere <code>llms.txt</code>, <code>schema-org.jsonld</code>,{" "}
-          <code>robots-ai-patch.txt</code>, <code>AI_IDE_FIX_PROMPT.md</code> sowie künftige
+          Headless-Kit-Artefakte (insbesondere <code>llms.txt</code>, <code>schema-org.jsonld</code>,{" "}
+          <code>robots-ai-patch.txt</code>, <code>AI_IDE_FIX_PROMPT.md</code> sowie
           Middleware-/MCP-Dateien) werden mit kryptografischen SHA-256-Prüfsummen (
           <code>MANIFEST.sha256</code>) bereitgestellt. Sie dienen als technische
           Implementierungsvorlagen und sind vor dem Einsatz in produktiven Kundenumgebungen
@@ -679,8 +773,8 @@ export function TermsEn() {
         <p>
           Parsory provides an automated Agentic Web &amp; sensory readiness diagnostic platform
           measuring SSR retention, AI crawler rules, semantic DOM structure, Schema.org entities,
-          and generating actionable Fix-Packs (<code>llms.txt</code>, JSON-LD,{" "}
-          <code>robots.txt</code> patches, AI-IDE repair prompts).
+          and generating actionable Headless Transformation Kits (<code>llms.txt</code>, JSON-LD,{" "}
+          <code>robots.txt</code> patches, middleware/MCP artifacts, and AI-IDE repair prompts).
         </p>
       </section>
 
@@ -693,7 +787,7 @@ export function TermsEn() {
           </li>
           <li>
             <strong>Headless Kit Pass (8.99 € one-time payment):</strong> Grants{" "}
-            <strong>3 deep-scan credits</strong> on your account to unlock full diagnostic reports,
+            <strong>3 report unlocks (credits)</strong> on your account to unlock full diagnostic reports,
             remediation prompts, and 10-file host-agnostic Headless Transformation Kit ZIP downloads.
             One-time purchase; no recurring subscription.
           </li>
@@ -746,9 +840,10 @@ export function TermsEn() {
           subsequent performance (<em>Nacherfüllung</em>).
         </p>
         <p>
-          <strong>Review Duty for Generated Artifacts:</strong> Generated Fix-Pack files (
-          <code>llms.txt</code>, <code>schema-org.jsonld</code>, <code>robots-ai-patch.txt</code>,{" "}
-          <code>AI_IDE_FIX_PROMPT.md</code>, verified via <code>MANIFEST.sha256</code>) are
+          <strong>Review Duty for Generated Artifacts:</strong> Generated Headless Transformation Kit
+          files (<code>llms.txt</code>, <code>schema-org.jsonld</code>, <code>robots-ai-patch.txt</code>,{" "}
+          <code>AI_IDE_FIX_PROMPT.md</code>, middleware/MCP starters, verified via{" "}
+          <code>MANIFEST.sha256</code>) are
           engineering templates and must be reviewed by the customer in staging before production
           deployment.
         </p>
@@ -853,8 +948,8 @@ export function WithdrawalDe() {
         <h2>Vorzeitiges Erlöschen des Widerrufsrechts (§ 356 Abs. 4 &amp; Abs. 5 BGB)</h2>
         <p>
           Bei einem Vertrag über die Bereitstellung nicht auf einem körperlichen Datenträger
-          befindlicher digitaler Inhalte (z. B. sofortige Freischaltung von Deep-Audit-Pass-Credits,
-          Fix-Pack-ZIP-Archiven, <code>llms.txt</code>- und JSON-LD-Dateien) erlischt das
+          befindlicher digitaler Inhalte (z. B. sofortige Freischaltung von
+          Headless-Kit-Pass-Credits, Headless-Transformation-Kit-ZIP-Archiven, <code>llms.txt</code>- und JSON-LD-Dateien) erlischt das
           Widerrufsrecht vorzeitig gemäß <strong>§ 356 Abs. 5 BGB</strong>, wenn wir mit der
           Vertragserfüllung begonnen haben, nachdem Sie ausdrücklich zugestimmt haben, dass wir mit
           der Vertragserfüllung vor Ablauf der Widerrufsfrist beginnen, und Ihre Kenntnis davon
@@ -937,8 +1032,9 @@ export function WithdrawalEn() {
       <section className="space-y-3 rounded-xl border border-[#FF8A3D]/25 bg-[#FF8A3D]/[0.04] p-5">
         <h2>Premature Expiry for Immediate Digital Execution (§ 356(4) &amp; (5) BGB)</h2>
         <p>
-          For contracts supplying digital content not on a tangible medium (such as instant Deep
-          Audit Pass credits, Fix-Pack ZIP downloads, and generated <code>llms.txt</code> / JSON-LD
+          For contracts supplying digital content not on a tangible medium (such as instant Headless
+          Kit Pass unlocks, Headless Transformation Kit ZIP downloads, and generated{" "}
+          <code>llms.txt</code> / JSON-LD
           files), the right of withdrawal expires prematurely pursuant to{" "}
           <strong>§ 356 Abs. 5 BGB</strong> once we begin execution after you have expressly
           consented to immediate performance before expiry of the withdrawal period and acknowledged

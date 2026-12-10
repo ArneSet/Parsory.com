@@ -24,7 +24,7 @@ export async function GET(
     if (!user) {
       return NextResponse.json(
         {
-          error: "Authentication required to download the Fix-Pack ZIP.",
+          error: "Authentication required to download the Headless Transformation Kit ZIP.",
           code: "AUTH_REQUIRED",
         },
         { status: 401 },
@@ -39,7 +39,7 @@ export async function GET(
     if (!rate.allowed) {
       return NextResponse.json(
         {
-          error: "Too many Fix-Pack downloads. Please wait a few minutes.",
+          error: "Too many Headless Kit downloads. Please wait a few minutes.",
           retryAfterSeconds: rate.retryAfterSeconds,
         },
         {
@@ -104,12 +104,13 @@ export async function GET(
         "Content-Disposition": `attachment; filename="${filename}"`,
         "Cache-Control": "private, no-store",
         "Content-Length": String(buffer.byteLength),
+        "X-Parsory-Unlocked-Scan-Id": entitlement.unlockedScanId ?? row.id,
       },
     });
   } catch (err) {
     console.error("[api/scan/[id]/fix-pack GET] Error:", err);
     return NextResponse.json(
-      { error: "Failed to build Fix-Pack ZIP archive." },
+      { error: "Failed to build Headless Transformation Kit ZIP archive." },
       { status: 500 },
     );
   }

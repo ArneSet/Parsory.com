@@ -11,7 +11,7 @@ const DELIVERABLES = [
   { label: "Agent readability score", Icon: Gauge },
   { label: "DOM structure map", Icon: FolderTree },
   { label: "Generated llms.txt", Icon: FileCode2 },
-  { label: "Fix-Pack ZIP", Icon: PackageCheck },
+  { label: "Headless Kit ZIP", Icon: PackageCheck },
 ] as const;
 
 /** Empty public report: a command prompt that launches the first scan of the domain. */

@@ -94,10 +94,7 @@ export async function POST(request: Request) {
     console.error("[auth/request-otp] Error:", err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error
-            ? err.message
-            : "Unable to send verification code right now.",
+        error: "Unable to send verification code right now. Please try again shortly.",
       },
       { status: 500 },
     );

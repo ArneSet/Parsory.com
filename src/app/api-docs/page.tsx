@@ -312,12 +312,20 @@ const { scanId, reportUrl } = await res.json();`,
 }`;
 
   const getScan = [
-    { id: "curl", label: "cURL", language: "shell" as const, code: `curl ${base}/api/scan/${SCAN_ID}` },
+    {
+      id: "curl",
+      label: "cURL",
+      language: "shell" as const,
+      code: `curl -H "Authorization: Bearer $PARSORY_API_KEY" \\
+  ${base}/api/scan/${SCAN_ID}`,
+    },
     {
       id: "ts",
       label: "TypeScript",
       language: "typescript" as const,
-      code: `const res = await fetch(\`${base}/api/scan/\${scanId}\`);
+      code: `const res = await fetch(\`${base}/api/scan/\${scanId}\`, {
+  headers: { Authorization: \`Bearer \${process.env.PARSORY_API_KEY}\` },
+});
 const { scan } = await res.json();
 console.log(scan.status, scan.agentReadabilityScore);`,
     },
@@ -470,12 +478,14 @@ SCAN_ID=$(curl -sS -X POST ${base}/api/v1/scan \\
   -d '{"url": "https://example.com"}' | jq -r '.scanId')
 
 for _ in $(seq 1 40); do
-  STATUS=$(curl -sS "${base}/api/scan/$SCAN_ID" | jq -r '.scan.status')
+  STATUS=$(curl -sS -H "Authorization: Bearer $PARSORY_API_KEY" \\
+    "${base}/api/scan/$SCAN_ID" | jq -r '.scan.status')
   if [ "$STATUS" = "completed" ] || [ "$STATUS" = "failed" ]; then break; fi
   sleep 3
 done
 
-SCORE=$(curl -sS "${base}/api/scan/$SCAN_ID" \\
+SCORE=$(curl -sS -H "Authorization: Bearer $PARSORY_API_KEY" \\
+  "${base}/api/scan/$SCAN_ID" \\
   | jq -r '.scan.agentReadabilityScore // 0')
 echo "Agent Readability: $SCORE/100"
 if [ "$SCORE" -lt 85 ]; then
@@ -604,8 +614,12 @@ fi`;
                 </p>
                 <CodeBlock label="Header" language="plain" code="Authorization: Bearer prs_live_your_api_key" />
                 <p>
-                  Reading results needs no key for public scans. Private scans are visible only to their owner&apos;s
-                  signed-in session, and the Headless Kit download always requires that session.
+                  Both <InlineCode>GET /api/scan/{"{id}"}</InlineCode> and{" "}
+                  <InlineCode>GET /api/scan/{"{id}"}/stream</InlineCode> accept{" "}
+                  <InlineCode>Authorization: Bearer prs_live_…</InlineCode> as well as a browser session cookie.
+                  Unauthenticated requests to public scans return the Free teaser payload; send your Bearer key (or sign
+                  in) for private scans and the full unredacted Pro payload. The ZIP download (
+                  <InlineCode>/fix-pack</InlineCode>) requires a signed-in browser session.
                 </p>
               </DocSection>
 
@@ -630,8 +644,10 @@ fi`;
 
               <DocSection id="get-scan" eyebrow={<Endpoint method="GET" path="/api/scan/{id}" />} title="Fetch the typed result">
                 <p>
-                  Returns the full scan: scores, the 10 deterministic checks, DOM structure map, entities, machine-readable
-                  JSON and the generated <InlineCode>llms.txt</InlineCode>. Poll every few seconds until{" "}
+                  Returns the typed scan payload: scores, the 10 deterministic checks, DOM structure map, entities,
+                  machine-readable JSON and generated <InlineCode>llms.txt</InlineCode>. Include your{" "}
+                  <InlineCode>Authorization: Bearer</InlineCode> header for private scans and full unredacted Pro
+                  artifacts (unauthenticated calls to public scans return the Free teaser). Poll every few seconds until{" "}
                   <InlineCode>status</InlineCode> is <InlineCode>completed</InlineCode> or <InlineCode>failed</InlineCode>.
                 </p>
                 <CodeSwitcher caption="Request" variants={getScan} />

@@ -15,6 +15,13 @@
       "when": 1796231303067,
       "tag": "0001_commercial_billing_and_compliance",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796838526436,
+      "tag": "0002_automated_support_tickets",
+      "breakpoints": true
     }
   ]
 }

@@ -5,6 +5,7 @@ import { AccessGateModal } from "@/components/access/AccessGateModal";
 import { AuthModal } from "@/components/layout/AuthModal";
 import { Footer } from "@/components/layout/Footer";
 import { TopNavbar } from "@/components/layout/TopNavbar";
+import { SupportLauncher } from "@/components/support/SupportLauncher";
 import { LEGAL_ENTITY } from "@/config/legal";
 import { AccessGateProvider } from "@/hooks/useAccessGate";
 import { AuthModalProvider } from "@/hooks/useAuthModal";
@@ -226,6 +227,7 @@ export default async function RootLayout({
             <Footer />
             <AuthModal />
             <AccessGateModal />
+            <SupportLauncher />
           </AuthModalProvider>
         </AccessGateProvider>
       </body>

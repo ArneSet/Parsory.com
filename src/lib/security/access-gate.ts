@@ -14,6 +14,8 @@ const READ_ONLY_EXEMPT_PATHS = new Set<string>([
   "/roadmap",
   "/status",
   "/api-docs",
+  "/support",
+  "/help",
   "/api/health",
   "/access",
   "/robots.txt",

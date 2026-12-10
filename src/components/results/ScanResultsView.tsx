@@ -96,7 +96,8 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
     scanId: initialScan.id,
     initialScan,
   });
-  const scan = liveScan ?? initialScan;
+  const [refreshedScan, setRefreshedScan] = useState<ScanResult | null>(null);
+  const scan = refreshedScan ?? liveScan ?? initialScan;
 
   // Cached / server-rendered reports show exact scores on first paint; only a
   // report revealed live in this session counts up (snappy, 0.45s).
@@ -116,11 +117,58 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
     weekly: ReadonlySet<string>;
     all: ReadonlySet<string>;
   } | null>(null);
-  const [showMonitorSaved, setShowMonitorSaved] = useState(false);
+  const [showMonitorSaved, setShowMonitorSaved] = useState<"weekly" | "manual" | null>(null);
   const [downloadingFixPack, setDownloadingFixPack] = useState(false);
+  const [unlockingWithCredit, setUnlockingWithCredit] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [showUpgradePrompt, setShowUpgradePrompt] = useState(false);
   const [checkoutTier, setCheckoutTier] = useState<PaidTier | null>(null);
+
+  const reloadScanSnapshot = async (targetScanId: string): Promise<ScanResult | null> => {
+    try {
+      const res = await fetch(`/api/scan/${encodeURIComponent(targetScanId)}`, {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      if (!res.ok) return null;
+      const data = (await res.json()) as { scan?: ScanResult };
+      if (data.scan) {
+        setRefreshedScan(data.scan);
+        return data.scan;
+      }
+    } catch {
+      // Non-fatal
+    }
+    return null;
+  };
+
+  // Poll briefly after Stripe Checkout return so webhook unlock settles without requiring F5
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("checkout") !== "success") return;
+    if (scan.reportAccess?.unlocked ?? Boolean(scan.deepUnlocked)) return;
+
+    let active = true;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    for (const delayMs of [1200, 2800, 5000]) {
+      timers.push(
+        setTimeout(() => {
+          if (!active) return;
+          void refreshUser();
+          void reloadScanSnapshot(scan.id).then((fresh) => {
+            if (active && fresh?.reportAccess?.unlocked) {
+              router.refresh();
+            }
+          });
+        }, delayMs),
+      );
+    }
+    return () => {
+      active = false;
+      timers.forEach((t) => clearTimeout(t));
+    };
+  }, [scan.id, scan.deepUnlocked, scan.reportAccess?.unlocked, refreshUser, router]);
 
   useEffect(
     () => () => {
@@ -193,6 +241,12 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
     if (result.ok) {
       setShowUpgradePrompt(false);
       void refreshUser();
+      if (result.unlockedScanId && result.unlockedScanId !== scan.id) {
+        router.replace(`/scan/${result.unlockedScanId}`);
+      } else {
+        await reloadScanSnapshot(scan.id);
+        router.refresh();
+      }
       return;
     }
     if (result.status === 401) {
@@ -209,6 +263,53 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
       return;
     }
     setActionError(result.error);
+  };
+
+  const spendExistingCreditToUnlock = async () => {
+    if (unlockingWithCredit) return;
+    setActionError(null);
+    setUnlockingWithCredit(true);
+    try {
+      const res = await fetch("/api/billing/unlock-scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ scanId: scan.id }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        unlocked?: boolean;
+        unlockedScanId?: string;
+        error?: string;
+      };
+      if (res.status === 402) {
+        setCheckoutTier("audit_pass");
+        return;
+      }
+      if (!res.ok || !data.unlocked) {
+        throw new Error(data.error || "Unable to unlock this report right now.");
+      }
+      setShowUpgradePrompt(false);
+      void refreshUser();
+      if (data.unlockedScanId && data.unlockedScanId !== scan.id) {
+        router.replace(`/scan/${data.unlockedScanId}`);
+      } else {
+        await reloadScanSnapshot(scan.id);
+        router.refresh();
+      }
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Could not unlock report.");
+    } finally {
+      setUnlockingWithCredit(false);
+    }
+  };
+
+  const handleUnlockRequest = (tier: PaidTier) => {
+    // Pass holders with remaining unlocks spend 1 existing credit directly instead of paying again.
+    if (tier === "audit_pass" && user && (user.plan === "pro" || (user.auditPassCredits ?? 0) > 0)) {
+      void spendExistingCreditToUnlock();
+      return;
+    }
+    setCheckoutTier(tier);
   };
 
   const handleDownloadFixPack = () => {
@@ -248,12 +349,28 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
         });
         return;
       }
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        project?: { scanFrequency?: "manual" | "weekly" };
+      };
       if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(data.error || "Failed to save the domain.");
       }
-      setSavedMonitorFor(forUserId);
-      setShowMonitorSaved(true);
+      const savedFreq = data.project?.scanFrequency === "weekly" ? "weekly" : "manual";
+      if (savedFreq === "weekly") {
+        setSavedMonitorFor(forUserId);
+      } else {
+        setMonitorLookup((prev) => {
+          const all = new Set(prev?.all ?? []);
+          all.add(scan.normalizedDomain);
+          return {
+            userId: forUserId,
+            weekly: new Set(prev?.weekly ?? []),
+            all,
+          };
+        });
+      }
+      setShowMonitorSaved(savedFreq);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Could not monitor this domain.");
     } finally {
@@ -376,7 +493,7 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
       machineOutputJson={output}
       generatedLlmsTxt={scan.generatedLlmsTxt}
       reportAccess={scan.reportAccess}
-      onUnlock={(tier) => setCheckoutTier(tier)}
+      onUnlock={handleUnlockRequest}
     />
   );
   const crawlerPolicy = policies.length > 0 ? <CrawlerPolicyMatrix policies={policies} /> : null;
@@ -403,7 +520,7 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
       isPro={isPro}
       resolving={authLoading}
       downloadingKit={downloadingFixPack}
-      onUnlock={(tier) => setCheckoutTier(tier)}
+      onUnlock={handleUnlockRequest}
       onDownloadKit={handleDownloadFixPack}
       onRescan={() => void handleRescan()}
       rescanning={rescanning}
@@ -499,12 +616,14 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
           </Notice>
         )}
 
-        {showMonitorSaved && monitored && (
-          <Notice tone="neutral" onDismiss={() => setShowMonitorSaved(false)}>
+        {showMonitorSaved && (
+          <Notice tone="neutral" onDismiss={() => setShowMonitorSaved(null)}>
             <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="inline-flex items-center gap-2">
                 <Check aria-hidden="true" className="h-3.5 w-3.5 text-[#34D399]" strokeWidth={2.5} />
-                {scan.normalizedDomain} is now rescanned weekly.
+                {showMonitorSaved === "weekly"
+                  ? `${scan.normalizedDomain} is now rescanned weekly.`
+                  : `${scan.normalizedDomain} saved to your dashboard (manual scans — upgrade to Pro Continuous for automated weekly drift rescans).`}
               </span>
               <Link
                 href="/dashboard?tab=projects"
@@ -579,7 +698,7 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
               <AuditBreakdown
                 checks={scan.checks}
                 freePreviewFixId={scan.reportAccess?.freePreviewFixId ?? null}
-                onUnlock={(tier) => setCheckoutTier(tier)}
+                onUnlock={handleUnlockRequest}
               />
               {badge}
             </>
@@ -593,7 +712,7 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
                 categories={LENS_CHECK_CATEGORIES.dom}
                 title="Semantics & rendering checks"
                 freePreviewFixId={scan.reportAccess?.freePreviewFixId ?? null}
-                onUnlock={(tier) => setCheckoutTier(tier)}
+                onUnlock={handleUnlockRequest}
                 className="lg:col-span-5"
               />
             </div>

@@ -233,9 +233,17 @@ export function DashboardWorkspace({ user, publicOrigin }: { user: UserProfile; 
   const [showCheckoutSuccess, setShowCheckoutSuccess] = useState(checkoutParam === "success");
 
   useEffect(() => {
-    if (checkoutParam === "success") {
-      void refreshUser();
-    }
+    if (checkoutParam !== "success") return;
+    void refreshUser();
+    // Re-poll briefly so Stripe webhooks arriving 1–4s after redirect settle without F5
+    const timers = [1500, 3500].map((delayMs) =>
+      setTimeout(() => {
+        void refreshUser();
+      }, delayMs),
+    );
+    return () => {
+      timers.forEach((t) => clearTimeout(t));
+    };
   }, [checkoutParam, refreshUser]);
 
   const applyData = useCallback((data: WorkspaceData) => {
@@ -279,8 +287,19 @@ export function DashboardWorkspace({ user, publicOrigin }: { user: UserProfile; 
         credentials: "same-origin",
         body: JSON.stringify({ url, scanFrequency: "weekly", alertEmailEnabled: true }),
       });
-      const data = (await res.json().catch(() => ({}))) as { project?: ProjectSummary; error?: string };
+      const data = (await res.json().catch(() => ({}))) as {
+        project?: ProjectSummary;
+        error?: string;
+        code?: string;
+      };
       if (res.status === 402) {
+        if (isPro || data.code === "PLAN_LIMIT_REACHED") {
+          setError(
+            data.error ||
+              "Your Pro Continuous plan covers up to 5 monitored domains. Remove an existing domain or request custom agency capacity via /support.",
+          );
+          return false;
+        }
         setError(data.error || "Upgrade to Pro Continuous to monitor up to 5 domains.");
         setCheckoutTier("pro_monthly");
         return false;

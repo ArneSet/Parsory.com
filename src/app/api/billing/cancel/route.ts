@@ -92,13 +92,17 @@ export async function POST(request: Request) {
           }
         }
 
+        const cancellableStatuses = new Set(["active", "trialing", "past_due"]);
+
         if (!targetSubId && matchedUser?.stripeCustomerId) {
           const subs = await stripe.subscriptions.list({
             customer: matchedUser.stripeCustomerId,
-            status: "active",
-            limit: 1,
+            status: "all",
+            limit: 5,
           });
-          targetSubId = subs.data[0]?.id ?? null;
+          targetSubId =
+            subs.data.find((sub) => cancellableStatuses.has(sub.status))?.id ??
+            null;
         }
 
         if (!targetSubId) {
@@ -106,11 +110,14 @@ export async function POST(request: Request) {
           for (const cust of customers.data) {
             const subs = await stripe.subscriptions.list({
               customer: cust.id,
-              status: "active",
-              limit: 1,
+              status: "all",
+              limit: 5,
             });
-            if (subs.data[0]) {
-              targetSubId = subs.data[0].id;
+            const match = subs.data.find((sub) =>
+              cancellableStatuses.has(sub.status),
+            );
+            if (match) {
+              targetSubId = match.id;
               break;
             }
           }

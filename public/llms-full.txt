@@ -48,3 +48,4 @@ All prices are final EUR prices pursuant to German Small Business Regulation (`�
 - AGB / Terms of Service: https://parsory.com/agb
 - Widerrufsbelehrung / Right of Withdrawal (`§§ 312g, 355, 356 Abs. 4/5 BGB`): https://parsory.com/widerruf
 - Verträge hier kündigen / Cancel Subscription (`§ 312k BGB`): https://parsory.com/kuendigen
+- Support & Self-Service Center (`service@parsory.com` / `support@parsory.com`): https://parsory.com/support

@@ -7,7 +7,6 @@ import { GatedLink } from "@/components/access/GatedLink";
 import { PreCheckoutModal } from "@/components/billing/PreCheckoutModal";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui/buttons";
 import { EYEBROW_CLASS } from "@/components/ui/panel";
-import { LEGAL_ENTITY } from "@/config/legal";
 import { useAccessGate } from "@/hooks/useAccessGate";
 import { useAuthModal } from "@/hooks/useAuthModal";
 import {
@@ -501,13 +500,13 @@ export function PricingSection({ checkoutStatus }: { checkoutStatus?: string | n
                 Client portfolios, team API keys, and multi-brand groups. Custom B2B plans on request.
               </p>
             </div>
-            <a
-              href={`mailto:${LEGAL_ENTITY.emailPrimary}?subject=${encodeURIComponent("Parsory agency capacity (25+ domains)")}`}
-              className={cn(SECONDARY_BUTTON, "h-11 shrink-0 px-4 font-mono text-[13px]")}
+            <Link
+              href="/support?topic=agency-custom-b2b&escalate=1#ticket-escalation"
+              className={cn(SECONDARY_BUTTON, "h-11 shrink-0 px-4 text-[13px]")}
             >
-              {LEGAL_ENTITY.emailPrimary}
+              Request custom B2B plan
               <ArrowRight aria-hidden="true" className="h-4 w-4" />
-            </a>
+            </Link>
           </div>
 
           <div className="flex flex-col justify-between gap-3 border-t border-white/[0.07] bg-[#0B0B12] px-5 py-4 text-xs leading-relaxed sm:px-6 md:flex-row md:items-center md:gap-8">
