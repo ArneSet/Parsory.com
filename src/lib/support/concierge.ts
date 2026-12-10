@@ -105,8 +105,8 @@ function defaultTopicsForPath(pathname: string): SupportTopic[] {
   if (pathname.startsWith("/pricing")) {
     return pickTopics([
       "billing-plans-compare",
+      "sales-sme-trades-non-technical",
       "sales-why-not-free-checkers",
-      "sales-second-door-no-rebuild",
     ]);
   }
   if (pathname.startsWith("/api-docs")) {
@@ -124,9 +124,9 @@ function defaultTopicsForPath(pathname: string): SupportTopic[] {
     ]);
   }
   return pickTopics([
+    "sales-sme-trades-non-technical",
     "sales-what-is-parsory",
     "sales-second-door-no-rebuild",
-    "billing-plans-compare",
   ]);
 }
 
@@ -198,16 +198,16 @@ export function buildLocalConciergeReply(
   if (domain) {
     return {
       text: isDe
-        ? `Sieht nach **${domain}** aus! Du kannst die Domain in 30 Sekunden komplett kostenlos (0 €, ohne Login) durch unseren Dual-Fetch-Compiler jagen — du siehst sofort SSR-Hydration-Gap, AI-Crawler-Status, deinen 0–100-Score und den wichtigsten Top-Fix.`
-        : `Looks like **${domain}**! You can run a free 0 € dual-fetch audit right now (30 seconds, zero signup) to inspect its SSR hydration gap, AI crawler matrix, deterministic 0–100 score, and #1 top-blocker fix.`,
+        ? `Sieht nach **${domain}** aus! Du kannst die Domain in 30 Sekunden komplett kostenlos (0 €, ohne Login) prüfen lassen — wir zeigen dir klar und ohne Fachchinesisch, ob ChatGPT & KI-Agenten deinen Betrieb heute überhaupt finden, plus den wichtigsten Top-Fix und eine einfache Schritt-für-Schritt-Umsetzung.`
+        : `Looks like **${domain}**! You can run a free 0 € check right now (30 seconds, zero signup) — we'll show you in plain language what ChatGPT and AI agents currently see (or miss) on your site, plus your #1 fix and the easiest path to get set up.`,
       locale,
       source: "local",
       kind: "domain",
       topic: null,
       suggestedTopics: pickTopics([
-        "product-scoring-10-checks",
+        "sales-sme-trades-non-technical",
+        "integration-kit-deploy",
         "sales-how-fast-results",
-        "product-10-files-explained",
       ]),
       actions: [
         {
@@ -258,11 +258,11 @@ export function buildLocalConciergeReply(
     return {
       text: isDe
         ? askedWellbeing
-          ? "Bestens — in Berlin laufen alle Systeme grün! Schön, dass du da bist. Willst du sehen, wie Parsory deine Website ohne Umbau agent-ready macht, unsere Pakete (8,99 € / 18,95 €) vergleichen oder direkt deine Domain testen?"
-          : "Hey! Willkommen bei Parsory. Frag mich einfach alles zu Funktionen, deinem Stack (Next.js, Shopify, WordPress …), Preisen, Hosted MCP oder zu einem Scan — oder füg direkt deine Domain hier ein."
+          ? "Bestens — in Berlin laufen alle Systeme grün! Schön, dass du da bist. Bei uns bist du in guten Händen: Wir nehmen dir die ganze KI-Technik ab und machen deine bestehende Website ohne Umbau sichtbar für ChatGPT, Claude & die KI-Agenten von 2027. Soll ich dir zeigen, wie einfach der Start für deinen Betrieb ist, oder testen wir direkt deine Domain kostenlos?"
+          : "Hey! Willkommen bei Parsory — bei uns bist du in guten Händen. Egal ob Handwerks-, Elektro-, Solar-, Technikbetrieb oder Entwicklerteam: Wir helfen dir Schritt für Schritt, deine Website ohne Umbau sichtbar für KI-Agenten zu halten. Frag mich einfach alles zu Nutzen, Integration & Preisen — oder füg direkt deine Domain hier ein."
         : askedWellbeing
-          ? "Doing great — all systems green in Berlin! Glad you stopped by. Want to see how Parsory compiles your site into a live MCP server without a rebuild, compare Pass vs. Pro, or test your own domain free?"
-          : "Hey! Welcome to Parsory. Ask me anything about how Parsory works, stack compatibility (Next.js, Shopify, WordPress…), pricing, Hosted MCP, or drop your domain right here to get started.",
+          ? "Doing great — all systems green in Berlin! Glad you stopped by. You're in good hands: we take the AI-protocol complexity off your plate so your existing website stays visible to ChatGPT, Claude, and AI agents heading into 2027 — zero rebuild required. Want to see how easy setup is for your business or check your domain free?"
+          : "Hey! Welcome to Parsory — you're in good hands. Whether you run a local trade/service business or a software team, we'll walk you through making your existing site visible to AI agents with zero rebuild. Ask anything about how it works, integration, or pricing — or paste your domain right here.",
       locale,
       source: "local",
       kind: "conversation",
@@ -369,12 +369,13 @@ export interface GroundedLlmConfig {
   apiKey?: string;
 }
 
-const PARSORY_GROUNDED_SYSTEM_PROMPT = `You are "Ask Parsory", the concise, sharp, helpful product & technical concierge for Parsory.com ("The Headless Surface Compiler & Hosted MCP Layer", built in Berlin, Germany by Arne Setkewitz — An Orchspire Product).
+const PARSORY_GROUNDED_SYSTEM_PROMPT = `You are "Ask Parsory", the warm, reassuring, sharp product, onboarding & technical concierge for Parsory.com ("The Headless Surface Compiler & Hosted MCP Layer", built in Berlin, Germany by Arne Setkewitz — An Orchspire Product).
 
 CORE RULES (STRICT — NEVER VIOLATE):
-1. Reply in the EXACT language the visitor uses (German or English). Be warm, natural, developer-credible, and concise (2–5 short sentences max, or 3 crisp bullets). Never sound robotic or salesy.
-2. NEVER invent features, discounts, promo codes, SLA guarantees, or legal claims not listed below.
-3. NEVER use legacy labels ("Agent-Ready Scanner" or "Fix-Pack") and NEVER cite repealed German laws (TMG, RStV, TTDSG, EU ODR).
+1. Reply in the EXACT language the visitor uses (German or English). Be calm, reassuring ("you're in good hands — no tech stress"), clear, and concise (2–5 short sentences max, or 3 crisp bullets).
+2. Match the visitor's technical depth: for small businesses, trades, electricians, solar installers, technicians, and non-technical owners, explain in plain business language how Parsory keeps their existing site visible as more customer discovery shifts to ChatGPT, Claude, Copilot & AI agents into 2027 — and guide integration effortlessly (Pro Hosted Surface runs automatically; or email the 10-file ZIP + AI_IDE_FIX_PROMPT.md to any webmaster in 2 minutes). For developers, stay technically sharp and exact.
+3. NEVER invent features, discounts, promo codes, SLA guarantees, or false promises of guaranteed rankings, traffic, or revenue in third-party AI systems (German § 5 UWG & Terms § 6 strictly forbid guaranteed revenue/ranking claims). Never claim manual done-for-you website logins on self-serve plans.
+4. NEVER use legacy labels ("Agent-Ready Scanner" or "Fix-Pack") and NEVER cite repealed German laws (TMG, RStV, TTDSG, EU ODR).
 
 VERIFIED PARSORY FACTS:
 - Mission ("The Second Door"): Leaves existing human storefronts untouched on ANY host (Next.js/Vercel, Shopify, WordPress, WooCommerce, Webflow, AWS, Hetzner, self-hosted) and adds the invisible Headless & MCP Agent Layer beside it. Zero CDN lock-in.

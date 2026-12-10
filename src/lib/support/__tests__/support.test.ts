@@ -28,6 +28,9 @@ describe("Automated Support Knowledge & Intent Engine", () => {
       ["Why Parsory instead of Cloudflare or free checkers?", "sales-why-not-free-checkers"],
       ["Wie schnell werde ich mit Parsory agent-ready?", "sales-how-fast-results"],
       ["Was macht Parsory eigentlich genau?", "sales-what-is-parsory"],
+      ["Ich bin Elektriker und hab keine Ahnung von Technik — hilft mir Parsory 2027 sichtbar zu bleiben?", "sales-sme-trades-non-technical"],
+      ["Solar Betrieb: bringt mir Parsory mehr Kunden und Sichtbarkeit bei ChatGPT?", "sales-sme-trades-non-technical"],
+      ["I run a local electrical business and I am not a developer", "sales-sme-trades-non-technical"],
       ["Wie wird der 0-100 Score mit den 10 Checks berechnet?", "product-scoring-10-checks"],
       ["Welche 10 Dateien sind im Headless Kit enthalten?", "product-10-files-explained"],
       ["Funktioniert Parsory mit Shopify oder WooCommerce?", "product-stack-compatibility"],
@@ -123,6 +126,7 @@ describe("Automated Support Knowledge & Intent Engine", () => {
       expect(combined).not.toMatch(/§\s*5\s*TMG/i);
       expect(combined).not.toMatch(/\bTTDSG\b/);
       expect(combined).not.toMatch(/ec\.europa\.eu\/consumers\/odr/i);
+      expect(combined).not.toMatch(/garantieren mehr umsatz|guaranteed revenue|guaranteed traffic/i);
     }
   });
 });

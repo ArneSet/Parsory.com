@@ -64,6 +64,13 @@ interface TopicGroup {
 
 const TOPIC_GROUPS: readonly TopicGroup[] = [
   {
+    id: "getting-started",
+    tab: "Getting Started",
+    title: "Product, Business & Onboarding",
+    scope: "Stay visible to AI agents without rebuilding — for trades, SMBs & developers.",
+    categories: ["other"],
+  },
+  {
     id: "billing",
     tab: "Billing",
     title: "Billing & Invoices",

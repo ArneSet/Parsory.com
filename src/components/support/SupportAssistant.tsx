@@ -74,11 +74,11 @@ const CATEGORY_LABEL: Readonly<Record<SupportTicketCategory, string>> = {
 
 /** Whisper-quiet starting points under the command bar; each answers in place. */
 const PROMPTS: ReadonlyArray<{ id: string; label: string }> = [
+  { id: "sales-sme-trades-non-technical", label: "For trades & small businesses" },
+  { id: "integration-kit-deploy", label: "How setup works (10-file Kit)" },
+  { id: "integration-hosted-mcp", label: "Connect Hosted MCP" },
   { id: "billing-invoices-vat", label: "Invoices & § 19 UStG" },
   { id: "cancel-subscription", label: "Cancel Pro (§ 312k)" },
-  { id: "scanner-failed-tls-waf", label: "Scan error (403 / TLS)" },
-  { id: "integration-kit-deploy", label: "Deploy 10-file Kit" },
-  { id: "integration-hosted-mcp", label: "Connect Hosted MCP" },
 ];
 
 const SEARCH_INPUT_ID = "support-search-input";

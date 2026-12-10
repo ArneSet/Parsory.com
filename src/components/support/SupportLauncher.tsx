@@ -75,15 +75,15 @@ function getRouteSupportContext(pathname: string): RouteContext {
   if (pathname.startsWith("/pricing")) {
     return {
       mode: "advisor",
-      subtitle: "Instant · Plans & MCP",
-      bubblePrompt: "Pass (8.99 €) or Pro (18.95 €/mo)?",
-      bubbleSublabel: "Which fits your stack · no CDN lock-in",
+      subtitle: "Instant · Plans & Setup",
+      bubblePrompt: "Not sure which plan fits your business?",
+      bubbleSublabel: "8.99 € once or 18.95 €/mo · no rebuild",
       introCopy:
-        "Pass is 8.99 € once for 3 kit unlocks. Pro is 18.95 € / month and hosts a live MCP server for up to 5 domains on any host. Ask which fits your setup.",
+        "We take the AI tech complexity off your plate: Headless Kit Pass (8.99 € once) gives you ready-to-deploy kits for 3 sites to install or email to your webmaster; Pro Continuous (18.95 € / month) hosts and monitors your live AI surface automatically for up to 5 domains. Ask which fits your business.",
       delayMs: 3000,
       starterIds: [
         "billing-plans-compare",
-        "sales-why-not-free-checkers",
+        "sales-sme-trades-non-technical",
         "sales-second-door-no-rebuild",
         "agency-custom-b2b",
       ],
@@ -98,17 +98,17 @@ function getRouteSupportContext(pathname: string): RouteContext {
   ) {
     return {
       mode: "advisor",
-      subtitle: "Instant · Score & Fixes",
-      bubblePrompt: "Want to lift this score?",
-      bubbleSublabel: "10-file kit or Hosted MCP · no rebuild",
+      subtitle: "Instant · Score & Integration",
+      bubblePrompt: "Need help fixing this score easily?",
+      bubbleSublabel: "Step-by-step · Webmaster-ready · No rebuild",
       introCopy:
-        "Every gap in this report can be closed without touching your frontend. Ask what the 10-file kit changes, why the SSR gap matters, or how Hosted MCP serves agents today.",
+        "Don't worry about the technical terms — your existing website stays untouched. Ask what this score means for your business visibility, how to hand the 10-file kit to your webmaster in 2 minutes, or how Pro keeps your live AI layer updated automatically.",
       delayMs: 3200,
       starterIds: [
-        "sales-how-fast-results",
-        "scanner-ssr-gap-score",
-        "product-10-files-explained",
+        "sales-sme-trades-non-technical",
+        "integration-kit-deploy",
         "integration-hosted-mcp",
+        "scanner-ssr-gap-score",
       ],
       allowAutoBubble: true,
     };
@@ -197,17 +197,17 @@ function getRouteSupportContext(pathname: string): RouteContext {
 
   return {
     mode: "advisor",
-    subtitle: "Instant · Product & MCP",
-    bubblePrompt: "How does Parsory work?",
-    bubbleSublabel: "No rebuild · Hosted MCP · 0 € scan",
+    subtitle: "Instant · Product & Setup",
+    bubblePrompt: "Will AI agents find your business?",
+    bubbleSublabel: "Stay visible in 2027 · No rebuild · 0 € check",
     introCopy:
-      "Parsory compiles your existing site into a live MCP server and headless agent surface — no rebuild, no DNS move. Ask about your stack or pricing, or paste a domain for a free 0 € scan.",
+      "You're in good hands — you don't need to rebuild your website or learn AI protocols. As more customers ask ChatGPT and AI agents for trades, specialists, and local businesses, Parsory keeps your site readable automatically. Ask how it works, how easy setup is, or paste your domain for a free 0 € check.",
     delayMs: 4200,
     starterIds: [
+      "sales-sme-trades-non-technical",
       "sales-what-is-parsory",
       "sales-second-door-no-rebuild",
-      "sales-why-not-free-checkers",
-      "billing-plans-compare",
+      "integration-kit-deploy",
     ],
     allowAutoBubble: true,
   };
