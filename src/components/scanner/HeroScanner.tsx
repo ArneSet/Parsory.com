@@ -31,7 +31,7 @@ const COMPILED_SIGNALS = [
 
 const FOCUS_LABEL_ID = "hero-scan-focus-label";
 
-export function HeroScanner() {
+export function HeroScanner({ initialUrl = "" }: { initialUrl?: string }) {
   const {
     url,
     setUrl,
@@ -42,7 +42,7 @@ export function HeroScanner() {
     streamEvent,
     error,
     launchScan,
-  } = useScanLauncher("full");
+  } = useScanLauncher("full", initialUrl);
   // The optical plane's horizon sits on the signals line: a floor under the
   // content instead of a rule through the command row.
   const horizonRef = useRef<HTMLParagraphElement>(null);

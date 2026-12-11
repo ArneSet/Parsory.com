@@ -67,11 +67,14 @@ export function ScanUrlForm({
           type="submit"
           disabled={isScanning}
           aria-busy={isScanning}
-          className={cn(PRIMARY_BUTTON, "h-12 shrink-0 px-5 text-[15px] disabled:cursor-progress sm:min-w-[9.5rem]")}
+          className={cn(
+            isScanning ? "parsory-scan-busy" : PRIMARY_BUTTON,
+            "h-12 shrink-0 px-3 text-[15px] sm:min-w-[9.5rem]",
+          )}
         >
           {isScanning ? (
             <>
-              <span aria-hidden="true" className="parsory-spinner h-4 w-4" />
+              <span aria-hidden="true" className="parsory-spinner size-[34px]" />
               <span>Scanning…</span>
             </>
           ) : (

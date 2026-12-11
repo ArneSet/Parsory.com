@@ -1,4 +1,5 @@
 import type { SupportTicketCategory } from "@/db/schema";
+import { GERMAN_ACTION_LABELS, GERMAN_ANSWERS } from "./knowledge-de";
 
 export interface SupportActionLink {
   label: string;
@@ -38,15 +39,15 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
   {
     id: "sales-what-is-parsory",
     category: "other",
-    title: "What is Parsory? The Headless Surface Compiler & Hosted MCP Layer",
+    title: "What Parsory does for your website",
     shortQuestion: "What exactly does Parsory do?",
     shortQuestionDe: "Was macht Parsory genau?",
     summary:
-      "Parsory is the effortless bridge between your existing website and the AI agents shaping customer discovery in 2026 and 2027 (ChatGPT, Claude, Copilot, Perplexity, voice assistants, and smart glasses). We turn your live site into a clean, callable MCP server and Headless Agent Surface without rebuilding your website or switching hosts.",
+      "Parsory shows what an AI assistant can read on your website. For example, shoppers might see a price that only appears after the page loads. The free scan shows you that gap. With Pro, Parsory can host a readable version alongside your existing site.",
     steps: [
-      "Perceive (Free 0 € Dual-Fetch Check): Shows in 30 seconds what AI agents actually see on your website vs. what stays invisible to them (hydration gaps, blocked crawlers, missing structured offers).",
-      "Compile (10-File Headless Kit, 8.99 € one-time for 3 unlocks): Generates ready-to-use, SHA-256 verified files (llms.txt, Schema.org JSON-LD, MCP Server Card, robots patch, middleware, and step-by-step AI_IDE_FIX_PROMPT.md) you can install yourself or simply email to your webmaster.",
-      "Serve & Monitor (Pro Continuous, 18.95 € / month for up to 5 domains): Parsory automatically hosts your live callable MCP Server (/api/surface/<domain>/mcp), keeps your AI manifests synced, and checks weekly for drift so you stay visible while focusing on your business.",
+      "Start with one public URL. The free report compares the original page response with the page after JavaScript runs. Look for an offer, a price or a contact link that matters to your customers.",
+      "Read the finding and its evidence. The free report includes the first complete fix, so you can try a change and check the same page again.",
+      "For work on your own site, unlock the ten-file kit and share it with your web partner. With Pro, you can have Parsory host a read-only agent endpoint for a monitored domain.",
     ],
     actions: [
       { label: "Run a Free 0 € Scan", href: "/", emphasis: "primary" },
@@ -80,6 +81,12 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
       "what does parsory do",
       "was macht parsory",
       "tell me about parsory",
+      "how does parsory work",
+      "how it works",
+      "explain it in simple terms",
+      "explain parsory",
+      "was genau macht ihr",
+      "einfach erklaert",
       "erzaehl mir von parsory",
       "all features",
       "alle funktionen",
@@ -89,23 +96,22 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
   {
     id: "sales-sme-trades-non-technical",
     category: "other",
-    title: "No developer required. How Parsory works for your business",
+    title: "Where to start as a business owner",
     shortQuestion: "I'm not a developer. Can I still use Parsory?",
     shortQuestionDe: "Ich bin kein Entwickler. Kann ich Parsory trotzdem nutzen?",
     summary:
-      "You don't need to be a developer, learn AI protocols, or rebuild your website. As more customers heading into 2027 ask ChatGPT, Claude, Copilot, and voice assistants for recommendations, Parsory turns your existing website into clear machine-readable signals so AI agents can find and understand your business instead of skipping to competitors.",
+      "Start with a page that earns you enquiries, such as a service page. Give Parsory its public address. You can see whether the service name, price if published, and contact path appear in the report. That gives you a specific brief for whoever looks after your site.",
     steps: [
-      "Stay visible as search shifts to AI agents: When customers ask an AI assistant for a reliable provider nearby, agents rely on structured machine signals. Parsory closes the technical blind spots that otherwise make strong businesses invisible.",
-      "Hands-off ongoing layer (Pro Continuous, 18.95 € / month for up to 5 domains): Add your domain once and Parsory automatically hosts your live AI agent surface (/api/surface/<domain>/mcp), keeps llms.txt and Server Card synced, and monitors weekly for changes. Zero website rebuild, cancel monthly anytime.",
-      "2-minute webmaster handoff (Headless Kit Pass, 8.99 € one-time for 3 unlocks): Prefer a one-time setup on your own host? Download the complete 10-file Headless Kit ZIP and forward it straight to your webmaster, agency, or IT partner. AI_IDE_FIX_PROMPT.md includes exact step-by-step instructions so nothing breaks.",
-      "See your starting point free (0 €, 30 seconds): Enter your website on the homepage right now to see what AI agents currently understand and what they miss about your business.",
+      "Open the free report and pick one important detail that the scan missed. The first complete fix is included.",
+      "If your web partner will make the changes, send them the unlocked kit and the report URL. They can test the changes on a preview site and repeat the scan after publishing.",
+      "If you prefer managed hosting, add the domain to your Pro dashboard. Parsory serves the agent endpoint from the latest completed public scan and offers weekly monitoring. Your team still owns the information on your website.",
     ],
-    note: "Honest engineering, zero hype: Parsory builds the verified technical foundation so AI assistants can accurately read your services, pricing, and contact paths. Third-party AI systems control their own recommendations, so we never promise guaranteed rankings or revenue.",
+    note: "Track enquiries, sales and profit in your own business records. The Parsory report measures technical access to the page.",
     actions: [
       { label: "Check Your Website Free (0 €)", href: "/", emphasis: "primary" },
       { label: "Compare Pass (8.99 €) & Pro (18.95 €)", href: "/pricing", emphasis: "secondary" },
     ],
-    relatedIds: ["sales-second-door-no-rebuild", "integration-kit-deploy", "billing-plans-compare"],
+    relatedIds: ["sales-managed-hosting", "integration-kit-deploy", "sales-business-outcomes"],
     keywords: [
       "handwerker",
       "handwerk",
@@ -122,6 +128,10 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
       "dachdecker",
       "maler",
       "klempner",
+      "baeckerei",
+      "friseur",
+      "restaurant",
+      "laden",
       "betrieb",
       "gewerbe",
       "kmu",
@@ -192,12 +202,11 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     shortQuestion: "How is the 0–100 Agent Readability score calculated?",
     shortQuestionDe: "Wie wird der 0–100-Score berechnet?",
     summary:
-      "Every Parsory score is 100% deterministic and reproducible across 3 pillars (Perception, Structure, Operability) totaling 100 points — zero black-box AI guessing.",
+      "The 0–100 readability score is the sum of ten checks. Each check shows its evidence, the points earned and the maximum. Three separate 0–100 pillar scores help you decide what to work on.",
     steps: [
-      "Perception (36 pts): SSR Content Availability Raw vs. Chromium (14 pts), AI Crawler Policy for GPTBot/OAI-SearchBot/ClaudeBot/PerplexityBot/Google-Extended (12 pts), and HTTP/WAF Access & TTFB (10 pts).",
-      "Structure (46 pts): Schema.org JSON-LD @graph & Offer verification (12 pts), Core Metadata Integrity (10 pts), Semantic Landmarks vs. Div Density (10 pts), Heading Hierarchy H1–H3 (7 pts), and Readable Signal & Token Efficiency (7 pts).",
-      "Operability (18 base pts, scaled 0–100 with protocol & action coverage): /llms.txt & /llms-full.txt manifests (12 pts) and Open Agent-Web Protocols — sitemap.xml, MCP Server Card, RFC 9727 API Catalog, OpenAPI, Accept: text/markdown, RFC 8288 Link & WebMCP (6 pts), plus callable capability and protocol bonuses.",
-      "Score tiers: 85–100 Agent-Ready · 65–84 Good · 45–64 Needs Signals · 0–44 Agent-Blind.",
+      "Perception checks which text arrives before JavaScript runs, which crawlers the site permits and how the server responds.",
+      "Structure checks metadata, structured data, page landmarks, headings and readable text.",
+      "Operability examines machine-readable files, discovery protocols and callable capabilities. Use the individual check that changed to explain a difference between two scans.",
     ],
     actions: [
       { label: "Inspect a Live URL Free", href: "/", emphasis: "primary" },
@@ -244,7 +253,7 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
       "Every unlocked report compiles 10 concrete, host-agnostic, SHA-256 verified files tailored to your scanned domain and detected stack — ready to drop into your repo or hand directly to your AI coding IDE.",
     steps: [
       "Agent Manifests & Discovery: llms.txt (root summary), llms-full.txt (complete structured reference), well-known-mcp-server-card.json (SEP-1649), and well-known-api-catalog.json (RFC 9727 linkset+json).",
-      "Executable Starters: mcp-server-starter.ts (injection-safe read-only TypeScript MCP server) and markdown-middleware.ts (stack-aware Accept: text/markdown + RFC 8288 Link headers).",
+      "Executable starters include a read-only TypeScript MCP server and middleware for Markdown responses and discovery headers.",
       "Structured Data & Crawler Policy: schema-org.jsonld (sanitized Organization/WebSite/WebPage/Offer @graph) and robots-ai-patch.txt (explicit AI crawler Allow rules + Content-Signal).",
       "1-Prompt Deployment & Integrity: AI_IDE_FIX_PROMPT.md (tailored architect prompt for Cursor, Claude Code, Copilot & Antigravity) plus MANIFEST.sha256 checksums.",
     ],
@@ -284,21 +293,26 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
   {
     id: "product-stack-compatibility",
     category: "integration",
-    title: "Supported frameworks, CMS platforms & hosting providers",
+    title: "Choose an integration for your website",
     shortQuestion: "Does Parsory work with Shopify, WordPress, Next.js, Webflow, or custom stacks?",
     shortQuestionDe: "Läuft Parsory mit Shopify, WordPress, Next.js oder Webflow?",
     summary:
-      "Yes — Parsory is 100% host-agnostic and framework-agnostic. Whether your site runs on Next.js/Vercel, Shopify, WordPress, WooCommerce, Webflow, Astro, Vite/React, Framer, AWS, Hetzner, or bare-metal Nginx, Parsory works with zero vendor lock-in.",
+      "The scanner reads a public URL, so you can start on Shopify, WordPress, Webflow, Next.js or a custom site. How you publish the results depends on who controls the domain’s public files and response headers.",
     steps: [
-      "Automatic Stack Fingerprinting: Parsory detects your framework and tailors AI_IDE_FIX_PROMPT.md and middleware snippets to your stack.",
-      "Full Code Stacks (Next.js, Astro, Remix, Nuxt, Vite, FastAPI, Rails, Laravel): Deploy static manifests in /public and wire the TypeScript middleware/MCP starter, or proxy to Parsory's Hosted Surface.",
-      "Managed CMS / Storefronts (Shopify, WordPress, WooCommerce, Webflow, Framer): Activate Pro Continuous (18.95 €/mo) for an instant Hosted Live MCP Server (/api/surface/<domain>/mcp) with zero theme rewrite, and paste your JSON-LD & robots/llms patches where supported.",
+      "On Next.js or another site with a deploy pipeline, give the unlocked kit to your developer to test in a preview deployment.",
+      "On WordPress, ask your site manager which settings or plugins already publish structured data and who manages the web root.",
+      "On Shopify or Webflow, ask your site partner which paths your plan can serve. A hosted Pro endpoint on Parsory works alongside the storefront and does not require access to its admin panel.",
     ],
     actions: [
       { label: "Test Your Site Free (0 €)", href: "/", emphasis: "primary" },
       { label: "Read Proxy & Rewrite Examples", href: "/api-docs", emphasis: "secondary" },
     ],
-    relatedIds: ["sales-second-door-no-rebuild", "integration-kit-deploy", "integration-hosted-mcp"],
+    relatedIds: [
+      "integration-managed-storefront",
+      "integration-wordpress",
+      "integration-nextjs",
+      "integration-hosted-mcp",
+    ],
     keywords: [
       "stack",
       "stacks",
@@ -343,27 +357,32 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
       "mit webflow",
       "supported stacks",
       "which frameworks",
+      "welche moeglichkeiten habe ich fuer die integration",
+      "how do i integrate parsory",
     ],
     defaultTicketSubject: "Stack or CMS compatibility question",
   },
   {
     id: "product-security-privacy",
     category: "privacy",
-    title: "Security architecture, SSRF shield & Berlin/EU privacy standards",
-    shortQuestion: "Is Parsory GDPR-compliant, secure, and built in Germany?",
-    shortQuestionDe: "Ist Parsory DSGVO-konform und sicher?",
+    title: "What Parsory accesses during a scan",
+    shortQuestion: "What access does Parsory need to my site?",
+    shortQuestionDe: "Welche Zugriffsrechte braucht Parsory für meine Website?",
     summary:
-      "Yes. Parsory is engineered and operated in Berlin, Germany (An Orchspire Product) with strict German/EU late-2026 compliance (DSGVO, § 25 TDDDG, § 5 DDG, § 19 UStG, § 312k BGB), zero third-party ad trackers, and hardened scanner isolation.",
+      "For a scan, share a publicly reachable page address. Parsory fetches the page and renders it in an isolated browser. You keep control of your CMS, hosting and billing credentials.",
     steps: [
-      "Hardened Scanner Isolation: Every scan runs inside a non-root sandboxed Playwright container protected by our strict SSRF shield (ports 80/443 only, IP-pinned DNS, redirect re-validation, full private/loopback/cloud-metadata IPv4+IPv6 blocking).",
-      "Zero Third-Party Tracking: Zero analytics pixels, zero Google Fonts CDN calls (100% locally self-hosted fonts), and only two strictly necessary HttpOnly first-party cookies (§ 25 Abs. 2 Nr. 2 TDDDG).",
-      "Trusted EU/Enterprise Sub-Processors: Payments & GoBD invoicing via Stripe; passwordless 6-digit OTP & ticket emails via Resend (DKIM/SPF signed, SCC/DPF safeguards).",
+      "Use a public service or product page that you are comfortable having scanned. Keep passwords, private links, API keys and customer data out of your question.",
+      "Parsory checks network destinations and redirects, blocks private network targets, and restricts the scanner to web ports 80 and 443.",
+      "The privacy notice describes data handling and service providers. For a question about a specific account or a deletion request, use the support form.",
     ],
     actions: [
       { label: "Read Privacy Policy (/datenschutz)", href: "/datenschutz", emphasis: "primary" },
       { label: "View Legal Notice (/impressum)", href: "/impressum", emphasis: "secondary" },
     ],
-    relatedIds: ["privacy-gdpr-request", "scanner-failed-tls-waf"],
+    relatedIds: [
+      "privacy-gdpr-request",
+      "sales-second-door-no-rebuild",
+    ],
     keywords: [
       "secure",
       "security",
@@ -383,9 +402,19 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
       "sandbox",
       "safe",
       "trust",
+      "credentials",
+      "passwort",
+      "password",
+      "zugangsdaten",
+      "kundendaten",
     ],
     phrases: [
       "is parsory safe",
+      "what access do you need",
+      "passwort fuer meinen shop",
+      "braucht ihr mein passwort",
+      "sicher fuer meinen shop",
+      "sicher fuer meine website",
       "gdpr compliant",
       "dsgvo konform",
       "made in germany",
@@ -401,11 +430,10 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     shortQuestion: "Can I embed a live Agent-Readability SVG badge in my README or site?",
     shortQuestionDe: "Kann ich ein Live-SVG-Badge einbetten?",
     summary:
-      "Yes! Every completed public scan automatically powers a live, dynamic SVG readiness badge (/api/badge/<domain>) and shareable report permalink (/domain/<domain>) you can embed in GitHub READMEs, docs, or investor updates.",
+      "A completed public scan can supply a domain badge at /api/badge/<domain>. Link it to the public domain report so a reader can check the score and its evidence.",
     steps: [
-      "Run a public scan of your domain on parsory.com so your latest verified score is recorded.",
-      "Embed the Markdown snippet below in your GitHub README or documentation — the SVG updates automatically whenever your domain is re-scanned.",
-      "Combine with Pro Continuous weekly drift checks so your badge always reflects your live production readiness.",
+      "Complete a public scan of the domain and open its public domain report.",
+      "Embed the badge URL in your README or website. Open it after a later public scan to verify the updated result.",
     ],
     snippet: {
       title: "Embed live Parsory SVG badge in Markdown",
@@ -443,15 +471,15 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
   {
     id: "product-roadmap",
     category: "other",
-    title: "Parsory Product Roadmap (2026–2028)",
+    title: "What ships today and what is on the roadmap?",
     shortQuestion: "What's coming next on the Parsory roadmap?",
     shortQuestionDe: "Was kommt als Nächstes auf der Roadmap?",
     summary:
-      "Parsory is live today in v1.0 as the Headless Surface Compiler & Hosted MCP Layer — and evolves across a clear multi-stage roadmap toward full transactional and ambient agent infrastructure.",
+      "Today you can inspect a public page, unlock its ten-file kit, or use Pro to run a hosted, read-only MCP endpoint. The public roadmap tracks what the team is building next.",
     steps: [
-      "v1.0 (Live Now): Dual-Fetch Perception Engine, 10-File Host-Agnostic Headless Kits (8.99 € Pass), Instant Hosted Live Domain MCP Surfaces & Weekly Drift Governance (18.95 €/mo Pro), CI/CD API, and Pro Remote MCP.",
-      "Next (v1.1–v1.2): One-command CLI & automated PR deployment, custom-domain edge sync, deeper multi-page crawling, and agent citation & telemetry visibility.",
-      "Long-Term Horizon (v2.0–v3.0): Authenticated transactional agent surfaces, commerce protocol bridges, and ambient Generative-UI readiness.",
+      "Use the pricing page to check what each plan includes today.",
+      "The public roadmap places deeper multi-page scanning and competitor benchmarks in a future release. It also lists custom-domain hosting and citation telemetry as planned.",
+      "Choose a plan based on its current features. Roadmap milestones describe development targets.",
     ],
     actions: [
       { label: "Explore Interactive 3D Roadmap", href: "/roadmap", emphasis: "primary" },
@@ -484,19 +512,63 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     defaultTicketSubject: "Roadmap or feature suggestion",
   },
 
+  {
+    id: "sales-business-outcomes",
+    category: "other",
+    title: "What you can measure for your business",
+    shortQuestion: "How will I know if this helps my business?",
+    shortQuestionDe: "Woran erkenne ich, was es meinem Geschäft bringt?",
+    summary:
+      "Pick one offer you want customers to find. Parsory shows whether a tool can read its name, price and contact link from the public page. You can compare the same details after a change. For enquiries and sales, the evidence comes from your own analytics and order records.",
+    steps: [
+      "Record what the first scan finds about that offer. Choose one missing or incorrect detail and review the evidence for it.",
+      "After publishing a fix, rescan the same URL. On a hosted Pro endpoint, also call get_overview or get_pricing and compare the answer with your page.",
+      "Track referrals, enquiries and orders separately over time. A readability score cannot predict revenue, an assistant’s recommendations or what share of internet traffic agents will account for in 2027.",
+    ],
+    actions: [
+      { label: "Check an offer page", href: "/", emphasis: "primary" },
+      { label: "See how scoring works", href: "/support?topic=product-scoring-10-checks", emphasis: "secondary" },
+    ],
+    relatedIds: ["sales-what-is-parsory", "sales-sme-trades-non-technical", "product-scoring-10-checks"],
+    keywords: ["profit", "gewinn", "umsatz", "revenue", "sales", "traffic", "roi", "rankings", "referrals", "recommendations", "benefits", "wirtschaftlich", "anfragen", "forecast", "prognose", "2027", "internetverkehrs", "internettraffics", "agenten", "gewinnung"],
+    phrases: ["mehr umsatz", "more sales", "sales increase", "increase revenue", "guarantee more customers", "guaranteed rankings", "wieviel traffic", "mehr gewinn", "more profit", "agent traffic", "traffic in 2027", "internet traffic", "measure results", "helps my business", "was bringt mir das", "kunden gewinnen", "meinem geschaeft bringt"],
+    defaultTicketSubject: "Measuring business outcomes with Parsory",
+  },
+
   /* ---------------------- PRE-SALES / CONVERSION ------------------------- */
+  {
+    id: "sales-managed-hosting",
+    category: "other",
+    title: "What Parsory takes care of",
+    shortQuestion: "Can Parsory handle the technical setup for me?",
+    shortQuestionDe: "Was übernimmt Parsory für meinen Betrieb?",
+    summary: "You keep looking after the offer on your website. With Pro Continuous, Parsory hosts a separate, read-only address where compatible assistants can look up that offer. Each completed public scan updates what the address serves.",
+    steps: [
+      "Try a free scan of a page you know well. Look for an important detail, such as a service name or price, in the report.",
+      "If you want us to host it, add the domain to your Pro dashboard. After the first completed public scan, open its MCP endpoint and check what it returns. Use weekly monitoring for recurring checks.",
+      "Your web partner handles any edits you want to make on your own site. They can use the unlocked kit to publish discovery files, and verify those changes with a fresh scan.",
+    ],
+    actions: [
+      { label: "See the hosted example", href: "/api-docs#hosted-surfaces", emphasis: "primary" },
+      { label: "Compare plans", href: "/pricing", emphasis: "secondary" },
+    ],
+    relatedIds: ["integration-hosted-mcp", "sales-business-outcomes", "product-security-privacy"],
+    keywords: ["hands-off", "managed hosting", "maintenance", "uebernehmt", "abnehmen", "kuemmert", "zuruecklehnen", "pflege", "hosting uebernehmen", "demo", "beispiel"],
+    phrases: ["handle it for me", "take care of", "set it up for me", "manage it for me", "done for me", "do it for me", "see a demo", "show me an example", "beispiel sehen", "wer kuemmert sich", "einrichtung abnehmen", "ihr kuemmert euch", "was uebernehmt ihr", "was uebernimmt parsory"],
+    defaultTicketSubject: "Hosted setup for my business",
+  },
   {
     id: "sales-second-door-no-rebuild",
     category: "other",
-    title: "Zero-disruption “Second Door” — no site rebuild or DNS migration",
+    title: "Keep your current website and hosting",
     shortQuestion: "Do I have to rebuild my website or change my host?",
     shortQuestionDe: "Muss ich meine Website umbauen oder den Hoster wechseln?",
     summary:
-      "Never. Parsory leaves your existing human storefront untouched on any host (Vercel, Next.js, Shopify, WordPress, Webflow, AWS, or self-hosted) and adds the invisible Headless & MCP Agent Layer right beside it.",
+      "You can keep your storefront, domain and host. Parsory can serve a separate, read-only endpoint on parsory.com so an assistant can look up information from your site.",
     steps: [
-      "Run a free 0 € dual-fetch scan on your live URL to see exactly what AI agents currently miss (SSR gap, crawler blocks, missing manifests).",
-      "Choose your zero-disruption path: drop the host-agnostic 10-file Headless Transformation Kit into your repo (8.99 € one-time for 3 unlocks), or activate Instant Hosted MCP Surfaces (/api/surface/<domain>/mcp) on Pro Continuous (18.95 € / month for up to 5 domains).",
-      "Your human UI, SEO layout, and hosting provider remain 100% unchanged — you open a second door for AI agents without closing the first.",
+      "Run the free scan on the existing site. It reads a public page without requiring a CMS login.",
+      "For the hosted option, add the domain to your Pro dashboard and complete a public scan. You can open the endpoint on parsory.com to inspect what it serves.",
+      "To publish the files under your own domain, unlock the kit. Your web partner controls which files to deploy and can review changes before publishing.",
     ],
     actions: [
       { label: "Inspect Your URL Free (0 €)", href: "/", emphasis: "primary" },
@@ -544,11 +616,11 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     shortQuestion: "How is Parsory different from free checkers or Cloudflare?",
     shortQuestionDe: "Was unterscheidet Parsory von Gratis-Checkern oder Cloudflare?",
     summary:
-      "Free header checkers only inspect a few static HTTP flags, and CDN-locked edge tools tie you to one proxy at ~$25/month per single domain. Parsory compiles any website on any host into a callable MCP server and portable Headless Surface.",
+      "If you already check headers, Parsory answers a different question. Which parts of the offer appear in the original response, which appear only after JavaScript runs, and what can an assistant actually query?",
     steps: [
-      "Dual-Fetch Chromium vs. Raw HTTP perception: proves real JavaScript hydration blind spots that raw HTTP header checkers never see.",
-      "Host-agnostic 10-file Headless Transformation Kit (8.99 € one-time · 3 unlocks): portable, SHA-256 verified artifacts plus AI_IDE_FIX_PROMPT.md for Cursor, Claude Code, and Copilot — zero CDN lock-in.",
-      "Instant Hosted Live MCP Server (/api/surface/<domain>/mcp) + weekly drift monitoring for up to 5 domains on any host for 18.95 € / month total (with Pro Remote MCP & CI/CD API included).",
+      "The free report compares raw HTML with a rendered browser view and shows the most important fix.",
+      "An unlocked report adds a portable kit with checksums, so your team can inspect and deploy its files on your host.",
+      "Pro adds a hosted, read-only MCP endpoint and weekly monitoring for up to five domains. The pricing page lists the current plan limits.",
     ],
     actions: [
       { label: "See Full Comparison on /pricing", href: "/pricing", emphasis: "primary" },
@@ -590,15 +662,15 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
   {
     id: "sales-how-fast-results",
     category: "other",
-    title: "Go from Agent-Blind to Agent-Operable in minutes",
-    shortQuestion: "How fast can I turn my site into an Agent-Ready service?",
+    title: "Your first result and how to verify the change",
+    shortQuestion: "When will I see my first result?",
     shortQuestionDe: "Wie schnell wird meine Website agent-ready?",
     summary:
-      "Most teams go from first scan to a live Hosted MCP surface or deployed 10-file Headless Kit in under 10 minutes — without touching their existing design.",
+      "Your first result is the report once the scan finishes. It gives you a baseline for that URL. After a change goes live, a fresh scan lets you compare the same finding and see whether the change reached the public page.",
     steps: [
-      "30 seconds (0 €): Scan your public URL on the homepage to inspect your deterministic 0–100 score, SSR gap, AI crawler matrix, and first top-blocker fix.",
-      "1 click on Pro Continuous (18.95 € / mo): Monitor your domain to immediately expose a live Streamable HTTP MCP Server (/api/surface/<domain>/mcp) and auto-synced llms.txt & Server Card.",
-      "5 minutes with the Headless Kit Pass (8.99 € one-time): Download the 10-file ZIP and hand AI_IDE_FIX_PROMPT.md to Cursor, Claude Code, or Antigravity to wire every artifact cleanly into your stack.",
+      "Run a free scan of a page with a known offer. Review the heading, extracted information and top blocker.",
+      "If someone manages your website, send them that finding. Deployment time depends on the change and their release process.",
+      "For a hosted setup, add the domain to Pro, complete a public scan, then inspect the endpoint. For a change on your own host, rescan the original URL after deployment.",
     ],
     actions: [
       { label: "Run Free Scan Now (0 €)", href: "/", emphasis: "primary" },
@@ -630,6 +702,9 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
       "how long does it take",
       "wie lange dauert",
       "get started",
+      "know it worked",
+      "check the result",
+      "erfolg pruefen",
       "agent ready",
       "make my site agent ready",
     ],
@@ -644,11 +719,10 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     shortQuestion: "Where do I download my invoice or PDF receipt?",
     shortQuestionDe: "Wo lade ich meine Rechnung als PDF herunter?",
     summary:
-      "Every paid purchase (Headless Kit Pass 8.99 € or Pro Continuous 18.95 € / month) automatically receives a sequential Stripe PDF receipt and GoBD-compliant invoice directly via your Stripe Billing Portal.",
+      "Sign in with the email you used at checkout, open your dashboard and select Manage Billing to find available invoice PDFs in the Stripe Billing Portal.",
     steps: [
-      "Sign in via your 6-digit email OTP and open your Dashboard (/dashboard).",
-      "Click “Manage Billing” to launch the self-serve Stripe Billing Portal — download any invoice PDF or update your billing address and payment method immediately.",
-      "Tax note: Parsory operates under German Small Business Regulation (§ 19 UStG). All prices (8.99 € one-time / 18.95 € per month) are final prices with 0% VAT charged — no VAT is itemized on invoices.",
+      "Select the invoice for the charge you want and download its PDF.",
+      "The pricing page explains how Parsory applies § 19 UStG. For a missing invoice, use the billing support form and include the purchase date.",
     ],
     note: "Need a company name or billing address added to a future invoice? Update it directly inside the Stripe Billing Portal before your next renewal.",
     actions: [
@@ -704,12 +778,10 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     shortQuestion: "I paid, why don't I see my 3 unlocks or Pro status?",
     shortQuestionDe: "Bezahlt, aber keine Freischaltungen oder kein Pro-Status?",
     summary:
-      "Stripe webhooks normally credit your 3 Headless Kit Pass unlocks or activate Pro Continuous within 2–5 seconds after checkout.",
+      "The payment confirmation from Stripe updates the account linked to checkout. If your balance has not changed, start by checking the email address and reloading your dashboard.",
     steps: [
-      "Wait 10 seconds and hard-refresh your Dashboard (/dashboard) so your fresh session and credit balance load from PostgreSQL.",
-      "Verify that you are signed in to Parsory with the exact same email address that received your Stripe payment receipt.",
-      "Remember that Free scans stay locked until you click “Unlock Full Report & Kit” (uses 1 of your 3 unlocks on Pass, or unlimited on monitored Pro domains).",
-      "If your payment succeeded more than 2 minutes ago and your balance still shows 0, open a priority Billing ticket below with your email and Stripe receipt timestamp — we reconcile it directly against Stripe.",
+      "Sign in with the account used at checkout and refresh the dashboard. A Pass adds three credits, which you spend when unlocking reports.",
+      "If the purchase is still missing, send a billing ticket with the purchase date and the email on the receipt. Keep payment-card details out of the ticket.",
     ],
     actions: [
       { label: "Check Dashboard Balance", href: "/dashboard", emphasis: "primary" },
@@ -753,11 +825,11 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     shortQuestion: "What is included in each plan and do Pass unlocks expire?",
     shortQuestionDe: "Was enthalten die Pläne – und verfallen Pass-Freischaltungen?",
     summary:
-      "Parsory uses transparent Euro pricing without CDN lock-in: test any public URL for 0 €, unlock 3 complete transformation kits one-time for 8.99 €, or host live MCP surfaces & monitor up to 5 domains on Pro for 18.95 € / month.",
+      "Start at 0 € to see the evidence and the first fix. The 8.99 € one-time Pass gives you three report unlocks for self-hosting. Choose Pro Continuous at 18.95 € per month if you want Parsory to host and monitor up to five domains.",
     steps: [
-      "Free Tier (0 €): Unlimited public dual-fetch scans (within fair rate limits), full 3-pillar scores, SSR gap, AI crawler matrix, Generative-UI blind-spot preview, 1 complete top-blocker fix, and a 5-line llms.txt teaser.",
-      "Headless Kit Pass (8.99 € one-time): Credits 3 permanent full report unlocks (2.99 € / domain) including the complete 10-file host-agnostic Headless Transformation Kit ZIP. No subscription, no renewal, unlocks never expire.",
-      "Pro Continuous (18.95 € / month): Up to 5 continuously monitored domains on any host (weekly drift checks), Live Hosted Domain MCP Server (/api/surface/<domain>/mcp), auto-synced hosted artifacts, unlimited unlocks on your projects, CI/CD API keys, and Pro Remote MCP (POST /api/mcp). Cancellable monthly.",
+      "Free includes the scores and findings, the first complete fix, a five-line preview and the kit’s file list.",
+      "Each Pass credit unlocks one report, its remaining fixes, full llms.txt, raw JSON and ten-file kit. The three credits do not expire.",
+      "Pro includes unlimited unlocks on monitored projects, hosted agent endpoints, weekly monitoring, CI/CD API keys and Pro Remote MCP. Manage the subscription in your dashboard.",
     ],
     actions: [
       { label: "Compare Plans on /pricing", href: "/pricing", emphasis: "primary" },
@@ -767,6 +839,11 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     keywords: [
       "price",
       "pricing",
+      "cost",
+      "costs",
+      "kostet",
+      "tarif",
+      "tarife",
       "plan",
       "plans",
       "preis",
@@ -798,6 +875,11 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     ],
     phrases: [
       "pass or pro",
+      "what will this cost",
+      "how much is it",
+      "how much does it cost",
+      "was kostet das",
+      "was kostet parsory",
       "pass vs pro",
       "pass oder pro",
       "pro or pass",
@@ -828,11 +910,10 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     shortQuestion: "How do I cancel my Pro Continuous subscription?",
     shortQuestionDe: "Wie kündige ich Pro Continuous?",
     summary:
-      "You can cancel Pro Continuous at any time with two zero-friction self-serve options — either inside Stripe Billing Portal or without logging in via our statutory German § 312k BGB 2-step cancellation page.",
+      "You can manage a Pro cancellation in the Stripe Billing Portal or use the cancellation page without signing in.",
     steps: [
-      "Option A (No login required — § 312k BGB): Open /kuendigen (or /cancel-subscription), enter your account email, select ordinary termination, and confirm. Renewal stops immediately at period end and Resend dispatches a timestamped confirmation email (§ 312k Abs. 4 BGB).",
-      "Option B (Signed in): Open /dashboard → “Manage Billing” → Stripe Billing Portal → “Cancel plan”.",
-      "Your Pro Continuous access, Hosted MCP surfaces, and API keys remain active through the end of your already-paid monthly period — no hidden retention screens or support hoops.",
+      "Open the cancellation page, give the subscription email, choose the type of cancellation and review the details before confirming.",
+      "Alternatively, sign in and open Manage Billing in the dashboard. Check the effective date in your cancellation confirmation.",
     ],
     actions: [
       { label: "Cancel Subscription Now (/kuendigen)", href: "/kuendigen", emphasis: "primary" },
@@ -874,11 +955,10 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     shortQuestion: "Can I withdraw from a purchase or request a refund?",
     shortQuestionDe: "Kann ich widerrufen oder eine Erstattung erhalten?",
     summary:
-      "EU consumers have a statutory 14-day right of withdrawal (§§ 312g, 355 BGB), subject to the statutory digital-content exception (§ 356 Abs. 4/5 BGB) when immediate execution was explicitly confirmed at checkout.",
+      "The bilingual withdrawal notice explains the terms for consumers and includes the withdrawal form. Use it for the rules that apply to your purchase.",
     steps: [
-      "Read the complete bilingual statutory notice and withdrawal form on /widerruf (/withdrawal).",
-      "For digital services/kits where you explicitly consented at checkout to immediate unlocking and acknowledged expiry of the withdrawal right upon full execution (§ 356 Abs. 4/5 BGB), withdrawal expires once fulfilled.",
-      "If you experienced a genuine technical defect, duplicate charge, or unfulfilled order (§§ 327–327u BGB), submit a priority ticket below with your email and purchase date — we review and resolve billing anomalies promptly.",
+      "Open the withdrawal notice and follow the instructions for submitting your declaration.",
+      "If the issue is a duplicate payment or a missing purchase, send the account email and purchase date through the billing support form.",
     ],
     actions: [
       { label: "Read Statutory Withdrawal Notice (/widerruf)", href: "/widerruf", emphasis: "primary" },
@@ -923,12 +1003,11 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     shortQuestion: "My 6-digit login code isn't arriving — how do I fix it?",
     shortQuestionDe: "Mein 6-stelliger Login-Code kommt nicht an – was tun?",
     summary:
-      "Parsory uses passwordless 6-digit verification codes dispatched via Resend from noreply@parsory.com (valid for 10 minutes, max 5 attempts).",
+      "Sign-in uses a six-digit code sent to the email address you entered. Check that address and its spam or quarantine folder first.",
     steps: [
-      "Wait 45–60 seconds and check your Spam, Junk, Promotions, or Microsoft 365 Quarantine folder for emails from noreply@parsory.com.",
-      "Double-check the spelling of your email address — there is no separate registration step; entering your email creates or signs in to your account automatically.",
-      "Avoid clicking “Send code” repeatedly in rapid succession: each new code supersedes earlier codes and strict anti-abuse rate limits apply per email and IP.",
-      "If your corporate mail server blocks transactional mail, allowlist noreply@parsory.com (DKIM-signed on parsory.com / send.parsory.com) or sign in with an alternate work email.",
+      "Check the spelling of your address and search your inbox for Parsory.",
+      "Use the most recently requested code. Repeated requests may be rate-limited.",
+      "If delivery still fails, include the time of the request in your support ticket. Keep the code itself private.",
     ],
     actions: [
       { label: "Check System Status (/status)", href: "/status", emphasis: "primary" },
@@ -977,10 +1056,10 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     shortQuestion: "Where did the scan I ran before signing in go?",
     shortQuestionDe: "Wo ist mein Scan von vor dem Login?",
     summary:
-      "You never need an account to run your first scan. Parsory stores a strictly necessary first-party cookie (parsory_anon_token, 30 days) and automatically links all anonymous scans to your account when you verify your 6-digit OTP in the same browser.",
+      "When public scanning is available, you can scan before creating an account. Sign in by email in the same browser to link reports associated with its anonymous scan cookie to your dashboard.",
     steps: [
-      "Sign in from the same browser (non-incognito) where you ran the anonymous scan — all linked reports appear immediately in /dashboard.",
-      "If you switched browsers, devices, or used an incognito window, simply open the report permalink (/scan/<id>) or re-run the scan while signed in.",
+      "Use the same browser profile and keep its Parsory cookie until you verify the six-digit sign-in code.",
+      "If you used another device or removed the cookie, open your saved report link or repeat the scan while signed in.",
     ],
     actions: [
       { label: "Open Dashboard", href: "/dashboard", emphasis: "primary" },
@@ -1020,12 +1099,11 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     shortQuestion: "Why did my domain scan fail with an error?",
     shortQuestionDe: "Warum ist mein Scan fehlgeschlagen?",
     summary:
-      "Parsory runs a dual-fetch pipeline (Raw HTTP + sandboxed Chromium on ports 80/443) with strict SSRF protection. Almost all failed scans trace to one of four concrete origin conditions.",
+      "The error shown in the report is the best starting point. Check the public URL and compare its response with the reported failure.",
     steps: [
-      "TLS / SSL error (EPROTO, SSL alert 80, CERT_HAS_EXPIRED): The origin does not serve a valid public TLS certificate chain (for example, a parked domain, missing intermediate cert, or Cloudflare DNS still propagating). Verify with curl -I https://yourdomain.com.",
-      "HTTP 403 / WAF / Bot Challenge: Cloudflare Bot Fight Mode, AWS WAF, or Akamai blocked headless requests. Allow standard public GET requests for ParsoryBot or disable managed JS challenges on public marketing pages.",
-      "HTTP 400 SSRF / Private IP Blocked: Parsory intentionally blocks localhost, 127.0.0.1, RFC 1918 LAN IPs, and Tailscale CGNAT (100.64.0.0/10). The target URL must resolve to a public internet IP.",
-      "Timeout (> 15s) or 5xx: Target TTFB exceeded 15 seconds or returned a server error. Verify your origin responds quickly and check /status.",
+      "For a TLS error, have your host check the certificate, expiry date and full certificate chain for the exact hostname.",
+      "For a 403 or browser challenge, check your security logs for the scan time. Public pages may respond differently to automated requests.",
+      "For a blocked network address, use a publicly reachable URL on port 80 or 443. For a timeout or 5xx, check the origin response and the Parsory status page.",
     ],
     snippet: {
       title: "Verify public TLS & HTTP headers from your terminal",
@@ -1090,11 +1168,11 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     shortQuestion: "Why is my Agent Readability or SSR score low?",
     shortQuestionDe: "Warum ist mein Score oder SSR-Wert niedrig?",
     summary:
-      "Human browsers execute megabytes of client JavaScript — many AI retrieval crawlers (ChatGPT Search, Claude, Perplexity) inspect raw HTTP HTML first. Parsory compares Raw HTTP against Hydrated Chromium to expose exactly what agents miss.",
+      "Your browser may add text after JavaScript runs. The report compares that rendered text with the original HTML. A gap means a reader that only fetches the HTML may miss part of the page.",
     steps: [
-      "Check the SSR Content Availability card in your report: if raw HTML contains < 50% of rendered text, your site is shipping a client-only SPA shell to HTTP agents.",
-      "You do NOT need to rebuild your human frontend (“The Second Door”): deploy your Parsory Headless Transformation Kit (/llms.txt, /.well-known/mcp/server-card.json, Schema.org JSON-LD, Accept: text/markdown middleware, AI crawler robots rules) beside your existing site.",
-      "Every Parsory score (0–100 across Perception, Structure, and Operability) is 100% deterministic — expand the 10 check items in your report to see exact point breakdowns and evidence.",
+      "Pick a service name or price and compare the raw and rendered views in your report.",
+      "If this detail appears only in the rendered view, ask your site manager about serving the essential text in the initial response.",
+      "After publishing, rescan the same page. Check the specific finding alongside the three scores.",
     ],
     actions: [
       { label: "How to Deploy the Headless Kit", href: "/support?topic=integration-kit-deploy", emphasis: "primary" },
@@ -1143,11 +1221,10 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     shortQuestion: "How do I force a fresh re-scan after deploying my fixes?",
     shortQuestionDe: "Wie erzwinge ich nach dem Deploy einen frischen Scan?",
     summary:
-      "Public anonymous scans are cached for up to 24 hours in Redis to prevent duplicate load on target sites. Signed-in accounts can trigger fresh scans cleanly from their workspace.",
+      "Repeat public requests can reuse a cached report. After publishing a fix, use the rescan control in the original report to request a fresh check for the same URL.",
     steps: [
-      "First confirm your deployed files are publicly live with curl -I https://yourdomain.com/llms.txt and curl -I https://yourdomain.com/.well-known/mcp/server-card.json.",
-      "Sign in and trigger a fresh scan from /dashboard (or add your domain to Pro Continuous monitoring for automatic weekly drift checks and instant Hosted MCP refresh).",
-      "If Cloudflare or your own CDN caches old HTML/robots.txt responses, purge your CDN cache before re-scanning.",
+      "Open the public page or file you changed and check its contents. A CDN may still be serving an earlier version.",
+      "In the report, select Rescan this URL. Compare the same finding once the new scan completes.",
     ],
     actions: [
       { label: "Open Dashboard to Re-Scan", href: "/dashboard", emphasis: "primary" },
@@ -1182,19 +1259,83 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
 
   /* ---------------------------- INTEGRATION ------------------------------ */
   {
+    id: "integration-managed-storefront",
+    category: "integration",
+    title: "Set up a Shopify or Webflow storefront",
+    shortQuestion: "How do I set up Parsory on Shopify or Webflow?",
+    shortQuestionDe: "Wie richte ich Parsory für Shopify oder Webflow ein?",
+    summary:
+      "Start with a published product or service page. If you have limited access to the storefront’s files, Parsory can host a read-only endpoint for the domain on Pro. The endpoint stays on parsory.com alongside your storefront.",
+    steps: [
+      "Scan the page and check the product name, price and contact or purchase link against the live storefront.",
+      "For hosted setup, add the domain to your Pro dashboard. After a completed public scan, open its MCP endpoint and try get_pricing to see which pricing signals were found.",
+      "For self-hosting, give the unlocked kit to your Shopify theme developer or Webflow site manager. Ask which root paths and response headers they can publish for your specific setup before deploying.",
+    ],
+    actions: [
+      { label: "Open the hosted setup guide", href: "/support?topic=integration-hosted-mcp", emphasis: "primary" },
+      { label: "Check my storefront", href: "/", emphasis: "secondary" },
+    ],
+    relatedIds: ["integration-hosted-mcp", "integration-kit-deploy", "billing-plans-compare"],
+    keywords: ["shopify", "webflow", "storefront", "theme liquid", "hosted storefront"],
+    phrases: ["set up shopify", "shopify setup", "on shopify", "auf shopify", "shopify einrichten", "shopify integrieren", "set up webflow", "webflow setup", "on webflow", "auf webflow", "webflow einrichten", "webflow integrieren"],
+    defaultTicketSubject: "Shopify or Webflow integration",
+  },
+  {
+    id: "integration-wordpress",
+    category: "integration",
+    title: "Set up a WordPress or WooCommerce site",
+    shortQuestion: "How do I integrate Parsory into WordPress?",
+    shortQuestionDe: "Wie richte ich Parsory für WordPress ein?",
+    summary:
+      "Start with a live WordPress page or WooCommerce product. Its free scan shows which details your theme and plugins already publish. That helps your site manager decide what to add.",
+    steps: [
+      "Check the structured data in the report against the product or service page. When a plugin already publishes the offer, review that output before adding a second copy.",
+      "For self-hosting, hand the unlocked kit to the person managing your theme and web root. Ask them to test the discovery files and structured data on staging.",
+      "Open the published files and rescan the page after release. If your hosting plan restricts root files, the hosted Pro endpoint is a separate option.",
+    ],
+    actions: [
+      { label: "Open the kit guide", href: "/support?topic=integration-kit-deploy", emphasis: "primary" },
+      { label: "Check my WordPress page", href: "/", emphasis: "secondary" },
+    ],
+    relatedIds: ["integration-kit-deploy", "integration-hosted-mcp", "scanner-rescan-cache"],
+    keywords: ["wordpress", "woocommerce", "wp head", "wp_head"],
+    phrases: ["wordpress setup", "on wordpress", "into wordpress", "auf wordpress", "wordpress einrichten", "wordpress integrieren", "woocommerce setup", "on woocommerce", "auf woocommerce"],
+    defaultTicketSubject: "WordPress or WooCommerce integration",
+  },
+  {
+    id: "integration-nextjs",
+    category: "integration",
+    title: "Integrate with Next.js on Vercel or your own host",
+    shortQuestion: "How do I set up Parsory on Next.js or Vercel?",
+    shortQuestionDe: "Wie richte ich Parsory für Next.js oder Vercel ein?",
+    summary:
+      "Scan a published Next.js page first. A preview deployment lets your developer verify the unlocked kit against your app’s routes and Next.js version before releasing it.",
+    steps: [
+      "Place the kit’s static discovery files in the app’s public directory at the paths specified in AI_IDE_FIX_PROMPT.md.",
+      "Review any existing request handling and structured data before applying the kit’s suggestions. Test the ordinary page and machine-readable responses on the same preview deployment.",
+      "Once deployed, open the live discovery paths, rescan the original URL and compare its findings. This works with a self-hosted Next.js app as well as Vercel.",
+    ],
+    actions: [
+      { label: "Open the kit guide", href: "/support?topic=integration-kit-deploy", emphasis: "primary" },
+      { label: "Read the integration docs", href: "/api-docs", emphasis: "secondary" },
+    ],
+    relatedIds: ["integration-kit-deploy", "scanner-ssr-gap-score", "integration-hosted-mcp"],
+    keywords: ["nextjs", "next.js", "vercel", "next js setup", "preview deployment"],
+    phrases: ["on next.js", "next.js setup", "nextjs setup", "auf next.js", "nextjs einrichten", "next.js einrichten", "on vercel", "auf vercel", "vercel einrichten"],
+    defaultTicketSubject: "Next.js or Vercel integration",
+  },
+  {
     id: "integration-kit-deploy",
     category: "integration",
     title: "Deploying the 10-file Headless Transformation Kit ZIP",
     shortQuestion: "How do I integrate the 10-file Headless Kit ZIP into my site?",
     shortQuestionDe: "Wie baue ich das 10-Dateien-Kit in meine Website ein?",
     summary:
-      "Every unlocked report generates a host-agnostic, SHA-256 verified 10-file Headless Transformation Kit that works on Next.js/Vercel, Shopify, WordPress, Webflow, Cloudflare, or self-hosted stacks without altering your human UI. Deploy it yourself or simply hand the ZIP to your webmaster.",
+      "Unlock the report for the page you scanned and download its ten-file ZIP. Give it to the person who deploys your site, along with the report URL and the name of the offer you want assistants to read.",
     steps: [
-      "Not a developer? Forward the downloaded ZIP straight to your webmaster, agency, or IT partner. AI_IDE_FIX_PROMPT.md explains every file and target path clearly so they can deploy it in minutes, or skip manual hosting with Pro Continuous's Hosted MCP Surface.",
-      "Fastest developer path (AI IDE — 1 prompt): Unzip the kit and open AI_IDE_FIX_PROMPT.md in Cursor, Claude Code, Windsurf, Copilot, or Antigravity. Paste it directly — it contains your stack fingerprint, exact failing checks, and file target paths.",
-      "Static / Public root files: Place llms.txt, llms-full.txt, well-known-mcp-server-card.json (as /.well-known/mcp/server-card.json), and well-known-api-catalog.json (as /.well-known/api-catalog) into your public/ static root.",
-      "HTML & Robots: Merge schema-org.jsonld into your <head> as <script type=\"application/ld+json\"> and merge robots-ai-patch.txt into /robots.txt.",
-      "Optional Middleware & MCP Starter: Wire markdown-middleware.ts (for Accept: text/markdown + RFC 8288 Link headers) and mcp-server-starter.ts, or let Parsory Pro host your live MCP surface automatically. Verify integrity anytime with sha256sum -c MANIFEST.sha256.",
+      "Open AI_IDE_FIX_PROMPT.md in the ZIP for the detected stack, findings and deployment paths. Check the files against MANIFEST.sha256.",
+      "On a preview site, have your web partner check the generated business information, review discovery files and merge any changes with existing structured data and crawler rules.",
+      "After release, open the published URLs and run a fresh scan of the original page. Compare the finding you set out to fix.",
     ],
     snippet: {
       title: "Verify ZIP integrity & inspect included files",
@@ -1205,7 +1346,12 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
       { label: "Read Full Integration Docs (/api-docs)", href: "/api-docs", emphasis: "primary" },
       { label: "Connect Hosted MCP Instead", href: "/support?topic=integration-hosted-mcp", emphasis: "secondary" },
     ],
-    relatedIds: ["integration-hosted-mcp", "integration-ci-api", "scanner-rescan-cache"],
+    relatedIds: [
+      "integration-managed-storefront",
+      "integration-wordpress",
+      "integration-nextjs",
+      "integration-hosted-mcp",
+    ],
     keywords: [
       "zip",
       "kit",
@@ -1252,15 +1398,15 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
   {
     id: "integration-hosted-mcp",
     category: "integration",
-    title: "Connecting Parsory's Hosted Live MCP Server & Pro Remote MCP",
+    title: "Connect a read-only agent endpoint for your domain",
     shortQuestion: "How do I connect Parsory's Hosted MCP server to Claude, Cursor, or ChatGPT?",
     shortQuestionDe: "Wie verbinde ich Hosted MCP mit Claude, Cursor oder ChatGPT?",
     summary:
-      "Pro Continuous automatically compiles every monitored domain into a live, callable Streamable HTTP MCP Server at /api/surface/<domain>/mcp (4 read-only tools: get_overview, get_pricing, list_sections, search_content) — plus gives your coding agent access to Parsory's Pro Remote MCP at POST /api/mcp.",
+      "On Pro, Parsory hosts a read-only MCP endpoint for a monitored domain using its latest completed public scan. A compatible agent can retrieve the overview, pricing signals and sections or search the extracted content.",
     steps: [
-      "In /dashboard, add your domain to Monitoring (up to 5 domains on Pro Continuous). Its Hosted MCP surface goes live immediately after a completed public scan.",
-      "Test your live Hosted MCP endpoint with the curl command below (you can also test our public showcase at https://parsory.com/api/surface/parsory.com/mcp anytime).",
-      "For Pro Remote MCP (audit URLs & pull kits directly inside Cursor / Claude Desktop), create a prs_live_... API key in /dashboard and add the MCP JSON configuration from /api-docs.",
+      "Add the domain to your Pro dashboard and run a public scan. The hosted endpoint uses the latest completed public result.",
+      "Open https://parsory.com/api/surface/<domain>/mcp in a browser to see its endpoint URL and supported tools. Enter the URL in a client that supports remote HTTP MCP and try get_overview.",
+      "To operate your own Parsory account through an agent, use the separate Pro Remote MCP endpoint at /api/mcp with a Pro API key. Keep that key in your client’s credential settings.",
     ],
     snippet: {
       title: "Test a Live Hosted Domain MCP Server (JSON-RPC 2.0)",
@@ -1268,7 +1414,7 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
       code: 'curl -s -X POST https://parsory.com/api/surface/parsory.com/mcp \\\n  -H "Content-Type: application/json" \\\n  -d \'{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}\'',
     },
     actions: [
-      { label: "Open MCP & API Documentation", href: "/api-docs", emphasis: "primary" },
+      { label: "See the hosted example", href: "/api-docs#hosted-surfaces", emphasis: "primary" },
       { label: "Manage Monitored Domains", href: "/dashboard", emphasis: "secondary" },
     ],
     relatedIds: ["integration-ci-api", "integration-kit-deploy", "billing-plans-compare"],
@@ -1360,11 +1506,10 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
     shortQuestion: "I need to monitor more than 5 domains or manage client sites — do you offer custom plans?",
     shortQuestionDe: "Mehr als 5 Domains oder Kundenprojekte – gibt es B2B-Pläne?",
     summary:
-      "Pro Continuous covers up to 5 monitored domains on any host for 18.95 € / month. For agencies, multi-brand operators, and enterprises managing larger portfolios, we provide tailored B2B plans on request.",
+      "Pro Continuous covers up to five monitored domains for 18.95 € per month. If you have a larger portfolio, share the number of domains and how your team wants to manage them through the support form.",
     steps: [
-      "Open the support ticket form below with category “Agency & Custom B2B (> 5 Domains)”.",
-      "Include your approximate domain count, preferred stack(s), and whether you need multi-domain Hosted MCP surfaces or CI/CD seat volume.",
-      "We reply directly within 1 business day with a transparent, custom B2B proposal.",
+      "Select the agency category and include the approximate domain count.",
+      "Describe which sites need hosted endpoints, monitoring or a shared development workflow. The team can review your requirements and confirm available options.",
     ],
     actions: [
       { label: "Review Standard Plans (/pricing)", href: "/pricing", emphasis: "secondary" },
@@ -1403,15 +1548,15 @@ export const SUPPORT_TOPICS: readonly SupportTopic[] = [
   {
     id: "privacy-gdpr-request",
     category: "privacy",
-    title: "GDPR / DSGVO rights, account deletion & zero-tracking policy",
+    title: "Privacy, account deletion and data requests",
     shortQuestion: "How do I delete my account or submit a GDPR / DSGVO request?",
     shortQuestionDe: "Wie lösche ich mein Konto oder stelle eine DSGVO-Anfrage?",
     summary:
-      "Parsory runs with zero third-party ad trackers, zero external font CDNs, and only two strictly necessary first-party cookies (§ 25 Abs. 2 Nr. 2 TDDDG). You can exercise all Art. 15–21 GDPR rights directly.",
+      "You can request a copy of your account data, ask about a scan, or request deletion through the privacy support form. The privacy notice explains what Parsory processes and how to contact the operator.",
     steps: [
-      "Review our full bilingual Privacy Policy (/datenschutz / /privacy), including sub-processors (Resend for transactional mail, Stripe for billing) and retention periods (§ 147 AO / § 257 HGB for statutory invoices).",
-      "If you have an active Pro subscription, cancel it first at /kuendigen so billing stops cleanly.",
-      "To request full account deletion, data export (Art. 15 / 20 GDPR), or scan removal, submit a priority Privacy ticket below from the account email address — we verify ownership and process it within statutory deadlines.",
+      "Read the privacy notice for the information relevant to your request.",
+      "Send a privacy ticket using the email address linked to your account. Include the affected report URL if the request concerns a scan.",
+      "Use the separate cancellation page if you also want to stop a Pro renewal.",
     ],
     actions: [
       { label: "Read Privacy Policy (/datenschutz)", href: "/datenschutz", emphasis: "primary" },
@@ -1472,6 +1617,29 @@ export function getSupportTopicById(id: string | null | undefined): SupportTopic
   return SUPPORT_TOPICS.find((t) => t.id === id) ?? null;
 }
 
+export function localizeSupportTopic(topic: SupportTopic, locale: "en" | "de"): SupportTopic {
+  const original = getSupportTopicById(topic.id) ?? topic;
+  const german = GERMAN_ANSWERS[original.id];
+  if (locale === "en" || !german) return original;
+  const question = original.shortQuestionDe ?? original.shortQuestion;
+  return {
+    ...original,
+    title: german.title,
+    defaultTicketSubject: german.title,
+    shortQuestion: question,
+    summary: german.summary,
+    steps: german.steps,
+    note: german.note,
+    snippet: original.snippet && { ...original.snippet, title: german.snippetTitle ?? original.snippet.title },
+    actions: original.actions.map((action) => ({
+      ...action,
+      label: action.href === "/" && original.id === "auth-otp-missing"
+        ? "Zur Anmeldung"
+        : GERMAN_ACTION_LABELS[action.href] ?? action.label,
+    })),
+  };
+}
+
 export function getTopicsByCategory(
   category: SupportTicketCategory,
 ): SupportTopic[] {
@@ -1507,7 +1675,7 @@ export interface SupportMatchResult {
  * Lightweight bounded Levenshtein distance for typo-tolerant matching
  * (returns `maxDist + 1` early if exceeded).
  */
-function boundedEditDistance(a: string, b: string, maxDist: number): number {
+export function boundedEditDistance(a: string, b: string, maxDist: number): number {
   const m = a.length;
   const n = b.length;
   if (Math.abs(m - n) > maxDist) return maxDist + 1;
@@ -1536,10 +1704,27 @@ function boundedEditDistance(a: string, b: string, maxDist: number): number {
   return prev[n]!;
 }
 
-/**
- * Deterministic, typo-tolerant, zero-hallucination intent matcher covering
- * English & German customer queries and technical error codes.
- */
+const QUERY_FILLER = new Set((
+  "i am a an the my your our their site website parsory me we you it this that is are be have " +
+  "has do does did can could would will should how what where when why who with in into on for " +
+  "of or and to at after before please still which about as by from tell show help need " +
+  "ich wir du sie mein meine meinen meiner unsere eure mir mich sich ein eine einen einem einer " +
+  "der die das den dem des was wie wo wann warum wer kann koennen soll muss ist sind hat habe " +
+  "wird werden bei zum zur in im fuer mit auf als und oder auch es man noch zu von bitte welche " +
+  "welcher welchen ob genau eigentlich etwas mehr"
+).split(" "));
+
+// Normalize once. The support page also uses this index while a visitor types.
+const searchIndex = SUPPORT_TOPICS.map((topic) => {
+  const keywords = [...new Set(topic.keywords.map(normalizeSupportText))];
+  const phrases = [...new Set(topic.phrases.map(normalizeSupportText))];
+  const questions = [topic.title, topic.shortQuestion, topic.shortQuestionDe ?? ""].map(normalizeSupportText);
+  const titleTokens = new Set(questions.join(" ").split(" "));
+  const vocabulary = new Set([...keywords, ...phrases, ...questions].join(" ").split(" "));
+  return { topic, keywords, phrases, questions, titleTokens, vocabulary };
+});
+
+/** Match documented topics only when the query's subject is identifiable. */
 export function matchSupportQuery(rawQuery: string): SupportMatchResult {
   const normalized = normalizeSupportText(rawQuery);
   if (!normalized) {
@@ -1552,30 +1737,31 @@ export function matchSupportQuery(rawQuery: string): SupportMatchResult {
     };
   }
 
-  const tokens = normalized
-    .split(" ")
-    .filter((t) => t.length >= 2);
+  const tokens = [...new Set(normalized.split(" ").filter((token) => token.length >= 2))];
+  const subject = tokens.filter((token) => !QUERY_FILLER.has(token));
+  const padded = ` ${normalized} `;
+  // For a feature/compatibility question the named feature itself needs a
+  // match. A known plan name alone cannot establish that it includes it.
+  const requestedFeature = /\b(?:include[sd]?|support[s]?|compatible with|enthalten die|unterstuetzt|kompatibel mit)\s+(.+)$/.exec(normalized)?.[1];
+  const featureWords = requestedFeature?.split(" ").filter((word) => word.length > 1 && !QUERY_FILLER.has(word));
 
-  const scored: Array<{ topic: SupportTopic; score: number }> = [];
+  const scored: Array<{ topic: SupportTopic; score: number; supported: boolean }> = [];
 
-  for (const topic of SUPPORT_TOPICS) {
+  for (const { topic, keywords, phrases, questions, titleTokens, vocabulary } of searchIndex) {
     let score = 0;
+    const evidenced = new Set(subject.filter((token) => vocabulary.has(token)));
+    const exactQuestion = questions.includes(normalized);
+    const exactPhrase = phrases.includes(normalized);
 
-    // 1. High-precision phrase hits
-    for (const phrase of topic.phrases) {
-      const pNorm = normalizeSupportText(phrase);
-      if (pNorm && normalized.includes(pNorm)) {
+    for (const phrase of phrases) {
+      if (padded.includes(` ${phrase} `)) {
         score += 12;
       }
     }
 
-    // 2. Keyword exact, prefix, substring & typo-tolerant fuzzy matches
-    for (const keyword of topic.keywords) {
-      const kNorm = normalizeSupportText(keyword);
-      if (!kNorm) continue;
-
+    for (const kNorm of keywords) {
       if (kNorm.includes(" ")) {
-        if (normalized.includes(kNorm)) {
+        if (padded.includes(` ${kNorm} `)) {
           score += 8;
         }
         continue;
@@ -1583,35 +1769,27 @@ export function matchSupportQuery(rawQuery: string): SupportMatchResult {
 
       if (tokens.includes(kNorm)) {
         score += 5;
-      } else if (
-        kNorm.length >= 4 &&
-        tokens.some((tok) => tok.length >= 4 && (tok.startsWith(kNorm) || kNorm.startsWith(tok)))
-      ) {
-        score += 3;
-      } else if (kNorm.length >= 4 && normalized.includes(kNorm)) {
-        score += 2;
       } else if (kNorm.length >= 5) {
         const maxDist = kNorm.length >= 8 ? 2 : 1;
-        if (
-          tokens.some(
-            (tok) => tok.length >= 5 && boundedEditDistance(tok, kNorm, maxDist) <= maxDist,
-          )
-        ) {
+        const fuzzy = subject.find((tok) => tok.length >= 5 && boundedEditDistance(tok, kNorm, maxDist) <= maxDist);
+        if (fuzzy) {
+          evidenced.add(fuzzy);
           score += 4;
         }
       }
     }
 
-    // 3. Title/question token overlap (gentle tie-breaker)
-    const titleNorm = normalizeSupportText(`${topic.title} ${topic.shortQuestion}`);
-    for (const tok of tokens) {
-      if (tok.length >= 4 && titleNorm.includes(tok)) {
-        score += 1;
-      }
+    for (const token of subject) {
+      if (titleTokens.has(token)) score += 1;
     }
 
-    if (score > 0) {
-      scored.push({ topic, score });
+    if (exactQuestion || score > 0) {
+      // An incidental "Pro" or "Shopify" in a question about an unknown
+      // feature is a search suggestion, not grounds for a product answer.
+      const featureCovered = featureWords?.every((word) => evidenced.has(word)) ?? true;
+      const enoughEvidence = evidenced.size === subject.length || (evidenced.size >= 2 && evidenced.size * 3 >= subject.length);
+      const supported = exactQuestion || exactPhrase || (featureCovered && evidenced.size > 0 && enoughEvidence);
+      scored.push({ topic, score: exactQuestion ? score + 1000 : score, supported });
     }
   }
 
@@ -1623,13 +1801,13 @@ export function matchSupportQuery(rawQuery: string): SupportMatchResult {
       query: rawQuery,
       confidence: "low",
       bestMatch: null,
-      alternatives: SUPPORT_TOPICS.slice(0, 4),
+      alternatives: [],
       suggestedCategory: "other",
     };
   }
 
   const confidence: "high" | "medium" | "low" =
-    top.score >= 8 ? "high" : top.score >= 4 ? "medium" : "low";
+    !top.supported ? "low" : top.score >= 8 ? "high" : top.score >= 4 ? "medium" : "low";
 
   const alternatives = scored
     .slice(1, 4)

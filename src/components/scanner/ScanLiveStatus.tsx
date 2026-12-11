@@ -43,7 +43,7 @@ export function ScanLiveStatus({ status, message, progress, className }: ScanLiv
       )}
     >
       <div className="flex items-center gap-3 text-[13px]">
-        <span aria-hidden="true" className="parsory-spinner h-3.5 w-3.5 shrink-0 text-[#A9A1FF]" />
+        <span aria-hidden="true" className="parsory-spinner size-5" />
         <span className="shrink-0 font-mono text-[12px] tabular-nums text-[#7D8597]">
           {String(copy.step).padStart(2, "0")}/04
         </span>

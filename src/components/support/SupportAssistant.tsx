@@ -23,7 +23,7 @@ import { PRIMARY_BUTTON } from "@/components/ui/buttons";
 import { CodeBlock } from "@/components/ui/CodeBlock";
 import type { CodeLanguage } from "@/components/ui/syntax";
 import type { SupportTicketCategory } from "@/db/schema";
-import { detectReplyLocale } from "@/lib/support/concierge";
+import { detectReplyLocale, type ConciergeReply } from "@/lib/support/concierge";
 import {
   getSupportTopicById,
   matchSupportQuery,
@@ -33,6 +33,7 @@ import {
   type SupportTopic,
 } from "@/lib/support/knowledge";
 import { cn } from "@/lib/utils/cn";
+import { StepButton, StepProgress } from "./GuideWalkthrough";
 
 export type AssistantLocale = "en" | "de";
 
@@ -44,6 +45,8 @@ export interface Resolution {
   /** The visitor's own words, quoted above the answer (absent when a listed topic was picked). */
   query?: string;
   topic: SupportTopic | null;
+  guideStep?: number;
+  nextPrompt?: ConciergeReply["nextPrompt"];
   /** Concierge text: the playbook summary, a lead-in, or the conversational reply. */
   text: string;
   related: readonly SupportTopic[];
@@ -72,20 +75,11 @@ const CATEGORY_LABEL: Readonly<Record<SupportTicketCategory, string>> = {
   other: "Product",
 };
 
-/** Whisper-quiet starting points under the command bar; each answers in place. */
-const PROMPTS: ReadonlyArray<{ id: string; label: string }> = [
-  { id: "sales-sme-trades-non-technical", label: "Not a developer?" },
-  { id: "integration-kit-deploy", label: "How setup works (10-file Kit)" },
-  { id: "integration-hosted-mcp", label: "Connect Hosted MCP" },
-  { id: "billing-invoices-vat", label: "Invoices & § 19 UStG" },
-  { id: "cancel-subscription", label: "Cancel Pro (§ 312k)" },
-];
-
 const SEARCH_INPUT_ID = "support-search-input";
 const LISTBOX_ID = "support-search-matches";
 
 /** Phones get a placeholder that fits whole instead of breaking off mid-sentence. */
-const PLACEHOLDER = "Ask in English or German, or paste an error code";
+const PLACEHOLDER = "Ask a question in English or German";
 const PLACEHOLDER_COMPACT = "Ask in English or German";
 const COMPACT_QUERY = "(max-width: 639px)";
 
@@ -115,6 +109,7 @@ const SHEET_COPY = {
     thanks: "Thanks — glad it helped.",
     related: "Related",
     suggested: "Suggested",
+    followUp: "Ask a follow-up",
   },
   de: {
     clear: "Schließen",
@@ -126,6 +121,7 @@ const SHEET_COPY = {
     thanks: "Danke — schön, dass es geholfen hat.",
     related: "Verwandt",
     suggested: "Vorschläge",
+    followUp: "Rückfrage stellen",
   },
 } as const satisfies Record<AssistantLocale, Record<string, string>>;
 
@@ -190,6 +186,7 @@ function findInstantMatches(query: string): SupportTopic[] {
 
 interface SupportCommandBarProps {
   inputRef?: Ref<HTMLInputElement>;
+  replyLocale: AssistantLocale;
   onAsk: (query: string) => void;
   onSelectTopic: (topic: SupportTopic, locale: AssistantLocale) => void;
 }
@@ -199,7 +196,7 @@ interface SupportCommandBarProps {
  * action, no console around it. Typing surfaces verified playbooks in a hairline
  * listbox (WAI-ARIA combobox); Enter asks the question in the visitor's own words.
  */
-export function SupportCommandBar({ inputRef, onAsk, onSelectTopic }: SupportCommandBarProps) {
+export function SupportCommandBar({ inputRef, replyLocale, onAsk, onSelectTopic }: SupportCommandBarProps) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -207,8 +204,7 @@ export function SupportCommandBar({ inputRef, onAsk, onSelectTopic }: SupportCom
   const compact = useSyncExternalStore(subscribeToCompact, isCompactViewport, () => false);
 
   const trimmed = query.trim();
-  const locale: AssistantLocale = trimmed ? detectReplyLocale(trimmed) : "en";
-  // Sub-millisecond over the whole knowledge base, so it simply runs per keystroke.
+  const locale = detectReplyLocale(trimmed, replyLocale);
   const matches = findInstantMatches(trimmed);
   // Matches plus a closing "Ask …" option for the visitor's own words.
   const optionCount = matches.length > 0 ? matches.length + 1 : 0;
@@ -296,7 +292,7 @@ export function SupportCommandBar({ inputRef, onAsk, onSelectTopic }: SupportCom
             onBlur={() => setOpen(false)}
             onKeyDown={handleKeyDown}
             placeholder={compact ? PLACEHOLDER_COMPACT : PLACEHOLDER}
-            maxLength={240}
+            maxLength={500}
             autoComplete="off"
             autoCorrect="off"
             spellCheck={false}
@@ -361,30 +357,6 @@ export function SupportCommandBar({ inputRef, onAsk, onSelectTopic }: SupportCom
         )}
       </form>
 
-      {/* Spacing, not dots, between prompts: a wrapped line never starts or ends on a stray "·". */}
-      <div
-        role="group"
-        aria-label="Common questions"
-        className="mt-4 flex flex-wrap items-center justify-center gap-x-2 text-[13px] text-[#7D8597]"
-      >
-        <span aria-hidden="true" className="mr-1">
-          Try
-        </span>
-        {PROMPTS.map((prompt) => {
-          const topic = getSupportTopicById(prompt.id);
-          if (!topic) return null;
-          return (
-            <button
-              key={prompt.id}
-              type="button"
-              onClick={() => onSelectTopic(topic, "en")}
-              className="inline-flex min-h-11 items-center rounded-md px-1 text-[13px] text-[#C9CEDB] underline decoration-transparent underline-offset-4 outline-none transition-[color,text-decoration-color] duration-150 hover:text-[#F5F6FA] hover:decoration-white/40 focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80 sm:min-h-9"
-            >
-              {prompt.label}
-            </button>
-          );
-        })}
-      </div>
     </div>
   );
 }
@@ -429,7 +401,7 @@ function SheetAction({ action, onOpenTopic }: SheetActionProps) {
       {content}
     </GatedLink>
   ) : (
-    <Link href={action.href} className={className}>
+    <Link href={action.href} prefetch={action.href.startsWith("/?domain=") ? false : null} className={className}>
       {content}
     </Link>
   );
@@ -442,7 +414,8 @@ interface ResolutionSheetProps {
   resolution: Resolution;
   headingRef?: Ref<HTMLHeadingElement>;
   onClear: () => void;
-  onOpenTopic: (topic: SupportTopic, locale: AssistantLocale) => void;
+  onFollowUp: () => void;
+  onOpenTopic: (topic: SupportTopic, locale: AssistantLocale, step?: number) => void;
   onEscalate: (request: EscalationRequest) => void;
 }
 
@@ -455,18 +428,19 @@ export function ResolutionSheet({
   resolution,
   headingRef,
   onClear,
+  onFollowUp,
   onOpenTopic,
   onEscalate,
 }: ResolutionSheetProps) {
   const [helpful, setHelpful] = useState(false);
-  const { locale, topic, query } = resolution;
+  const { locale, topic, query, guideStep } = resolution;
   const copy = SHEET_COPY[locale];
   const deLang = locale === "de" ? "de" : undefined;
-  // A reply that differs from the playbook summary is a lead-in ("This looks closest to …").
-  const leadIn = topic && resolution.text !== topic.summary ? resolution.text : null;
+  const nextStep = guideStep === undefined ? 0 : guideStep + 1;
+  const showResources = guideStep === undefined || !topic || nextStep >= topic.steps.length;
   const headingId = `support-answer-${resolution.id}`;
   const showWriteToUs =
-    topic !== null || resolution.offerEscalation || resolution.kind === "clarify";
+    topic !== null || resolution.offerEscalation;
 
   const escalate = () => {
     onEscalate({
@@ -475,7 +449,7 @@ export function ResolutionSheet({
         topic?.defaultTicketSubject ??
         (query && query.length >= 4 ? query.slice(0, 140) : "Question from the support page"),
       topicId: topic?.id,
-      message: query && !topic ? query : undefined,
+      message: query,
       locale,
     });
   };
@@ -483,12 +457,12 @@ export function ResolutionSheet({
   return (
     <article
       aria-labelledby={headingId}
+      lang={locale}
       className="parsory-rise-in relative rounded-2xl border border-white/[0.06] bg-[#0B0C14] px-5 pb-6 pt-5 [overflow-wrap:anywhere] sm:px-10 sm:pb-9 sm:pt-8"
     >
-      {/* Observatory hairline: indigo into signal mint, fading at both ends */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-8 -top-px h-px bg-[linear-gradient(90deg,transparent,rgba(106,92,255,0.55)_35%,rgba(52,211,153,0.45)_70%,transparent)]"
+        className="pointer-events-none absolute inset-x-8 -top-px h-px bg-[linear-gradient(90deg,transparent,#a58fbf80_35%,#c9a38670_70%,transparent)]"
       />
 
       <header className="flex items-center justify-between gap-4">
@@ -517,22 +491,23 @@ export function ResolutionSheet({
 
       {topic ? (
         <>
-          {leadIn && (
-            <p lang={deLang} className="mt-4 text-[14px] leading-relaxed text-[#9BA3B3]">
-              {renderInline(leadIn)}
-            </p>
-          )}
+          {guideStep !== undefined && <StepProgress locale={locale} index={guideStep} total={topic.steps.length} />}
           <h2
             ref={headingRef}
             id={headingId}
             tabIndex={-1}
-            className="mt-4 text-[20px] font-semibold leading-snug tracking-[-0.015em] text-[#F5F6FA] outline-none sm:text-[22px]"
+            className="mt-4 scroll-mt-24 text-[20px] font-semibold leading-snug tracking-[-0.015em] text-[#F5F6FA] outline-none sm:text-[22px]"
           >
             {topic.title}
           </h2>
-          <p className="mt-3 text-[15px] leading-relaxed text-[#C9CEDB]">{topic.summary}</p>
+          <p className="mt-3 text-[15px] leading-relaxed text-[#C9CEDB]">{renderInline(resolution.text)}</p>
 
-          {topic.steps.length > 0 && (
+          {nextStep < topic.steps.length && (
+            <div className="mt-4">
+              <StepButton locale={locale} nextStep={nextStep} onClick={() => onOpenTopic(topic, locale, nextStep)} />
+            </div>
+          )}
+          {guideStep === undefined && topic.steps.length > 0 && (
             <ol className="mt-8 space-y-5">
               {topic.steps.map((step, index) => {
                 const { lead, body } = splitStepLead(step);
@@ -557,13 +532,13 @@ export function ResolutionSheet({
             </ol>
           )}
 
-          {topic.note && (
+          {guideStep === undefined && topic.note && (
             <p className="mt-7 border-l border-white/[0.12] pl-4 text-[13.5px] leading-relaxed text-[#9BA3B3]">
               {topic.note}
             </p>
           )}
 
-          {topic.snippet && (
+          {showResources && topic.snippet && (
             <CodeBlock
               code={topic.snippet.code}
               label={topic.snippet.title}
@@ -583,7 +558,7 @@ export function ResolutionSheet({
         </>
       )}
 
-      {resolution.actions.length > 0 && (
+      {showResources && resolution.actions.length > 0 && (
         <div
           lang={!topic ? deLang : undefined}
           className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3"
@@ -598,8 +573,15 @@ export function ResolutionSheet({
         </div>
       )}
 
-      {(topic || showWriteToUs || resolution.related.length > 0) && (
       <footer className="mt-10 border-t border-white/[0.07] pt-5">
+        <button
+          type="button"
+          onClick={onFollowUp}
+          className={cn(QUIET_LINK, "mb-2 inline-flex min-h-10 items-center gap-2 text-[14px]")}
+        >
+          <CornerDownLeft aria-hidden="true" className="h-4 w-4 text-[#BEACF8]" />
+          {copy.followUp}
+        </button>
         {(topic || showWriteToUs) && (
           <div lang={deLang} className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px]">
             {topic && helpful ? (
@@ -663,7 +645,6 @@ export function ResolutionSheet({
           </div>
         )}
       </footer>
-      )}
     </article>
   );
 }

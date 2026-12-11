@@ -84,7 +84,7 @@ describe("Automated Support Knowledge & Intent Engine", () => {
     expect(howAreYou.kind).toBe("conversation");
     expect(howAreYou.locale).toBe("en");
     expect(howAreYou.offerEscalation).toBe(false);
-    expect(howAreYou.suggestedTopics.length).toBeGreaterThan(0);
+    expect(howAreYou.suggestedTopics).toEqual([]);
 
     const halloDe = buildLocalConciergeReply("Hallo, wie geht's dir?", "/");
     expect(halloDe.kind).toBe("conversation");
@@ -96,10 +96,14 @@ describe("Automated Support Knowledge & Intent Engine", () => {
     expect(domainPaste.text).toContain("socialnoob.com");
     expect(domainPaste.offerEscalation).toBe(false);
 
-    const vague = buildLocalConciergeReply("hmm interesting", "/pricing");
+    const curious = buildLocalConciergeReply("hmm interesting", "/pricing");
+    expect(curious.kind).toBe("conversation");
+    expect(curious.suggestedTopics).toEqual([]);
+
+    const vague = buildLocalConciergeReply("It’s about that thing from earlier", "/pricing");
     expect(vague.kind).toBe("clarify");
     expect(vague.offerEscalation).toBe(false);
-    expect(vague.suggestedTopics.length).toBeGreaterThan(0);
+    expect(vague.text).not.toMatch(/guides|couldn.t find/i);
 
     const human = buildLocalConciergeReply("I want to talk to a human", "/pricing");
     expect(human.kind).toBe("human");
