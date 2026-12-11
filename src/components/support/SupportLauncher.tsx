@@ -20,6 +20,7 @@ export function SupportLauncher() {
   const [visited, setVisited] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [promptPath, setPromptPath] = useState("");
+  const [tucked, setTucked] = useState(false);
   const launcher = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const hidden = /^\/(support|access)(\/|$)/.test(path);
@@ -31,6 +32,36 @@ export function SupportLauncher() {
     const timer = window.setTimeout(() => setPromptPath(path), 6000);
     return () => window.clearTimeout(timer);
   }, [path, dismissed, hidden, roadmap]);
+
+  // On phones the launcher steps aside while the visitor reads downward and
+  // returns on any upward scroll or near the top, like the Safari toolbar.
+  useEffect(() => {
+    if (hidden) return;
+    const phone = window.matchMedia("(max-width: 767px)");
+    let lastY = window.scrollY;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const y = Math.max(0, window.scrollY);
+      const delta = y - lastY;
+      if (y > 160 && Math.abs(delta) < 8) return;
+      lastY = y;
+      setTucked(phone.matches && y > 160 && delta > 0);
+    };
+    const onScroll = () => {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    };
+    const onBreakpoint = () => {
+      if (!phone.matches) setTucked(false);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    phone.addEventListener("change", onBreakpoint);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      phone.removeEventListener("change", onBreakpoint);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, [hidden]);
 
   // Mobile keyboards can shrink the visible viewport without moving fixed elements.
   useEffect(() => {
@@ -63,7 +94,7 @@ export function SupportLauncher() {
   };
 
   return (
-    <div ref={root} className={cn(styles.root, roadmap && styles.roadmap)}>
+    <div ref={root} className={cn(styles.root, roadmap && styles.roadmap, tucked && !open && styles.tucked)}>
       {visited && <ConciergePanel open={open} pathname={path} ctx={context} onClose={closePanel} />}
       <div className={cn(styles.dock, open && styles.dockOpen)}>
         <button
@@ -86,6 +117,7 @@ export function SupportLauncher() {
           <span className={styles.seal} aria-hidden="true">
             {open ? <ChevronDown size={18} /> : <ParsoryRibbonLogo size={23} />}
           </span>
+          {showPrompt && <span className={styles.nudge} aria-hidden="true" />}
           {!open && (
             <span className={styles.launchText}>
               <span>Ask Parsory</span>

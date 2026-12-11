@@ -173,7 +173,7 @@ export function buildLocalConciergeReply(
       ...base, kind: "domain", suggestedCategory: "scanner",
       text: de ? `Öffne den kostenlosen Scan für **${domain}**. Die Domain ist bereits eingetragen. Nach dem Scan zeigt der Bericht, welche Inhalte direkt lesbar sind, was erst im Browser erscheint und welchen Punkt du zuerst verbessern kannst.`
         : `Open the free scan with **${domain}** already filled in. Once you run it, the report shows what is readable in the first response, what appears only in the browser, and which issue to tackle first.`,
-      actions: [{ label: de ? "Kostenlosen Scan vorbereiten" : "Prepare free scan", href: `/?domain=${encodeURIComponent(domain)}#hero-scan-url-input`, emphasis: "primary" }],
+      actions: [{ label: de ? "Kostenlosen Scan vorbereiten" : "Prepare free scan", href: `/?domain=${encodeURIComponent(domain)}`, emphasis: "primary" }],
       suggestedTopics: topicsById(["scanner-ssr-gap-score", "sales-business-outcomes"], locale),
     };
   }

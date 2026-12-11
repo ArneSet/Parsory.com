@@ -178,7 +178,7 @@ describe("Parsory product and integration guidance", () => {
   it("hands only the hostname to the scanner, preserves www and waits for the visitor to submit", () => {
     const reply = buildLocalConciergeReply("https://www.example.org/menu?ref=visitor#offer");
     expect(reply.kind).toBe("domain");
-    expect(reply.actions[0]?.href).toBe("/?domain=www.example.org#hero-scan-url-input");
+    expect(reply.actions[0]?.href).toBe("/?domain=www.example.org");
     expect(JSON.stringify(reply)).not.toContain("ref=visitor");
     expect(buildLocalConciergeReply("person@example.org").kind).not.toBe("domain");
     expect(buildLocalConciergeReply("llms.txt").kind).not.toBe("domain");
