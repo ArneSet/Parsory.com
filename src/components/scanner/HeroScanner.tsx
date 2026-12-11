@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { AlertTriangle } from "lucide-react";
-import { HERO_SCAN_INPUT_ID, focusHeroScanInput } from "@/components/scanner/hero-scan-target";
+import { HERO_SCAN_INPUT_ID, HERO_SCAN_PREFILL_EVENT, focusHeroScanInput } from "@/components/scanner/hero-scan-target";
 import { ScanFocusSlider } from "@/components/scanner/ScanFocusSlider";
 import { ScanLiveStatus } from "@/components/scanner/ScanLiveStatus";
 import { ScanUrlForm } from "@/components/scanner/ScanUrlForm";
@@ -53,6 +53,16 @@ export function HeroScanner({ initialUrl = "" }: { initialUrl?: string }) {
   useEffect(() => {
     if (initialUrl) focusHeroScanInput();
   }, [initialUrl]);
+
+  // Ask Parsory on the homepage hands over a domain in place (see prefillHeroScan).
+  useEffect(() => {
+    const onPrefill = (event: Event) => {
+      const next = (event as CustomEvent<unknown>).detail;
+      if (typeof next === "string" && !isScanning) setUrl(next);
+    };
+    window.addEventListener(HERO_SCAN_PREFILL_EVENT, onPrefill);
+    return () => window.removeEventListener(HERO_SCAN_PREFILL_EVENT, onPrefill);
+  }, [isScanning, setUrl]);
 
   const handleDemoScan = (domain: string) => {
     const target = `https://${domain}`;

@@ -198,6 +198,22 @@ function focusHomeScanner(): void {
     .catch(() => undefined);
 }
 
+/**
+ * "Prepare free scan" on the homepage: fill the hero field in place and glide up to it,
+ * instead of a server round trip that could leave the visitor looking at an unchanged
+ * screen. Falls back to a normal navigation if the hero is not mounted.
+ */
+function prefillHomeScanner(href: string, fallback: () => void): void {
+  const domain = new URLSearchParams(href.split("?")[1] ?? "").get("domain");
+  if (!domain) return fallback();
+  void import("@/components/scanner/hero-scan-target")
+    .then(({ prefillHeroScan }) => {
+      if (!prefillHeroScan(`https://${domain}`)) return fallback();
+      window.history.replaceState(null, "", href);
+    })
+    .catch(fallback);
+}
+
 type NavigateHandler = (event?: ReactMouseEvent) => void;
 
 interface ActionCtaProps {
@@ -256,6 +272,21 @@ function ActionCta({ action, pathname, onAskTopic, onNavigate }: ActionCtaProps)
     );
   }
 
+  if (pathname === "/" && action.href.startsWith("/?domain=")) {
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          onNavigate();
+          prefillHomeScanner(action.href, () => window.location.assign(action.href));
+        }}
+        className={skin}
+      >
+        {content}
+      </button>
+    );
+  }
+
   if (isGatedHref(action.href)) {
     return (
       <span className="contents" onClick={onNavigate}>
@@ -267,14 +298,7 @@ function ActionCta({ action, pathname, onAskTopic, onNavigate }: ActionCtaProps)
   }
 
   return (
-    <Link
-      href={action.href}
-      prefetch={action.href.startsWith("/?domain=") ? false : null}
-      // On the homepage the hero itself reveals and focuses the prefilled field, scrolling only when it is off screen.
-      scroll={pathname === "/" && action.href.startsWith("/?domain=") ? false : undefined}
-      onClick={onNavigate}
-      className={skin}
-    >
+    <Link href={action.href} prefetch={action.href.startsWith("/?domain=") ? false : null} onClick={onNavigate} className={skin}>
       {content}
     </Link>
   );

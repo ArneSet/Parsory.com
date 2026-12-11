@@ -6,6 +6,9 @@ import { scrollPageTo } from "@/components/story/smooth-scroll";
  */
 export const HERO_SCAN_INPUT_ID = "hero-scan-url-input";
 
+/** Window event that hands a URL to the mounted hero scanner without a navigation. */
+export const HERO_SCAN_PREFILL_EVENT = "parsory:hero-scan-prefill";
+
 function heroInput(): HTMLInputElement | null {
   const input = document.getElementById(HERO_SCAN_INPUT_ID);
   return input instanceof HTMLInputElement ? input : null;
@@ -36,4 +39,21 @@ export function focusHeroScanInput(): void {
   revealHeroScanInput();
   const input = heroInput();
   if (input && !input.disabled) input.focus({ preventScroll: true });
+}
+
+/**
+ * Homepage path for "Prepare free scan": fills the hero field right away,
+ * glides up to it and places the caret, with no server round trip. Returns
+ * false when no hero scanner is mounted, so the caller can navigate instead.
+ */
+export function prefillHeroScan(url: string): boolean {
+  if (!heroInput()) return false;
+  window.dispatchEvent(new CustomEvent<string>(HERO_SCAN_PREFILL_EVENT, { detail: url }));
+  scrollPageTo(0);
+  // Focus after React has rendered the new value; preventScroll keeps the glide intact.
+  requestAnimationFrame(() => {
+    const input = heroInput();
+    if (input && !input.disabled) input.focus({ preventScroll: true });
+  });
+  return true;
 }
