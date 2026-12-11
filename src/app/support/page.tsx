@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { SupportCenterClient } from "@/components/support/SupportCenterClient";
-import { getCurrentUser } from "@/lib/auth/session";
+import { getAnonToken, getCurrentUser } from "@/lib/auth/session";
+import type { SupportScanOption } from "@/lib/support/ticket-scans";
+import { loadSupportScanOptions } from "@/lib/support/ticket-scans.server";
 
 export const dynamic = "force-dynamic";
 
@@ -19,16 +21,29 @@ export default async function SupportPage({
   const params = await searchParams;
 
   let initialEmail: string | null = null;
+  let userId: string | null = null;
   try {
     const user = await getCurrentUser();
     initialEmail = user?.email ?? null;
+    userId = user?.id ?? null;
   } catch {
     initialEmail = null;
+  }
+
+  // The visitor's own scans feed the ticket's domain and scan pickers. Guests
+  // see the unclaimed scans of their anonymous browser token.
+  let scanOptions: SupportScanOption[] = [];
+  try {
+    const anonToken = userId ? null : await getAnonToken();
+    scanOptions = await loadSupportScanOptions({ userId, anonToken });
+  } catch {
+    scanOptions = [];
   }
 
   return (
     <SupportCenterClient
       initialEmail={initialEmail}
+      scanOptions={scanOptions}
       initialTopicId={params.topic ?? null}
       initialLocale={params.lang === "de" ? "de" : "en"}
       initialEscalate={params.escalate === "1"}

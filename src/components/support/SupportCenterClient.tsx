@@ -33,9 +33,12 @@ import {
   SupportTicketForm,
   type TicketPrefill,
 } from "./SupportTicketForm";
+import type { SupportScanOption } from "@/lib/support/ticket-scans";
 
 interface SupportCenterClientProps {
   initialEmail?: string | null;
+  /** The visitor's own latest scans for the ticket's domain and scan pickers. */
+  scanOptions?: readonly SupportScanOption[];
   initialTopicId?: string | null;
   initialLocale?: AssistantLocale;
   initialEscalate?: boolean;
@@ -175,6 +178,7 @@ function scrollBehavior(): ScrollBehavior {
  */
 export function SupportCenterClient({
   initialEmail,
+  scanOptions = [],
   initialTopicId,
   initialLocale = "en",
   initialEscalate = false,
@@ -525,7 +529,11 @@ export function SupportCenterClient({
               </div>
 
               <div id="support-ticket-panel" className="min-w-0 lg:col-span-8">
-                <SupportTicketForm initialEmail={initialEmail} prefill={prefill} />
+                <SupportTicketForm
+                  initialEmail={initialEmail}
+                  scanOptions={scanOptions}
+                  prefill={prefill}
+                />
               </div>
             </div>
           ) : (
