@@ -9,6 +9,7 @@ const {
   mockInsertReturning,
   mockUpdateSet,
   mockSelectLimit,
+  mockResolveOwnedScan,
 } = vi.hoisted(() => ({
   mockCheckRateLimit: vi.fn(),
   mockGetCurrentUser: vi.fn(),
@@ -18,6 +19,7 @@ const {
   mockInsertReturning: vi.fn(),
   mockUpdateSet: vi.fn(),
   mockSelectLimit: vi.fn(),
+  mockResolveOwnedScan: vi.fn(),
 }));
 
 vi.mock("@/lib/redis", () => ({
@@ -27,6 +29,11 @@ vi.mock("@/lib/redis", () => ({
 vi.mock("@/lib/auth/session", () => ({
   getClientIp: () => "203.0.113.42",
   getCurrentUser: mockGetCurrentUser,
+  getAnonToken: vi.fn().mockResolvedValue(null),
+}));
+
+vi.mock("@/lib/support/ticket-scans.server", () => ({
+  resolveOwnedSupportScan: mockResolveOwnedScan,
 }));
 
 vi.mock("@/lib/support/email", () => ({
@@ -82,6 +89,7 @@ describe("POST /api/support/tickets", () => {
     ]);
     mockSendAck.mockResolvedValue({ deliveredVia: "dev-console" });
     mockSendAlert.mockResolvedValue({ deliveredVia: "dev-console" });
+    mockResolveOwnedScan.mockResolvedValue(null);
   });
 
   it("enforces IP rate limiting with HTTP 429 and Retry-After", async () => {
@@ -175,5 +183,65 @@ describe("POST /api/support/tickets", () => {
         founderAlertSentAt: expect.any(Date),
       }),
     );
+  });
+
+  it("always replies to the signed-in account address, whatever the client sends", async () => {
+    mockGetCurrentUser.mockResolvedValueOnce({
+      id: "user-pass-1",
+      email: "owner@customer.example",
+      plan: "free",
+      auditPassCredits: 2,
+    });
+
+    const res = await POST(
+      makeRequest({
+        email: "someone-else@elsewhere.example",
+        category: "billing",
+        subject: "Invoice question",
+        message: "Where can I download the PDF invoice for my Headless Kit Pass?",
+        privacyAccepted: true,
+      }),
+    );
+
+    expect(res.status).toBe(201);
+    expect(mockInsertValues).toHaveBeenCalledWith(
+      expect.objectContaining({ email: "owner@customer.example", userId: "user-pass-1" }),
+    );
+    expect(mockSendAck).toHaveBeenCalledWith(
+      expect.objectContaining({ email: "owner@customer.example" }),
+    );
+    const json = (await res.json()) as { message: string };
+    expect(json.message).toContain("owner@customer.example");
+    expect(json.message).not.toContain("elsewhere.example");
+  });
+
+  it("keeps an owned scan (filling its domain) and drops a foreign one", async () => {
+    mockGetCurrentUser.mockResolvedValue({
+      id: "user-1",
+      email: "owner@customer.example",
+      plan: "free",
+      auditPassCredits: 0,
+    });
+    const ownedId = "4f93c95d-2d73-4a7e-9a51-0c1d2e3f4a5b";
+    mockResolveOwnedScan.mockResolvedValueOnce({ id: ownedId, domain: "customer.example" });
+
+    const base = {
+      email: "owner@customer.example",
+      category: "scanner",
+      subject: "Score looks wrong",
+      message: "The SSR score dropped after a deploy although nothing changed in the markup.",
+      privacyAccepted: true,
+    };
+
+    await POST(makeRequest({ ...base, scanId: ownedId }));
+    expect(mockInsertValues).toHaveBeenLastCalledWith(
+      expect.objectContaining({ scanId: ownedId, domainOrUrl: "customer.example" }),
+    );
+
+    await POST(makeRequest({ ...base, scanId: "9a9a9a9a-0000-4000-8000-000000000999" }));
+    expect(mockInsertValues).toHaveBeenLastCalledWith(
+      expect.objectContaining({ scanId: null, domainOrUrl: null }),
+    );
+    mockGetCurrentUser.mockResolvedValue(null);
   });
 });
