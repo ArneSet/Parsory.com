@@ -1,15 +1,26 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import Link from "next/link";
-import { AlertCircle, Check, ChevronDown, Loader2, Plus } from "lucide-react";
+import { AlertCircle, Check, ChevronDown, Globe2, Loader2, Lock, Plus } from "lucide-react";
 import { INPUT_FIELD, PRIMARY_BUTTON } from "@/components/ui/buttons";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { LEGAL_ENTITY } from "@/config/legal";
 import type { SupportTicketCategory } from "@/db/schema";
 import { useAccessGate } from "@/hooks/useAccessGate";
+import {
+  buildSupportDomainOptions,
+  filterSupportScans,
+  formatSupportScanStamp,
+  type SupportScanOption,
+} from "@/lib/support/ticket-scans";
 import { SUPPORT_CATEGORIES } from "@/lib/support/validation";
 import { cn } from "@/lib/utils/cn";
+import {
+  ScanStatusChip,
+  SupportContextPicker,
+  type PickerOption,
+} from "./SupportContextPicker";
 
 export interface TicketPrefill {
   category: SupportTicketCategory;
@@ -23,7 +34,10 @@ export interface TicketPrefill {
 }
 
 interface SupportTicketFormProps {
+  /** The signed-in account's address. When set, replies always go there. */
   initialEmail?: string | null;
+  /** The visitor's own latest scans, newest first, for the context pickers. */
+  scanOptions?: readonly SupportScanOption[];
   prefill: TicketPrefill | null;
 }
 
@@ -42,24 +56,35 @@ const QUIET_ACTION =
 const GATE_REASON =
   "Private Preview — verify your whitelisted email before submitting a support ticket.";
 
+/** Picker values that are not a domain or scan ID. */
+const NO_DOMAIN = "";
+const OTHER_DOMAIN = "__other__";
+const NO_SCAN = "";
+
+const MUTED_ROW = "truncate text-[#9BA3B3]";
+
 /**
- * The contact form, reduced to what a person writes: email, topic, subject, message.
- * Technical context (domain, scan ID) stays behind one quiet disclosure. No frame:
- * the fields are the only surfaces.
+ * The contact form, reduced to what a person writes: topic, subject, message.
+ * Signed-in tickets reply to the account address, and the technical context is
+ * picked from the visitor's own scans instead of typed. No frame: the fields are
+ * the only surfaces.
  */
 export function SupportTicketForm({
   initialEmail,
+  scanOptions = [],
   prefill,
 }: SupportTicketFormProps) {
   const { isLocked, openAccessGateModal, markLocked } = useAccessGate();
-  const [email, setEmail] = useState(initialEmail ?? "");
+  const accountEmail = initialEmail?.trim() || null;
+  const [email, setEmail] = useState(accountEmail ?? "");
   const [category, setCategory] = useState<SupportTicketCategory>(
     prefill?.category ?? "billing",
   );
   const [subject, setSubject] = useState(prefill?.subject ?? "");
   const [message, setMessage] = useState(prefill?.message ?? "");
+  const [domainChoice, setDomainChoice] = useState<string>(NO_DOMAIN);
   const [domainOrUrl, setDomainOrUrl] = useState("");
-  const [scanId, setScanId] = useState("");
+  const [scanChoice, setScanChoice] = useState<string>(NO_SCAN);
   const [showOptional, setShowOptional] = useState(false);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [honeypot, setHoneypot] = useState("");
@@ -143,7 +168,133 @@ export function SupportTicketForm({
 
   const activeCategoryMeta =
     SUPPORT_CATEGORIES.find((c) => c.id === category) ?? SUPPORT_CATEGORIES[0]!;
-  const optionalOpen = showOptional || domainOrUrl !== "" || scanId !== "";
+
+  const hasScans = scanOptions.length > 0;
+  const domainOptions = useMemo(
+    () => buildSupportDomainOptions(scanOptions),
+    [scanOptions],
+  );
+  const pickedDomain =
+    domainChoice === NO_DOMAIN || domainChoice === OTHER_DOMAIN ? null : domainChoice;
+  const visibleScans = useMemo(
+    () => filterSupportScans(scanOptions, pickedDomain),
+    [scanOptions, pickedDomain],
+  );
+
+  const domainPickerOptions = useMemo<PickerOption[]>(
+    () => [
+      {
+        value: NO_DOMAIN,
+        label: "Not about a specific domain",
+        content: <span className={MUTED_ROW}>Not about a specific domain</span>,
+      },
+      ...domainOptions.map((option) => ({
+        value: option.domain,
+        label: option.domain,
+        content: (
+          <>
+            <Globe2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#7D8597]" />
+            <span className="min-w-0 flex-1 truncate font-mono text-[13px] text-[#E6E9F5]">
+              {option.domain}
+            </span>
+            <span className="parsory-tabular hidden shrink-0 text-[11.5px] text-[#7D8597] sm:inline">
+              {option.scanCount === 1 ? "1 scan" : `${option.scanCount} scans`}
+            </span>
+            <ScanStatusChip scan={option.latest} />
+          </>
+        ),
+        trigger: (
+          <>
+            <Globe2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#7D8597]" />
+            <span className="min-w-0 truncate font-mono text-[13px] text-[#E6E9F5]">
+              {option.domain}
+            </span>
+          </>
+        ),
+      })),
+      {
+        value: OTHER_DOMAIN,
+        label: "Another domain",
+        content: (
+          <>
+            <Plus aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#7D8597]" />
+            <span className={MUTED_ROW}>Another domain…</span>
+          </>
+        ),
+        trigger: (
+          <>
+            <Plus aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#7D8597]" />
+            <span className="truncate text-[#E6E9F5]">Another domain</span>
+          </>
+        ),
+      },
+    ],
+    [domainOptions],
+  );
+
+  const scanPickerOptions = useMemo<PickerOption[]>(
+    () => [
+      {
+        value: NO_SCAN,
+        label: "Not about a specific scan",
+        content: <span className={MUTED_ROW}>Not about a specific scan</span>,
+      },
+      ...visibleScans.map((scan) => {
+        const stamp = formatSupportScanStamp(scan.createdAt);
+        return {
+          value: scan.id,
+          label: pickedDomain ? stamp : `${scan.domain}, ${stamp}`,
+          content: (
+            <>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="parsory-tabular truncate text-[13px] text-[#E6E9F5]">
+                  {stamp}
+                </span>
+                {!pickedDomain && (
+                  <span className="truncate font-mono text-[11.5px] text-[#7D8597]">
+                    {scan.domain}
+                  </span>
+                )}
+              </span>
+              <ScanStatusChip scan={scan} />
+            </>
+          ),
+          trigger: (
+            <>
+              <span className="parsory-tabular min-w-0 truncate text-[13px] text-[#E6E9F5]">
+                {pickedDomain ? stamp : `${scan.domain} · ${stamp}`}
+              </span>
+              <ScanStatusChip scan={scan} />
+            </>
+          ),
+        };
+      }),
+    ],
+    [visibleScans, pickedDomain],
+  );
+
+  const chooseDomain = (value: string) => {
+    setDomainChoice(value);
+    // A scan from another domain no longer fits the ticket.
+    const scan = scanOptions.find((item) => item.id === scanChoice);
+    if (scan && scan.domain !== value) setScanChoice(NO_SCAN);
+    if (value === OTHER_DOMAIN) {
+      requestAnimationFrame(() => domainRef.current?.focus({ preventScroll: true }));
+    }
+  };
+
+  const chooseScan = (value: string) => {
+    setScanChoice(value);
+    const scan = scanOptions.find((item) => item.id === value);
+    if (scan) setDomainChoice(scan.domain);
+  };
+
+  const submittedDomain = !hasScans
+    ? domainOrUrl.trim()
+    : domainChoice === OTHER_DOMAIN
+      ? domainOrUrl.trim()
+      : (pickedDomain ?? "");
+  const optionalOpen = hasScans || showOptional || domainOrUrl !== "";
 
   const submitTicket = async () => {
     setSubmitting(true);
@@ -154,12 +305,12 @@ export function SupportTicketForm({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email,
+          email: accountEmail ?? email,
           category,
           subject,
           message,
-          domainOrUrl: domainOrUrl.trim() || undefined,
-          scanId: scanId.trim() || undefined,
+          domainOrUrl: submittedDomain || undefined,
+          scanId: scanChoice || undefined,
           assistantTopicId: prefill?.topicId,
           locale: prefill?.locale ?? "en",
           privacyAccepted,
@@ -196,12 +347,13 @@ export function SupportTicketForm({
 
       setReceipt({
         ticketCode: data.ticketCode,
-        email,
+        email: accountEmail ?? email,
         emailAckDelivered: Boolean(data.emailAckDelivered),
       });
       setMessage("");
       setDomainOrUrl("");
-      setScanId("");
+      setDomainChoice(NO_DOMAIN);
+      setScanChoice(NO_SCAN);
       setShowOptional(false);
     } catch {
       setError(
@@ -291,24 +443,53 @@ export function SupportTicketForm({
         />
       </div>
 
-      {/* Email + topic share one 44px baseline */}
+      {/* Reply address + topic share one 44px baseline */}
       <div className="grid gap-6 sm:grid-cols-2">
-        <div className="min-w-0">
-          <label htmlFor="support-email" className={LABEL}>
-            Email
-          </label>
-          <input
-            ref={emailRef}
-            id="support-email"
-            type="email"
-            required
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@company.com"
-            className={cn(FIELD, "h-11 px-3.5")}
-          />
-        </div>
+        {accountEmail ? (
+          <div className="min-w-0">
+            <span id="support-email-label" className={LABEL}>
+              Reply to
+            </span>
+            <div
+              role="group"
+              aria-labelledby="support-email-label"
+              aria-describedby="support-email-note"
+              className="flex h-11 min-w-0 items-center gap-2.5 rounded-xl border border-white/[0.06] bg-white/[0.015] px-3.5"
+            >
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#34D399] shadow-[0_0_8px_rgba(52,211,153,0.55)]"
+              />
+              <span className="min-w-0 flex-1 truncate text-[14px] text-[#E6E9F5]">
+                {accountEmail}
+              </span>
+              <span
+                id="support-email-note"
+                className="inline-flex shrink-0 items-center gap-1 text-[11.5px] text-[#7D8597]"
+              >
+                <Lock aria-hidden="true" className="h-3 w-3" />
+                Your account
+              </span>
+            </div>
+          </div>
+        ) : (
+          <div className="min-w-0">
+            <label htmlFor="support-email" className={LABEL}>
+              Email
+            </label>
+            <input
+              ref={emailRef}
+              id="support-email"
+              type="email"
+              required
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@company.com"
+              className={cn(FIELD, "h-11 px-3.5")}
+            />
+          </div>
+        )}
 
         <div className="min-w-0">
           <label id="support-category-label" htmlFor="support-category" className={LABEL}>
@@ -427,16 +608,63 @@ export function SupportTicketForm({
           className={cn(QUIET_ACTION, "-mt-2")}
         >
           <Plus aria-hidden="true" className="h-3.5 w-3.5" />
-          Add affected domain or scan ID (optional)
+          Add affected domain (optional)
         </button>
       )}
 
-      <div
-        id="support-optional-fields"
-        hidden={!optionalOpen}
-        className="grid gap-6 sm:grid-cols-2"
-      >
-        <div className="min-w-0">
+      {hasScans ? (
+        <div id="support-optional-fields" className="grid gap-6 sm:grid-cols-2">
+          <div className="min-w-0">
+            <span id="support-domain-label" className={LABEL}>
+              Affected domain <span className={OPTIONAL_TAG}>(optional)</span>
+            </span>
+            <SupportContextPicker
+              id="support-domain-picker"
+              labelId="support-domain-label"
+              options={domainPickerOptions}
+              value={domainChoice}
+              onChange={chooseDomain}
+            />
+            {domainChoice === OTHER_DOMAIN && (
+              <>
+                <label htmlFor="support-domain" className="sr-only">
+                  Other domain or URL
+                </label>
+                <input
+                  ref={domainRef}
+                  id="support-domain"
+                  type="text"
+                  maxLength={255}
+                  value={domainOrUrl}
+                  onChange={(e) => setDomainOrUrl(e.target.value)}
+                  placeholder="https://example.com"
+                  className={cn(FIELD, "mt-2 h-11 px-3.5 font-mono")}
+                />
+              </>
+            )}
+          </div>
+
+          <div className="min-w-0">
+            <span id="support-scan-label" className={LABEL}>
+              Related scan <span className={OPTIONAL_TAG}>(optional)</span>
+            </span>
+            {domainChoice === OTHER_DOMAIN ? (
+              <p className="flex h-11 items-center rounded-xl border border-dashed border-white/[0.08] px-3.5 text-[13px] text-[#7D8597]">
+                No scans for this domain yet
+              </p>
+            ) : (
+              <SupportContextPicker
+                id="support-scan-picker"
+                labelId="support-scan-label"
+                options={scanPickerOptions}
+                value={scanChoice}
+                onChange={chooseScan}
+              />
+            )}
+          </div>
+        </div>
+      ) : (
+        <div id="support-optional-fields" hidden={!optionalOpen}>
           <label htmlFor="support-domain" className={LABEL}>
             Affected domain or URL <span className={OPTIONAL_TAG}>(optional)</span>
           </label>
@@ -448,25 +676,10 @@ export function SupportTicketForm({
             value={domainOrUrl}
             onChange={(e) => setDomainOrUrl(e.target.value)}
             placeholder="https://example.com"
-            className={cn(FIELD, "h-11 px-3.5 font-mono")}
+            className={cn(FIELD, "h-11 px-3.5 font-mono sm:max-w-[calc(50%-0.75rem)]")}
           />
         </div>
-
-        <div className="min-w-0">
-          <label htmlFor="support-scan-id" className={LABEL}>
-            Scan ID <span className={OPTIONAL_TAG}>(optional)</span>
-          </label>
-          <input
-            id="support-scan-id"
-            type="text"
-            maxLength={100}
-            value={scanId}
-            onChange={(e) => setScanId(e.target.value)}
-            placeholder="e.g. 4f93c95d-2d73-…"
-            className={cn(FIELD, "h-11 px-3.5 font-mono")}
-          />
-        </div>
-      </div>
+      )}
 
       <label className="flex cursor-pointer items-start gap-3 text-[12.5px] leading-relaxed text-[#9BA3B3]">
         <input

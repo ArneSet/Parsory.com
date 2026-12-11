@@ -8,13 +8,14 @@ import {
   users,
   type SupportAccountTier,
 } from "@/db/schema";
-import { getClientIp, getCurrentUser } from "@/lib/auth/session";
+import { getAnonToken, getClientIp, getCurrentUser } from "@/lib/auth/session";
 import { checkRateLimit } from "@/lib/redis";
 import {
   sendSupportTicketCustomerAckEmail,
   sendSupportTicketFounderAlertEmail,
   type SupportTicketEmailPayload,
 } from "@/lib/support/email";
+import { resolveOwnedSupportScan } from "@/lib/support/ticket-scans.server";
 import {
   generateSupportTicketCode,
   resolveAccountTierFromUser,
@@ -80,6 +81,18 @@ export async function POST(request: Request) {
 
     const data = parsed.data;
 
+    // Resolve signed-in session (if any) without failing unauthenticated submissions
+    let sessionUser = null;
+    try {
+      sessionUser = await getCurrentUser();
+    } catch {
+      sessionUser = null;
+    }
+
+    // A signed-in ticket always replies to the account's own address; the client
+    // cannot redirect the confirmation (or the reply thread) to another inbox.
+    const ticketEmail = (sessionUser?.email ?? data.email).trim().toLowerCase();
+
     // Silent honeypot absorption: bots filling the hidden `website` input get a
     // synthetic 200 without touching PostgreSQL or consuming Resend quota.
     if (data.website && data.website.trim().length > 0) {
@@ -97,7 +110,7 @@ export async function POST(request: Request) {
     }
 
     const emailRate = await checkRateLimit({
-      key: `support:ticket:email:${hashRateLimitEmail(data.email)}`,
+      key: `support:ticket:email:${hashRateLimitEmail(ticketEmail)}`,
       limit: 3,
       windowSeconds: 900,
     });
@@ -117,14 +130,6 @@ export async function POST(request: Request) {
 
     const db = getDb();
 
-    // Resolve signed-in session (if any) without failing unauthenticated submissions
-    let sessionUser = null;
-    try {
-      sessionUser = await getCurrentUser();
-    } catch {
-      sessionUser = null;
-    }
-
     // Internal triage context: match account tier for founder alert & DB record
     // without EVER leaking account existence in the HTTP response.
     let matchedUser = sessionUser;
@@ -132,9 +137,30 @@ export async function POST(request: Request) {
       const [byEmail] = await db
         .select()
         .from(users)
-        .where(eq(users.email, data.email))
+        .where(eq(users.email, ticketEmail))
         .limit(1);
       matchedUser = byEmail ?? null;
+    }
+
+    // Scan context comes from a picker of the visitor's own scans. Anything that
+    // does not belong to the submitter is dropped instead of stored.
+    let scanId: string | null = null;
+    let domainOrUrl: string | null = data.domainOrUrl ?? null;
+    if (data.scanId) {
+      let anonToken: string | null = null;
+      try {
+        anonToken = await getAnonToken();
+      } catch {
+        anonToken = null;
+      }
+      const ownedScan = await resolveOwnedSupportScan(data.scanId, {
+        userId: sessionUser?.id ?? null,
+        anonToken,
+      });
+      if (ownedScan) {
+        scanId = ownedScan.id;
+        domainOrUrl ??= ownedScan.domain;
+      }
     }
 
     const accountTier: SupportAccountTier = resolveAccountTierFromUser(matchedUser);
@@ -152,15 +178,15 @@ export async function POST(request: Request) {
           .insert(supportTickets)
           .values({
             ticketCode,
-            email: data.email,
+            email: ticketEmail,
             userId: sessionUser?.id ?? matchedUser?.id ?? null,
             accountTier,
             category: data.category,
             priority,
             subject: data.subject,
             message: data.message,
-            domainOrUrl: data.domainOrUrl ?? null,
-            scanId: data.scanId ?? null,
+            domainOrUrl,
+            scanId,
             assistantTopicId: data.assistantTopicId ?? null,
             locale: data.locale,
             status: "open",
@@ -187,15 +213,15 @@ export async function POST(request: Request) {
 
     const emailPayload: SupportTicketEmailPayload = {
       ticketCode,
-      email: data.email,
+      email: ticketEmail,
       category: data.category,
       priority,
       accountTier,
       auditPassCredits: matchedUser?.auditPassCredits ?? 0,
       subject: data.subject,
       message: data.message,
-      domainOrUrl: data.domainOrUrl ?? null,
-      scanId: data.scanId ?? null,
+      domainOrUrl,
+      scanId,
       assistantTopicId: data.assistantTopicId ?? null,
       locale: data.locale,
       createdAtIso: now.toISOString(),
@@ -215,6 +241,15 @@ export async function POST(request: Request) {
     if (alertResult.status === "rejected") {
       console.error("[api/support/tickets] Founder alert email error:", alertResult.reason);
     }
+    // One greppable line per ticket: `docker logs parsory-web-prod | grep support/tickets`
+    // shows which Resend message IDs to look up when a mail never shows up.
+    console.info(
+      `[api/support/tickets] ${ticketCode} ack=${
+        ackResult.status === "fulfilled" ? (ackResult.value.messageId ?? ackResult.value.deliveredVia) : "failed"
+      } alert=${
+        alertResult.status === "fulfilled" ? (alertResult.value.messageId ?? alertResult.value.deliveredVia) : "failed"
+      }`,
+    );
 
     if (ticketId && (ackSentAt || alertSentAt)) {
       await db
@@ -234,8 +269,8 @@ export async function POST(request: Request) {
         emailAckDelivered: ackSentAt !== null,
         message:
           data.locale === "de"
-            ? `Ihre Support-Anfrage (${ticketCode}) ist eingegangen. Eine Bestätigung wurde an ${data.email} versandt.`
-            : `Your support request (${ticketCode}) has been logged. A confirmation email has been sent to ${data.email}.`,
+            ? `Ihre Support-Anfrage (${ticketCode}) ist eingegangen. Eine Bestätigung wurde an ${ticketEmail} versandt.`
+            : `Your support request (${ticketCode}) has been logged. A confirmation email has been sent to ${ticketEmail}.`,
       },
       { status: 201 },
     );
