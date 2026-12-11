@@ -1,459 +1,374 @@
 import type { SupportTicketCategory } from "@/db/schema";
+import { PRO_MAX_MONITORED_DOMAINS } from "@/lib/billing/plans";
+import { isValidDomainSlug } from "@/lib/utils/url";
+import { socialReply, withoutGreeting } from "./small-talk";
+import { conversationIntent, exampleFor, isAboutConcierge, mentionedIndustry, type ConversationPrompt } from "./sales-conversation";
 import {
   getSupportTopicById,
+  localizeSupportTopic,
   matchSupportQuery,
   normalizeSupportText,
   type SupportActionLink,
   type SupportTopic,
 } from "./knowledge";
 
+type ReplyLocale = "en" | "de";
+
 export interface ConciergeHistoryTurn {
   role: "user" | "assistant";
   text: string;
+  topicId?: string;
+  guideStep?: number;
+  locale?: ReplyLocale;
+  nextPrompt?: ConversationPrompt;
+  candidateTopicId?: string;
 }
 
 export interface ConciergeReply {
   text: string;
-  locale: "en" | "de";
-  source: "local" | "llm";
+  locale: ReplyLocale;
+  source: "local";
   kind: "conversation" | "domain" | "playbook" | "clarify" | "human";
   topic: SupportTopic | null;
+  nextPrompt?: ConversationPrompt;
+  /** Zero-based index into the localized guide. Only set for a single-step answer. */
+  guideStep?: number;
   suggestedTopics: SupportTopic[];
   actions: SupportActionLink[];
   suggestedCategory: SupportTicketCategory;
-  /** Only true when user explicitly asks for human support or after clarifying. */
   offerEscalation: boolean;
 }
 
-const GERMAN_MARKERS = [
-  "hallo",
-  "moin",
-  "servus",
-  "guten",
-  "wie",
-  "was",
-  "warum",
-  "wo",
-  "kann",
-  "koennen",
-  "muss",
-  "ich",
-  "wir",
-  "mein",
-  "meine",
-  "euer",
-  "eure",
-  "danke",
-  "bitte",
-  "hilfe",
-  "geht",
-  "gehts",
-  "preis",
-  "preise",
-  "kosten",
-  "rechnung",
-  "kuendigen",
-  "widerruf",
-  "dsgvo",
-  "funktioniert",
-  "brauche",
-  "habt",
-  "gibt",
-  "nicht",
-  "oder",
-  "und",
-  "fuer",
+export function detectReplyLocale(raw: string, fallback: ReplyLocale = "en"): ReplyLocale {
+  const norm = normalizeSupportText(raw);
+  if (/^(can|could|does|do|is|what|which|where|why|how|i|we)\b/.test(norm)) return "en";
+  if (/\b(alles|mir|dir|morgen|abend|mahlzeit|gruezi|halloechen|tschuess|schoenen|schoenes|freut|verstanden|vielen|dank|schoen|klasse|witz|jemand|bis bald|bis dann|gute nacht|guten tag|was geht|klingt gut|laeuft|erzaehl|perfekt|wetter)\b/.test(norm)) return "de";
+  if (/^(was (?:macht|kann|kostet|zeigt|bringt|bedeutet|uebernimmt)|welchen|braucht|koennt|kennt|habt|uebernehmt|unterstuetzt)\b/.test(norm)) return "de";
+  if (/[äöüß]/i.test(raw) || /\b(hallo|moin|servus|guten|wie|warum|wo|wer|welche\w*|kann|koennen|muss|ich|wir|du|euer|mein\w*|dein\w*|danke|bitte|hilfe|geht\w*|preis\w*|kostet|kosten|rechnung\w*|kuendigen|widerruf|dsgvo|funktioniert|brauche|habt|gibt|nicht|oder|und|fuer|mit|der|das|ist|bei|sicher|weiter|mehr|kunden|umsatz|gewinn|einrichten|schritt\w*)\b/.test(norm)) return "de";
+  if (/\b(i|how|what|can|could|is|does|do|will|are|the|my|hello|hi|thanks|and|yes|next|pricing|price|cost|steps|help|please|with)\b/.test(norm)) return "en";
+  return fallback;
+}
+
+function topicsById(ids: readonly string[], locale: ReplyLocale): SupportTopic[] {
+  return [...new Set(ids)].flatMap((id) => {
+    const topic = getSupportTopicById(id);
+    return topic ? [localizeSupportTopic(topic, locale)] : [];
+  });
+}
+
+// Only an explicit URL/domain invitation may reflect a hostname in an answer.
+// The scan form still validates and submits the actual target separately.
+function pastedDomain(raw: string): string | null {
+  const candidate = raw.replace(/^(?:(?:please|bitte)\s+)?(?:scan|check|pruefe|prüfe|scanne)\s+/i, "").trim();
+  if (/\s|@|\\/.test(candidate)) return null;
+  if (!/^(?:https?:\/\/)?[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+(?::\d+)?(?:[/?#].*)?$/iu.test(candidate)) return null;
+  try {
+    const url = new URL(/^https?:\/\//i.test(candidate) ? candidate : `https://${candidate}`);
+    if (url.port || url.username || url.password) return null;
+    const host = url.hostname.toLowerCase();
+    // Product filenames/framework names like "llms.txt" and "Next.js" are also chat subjects.
+    if (!isValidDomainSlug(host) || /\.(?:\d+|txt|js|ts|json|jsonld|xml|md|zip|css|html|internal|localhost)$/.test(host)) return null;
+    return host;
+  } catch {
+    return null;
+  }
+}
+
+const PLATFORM_GUIDES: ReadonlyArray<[RegExp, string]> = [
+  [/\b(shopify|webflow)\b/, "integration-managed-storefront"],
+  [/\b(wordpress|woocommerce)\b/, "integration-wordpress"],
+  [/\b(next\.?js|vercel)\b/, "integration-nextjs"],
 ];
 
-export function detectReplyLocale(raw: string): "en" | "de" {
-  if (/[äöüßÄÖÜ]/.test(raw)) return "de";
-  const norm = normalizeSupportText(raw);
-  const tokens = norm.split(" ");
-  let deHits = 0;
-  for (const tok of tokens) {
-    if (GERMAN_MARKERS.includes(tok)) {
-      deHits += 1;
-    }
-  }
-  return deHits >= 1 ? "de" : "en";
-}
+// A platform name can be the whole answer to a setup question. Allow ordinary
+// setup vocabulary but leave questions about payments, errors etc. to the index.
+const PLATFORM_SETUP_WORDS = new Set((
+  "i we my our a an the this it is are have do can how use using run runs built existing " +
+  "shop site store website on with in for to into set up setup install integrate connect parsory " +
+  "ich wir mein meine unser unsere habe haben nutze nutzen verwende verwenden betreibe betreiben " +
+  "laeuft mit auf bei ist eine einen ein und wie kann verbinde richte einrichten integriere installieren"
+).split(" "));
 
-function pickTopics(ids: readonly string[]): SupportTopic[] {
-  return ids
-    .map((id) => getSupportTopicById(id))
-    .filter((t): t is SupportTopic => t !== null);
-}
-
-function extractDomainCandidate(raw: string): string | null {
-  const urlMatch = raw.match(/https?:\/\/([a-z0-9.-]+\.[a-z]{2,})/i);
-  if (urlMatch?.[1]) {
-    return urlMatch[1].toLowerCase().replace(/^www\./, "");
-  }
-  const bareMatch = raw.match(
-    /\b([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(?:com|de|io|ai|dev|app|org|net|eu|co|uk|ch|at|shop|store|cloud|tech))\b/i,
-  );
-  if (bareMatch?.[1]) {
-    const candidate = bareMatch[1].toLowerCase().replace(/^www\./, "");
-    if (candidate !== "parsory.com" && candidate !== "example.com") {
-      return candidate;
-    }
+function platformFromSetup(norm: string): SupportTopic | null {
+  for (const [pattern, id] of PLATFORM_GUIDES) {
+    if (!pattern.test(norm)) continue;
+    const rest = norm.replace(pattern, "").split(/\s+/).filter(Boolean);
+    if (rest.every((word) => PLATFORM_SETUP_WORDS.has(word))) return getSupportTopicById(id);
   }
   return null;
 }
 
-function defaultTopicsForPath(pathname: string): SupportTopic[] {
-  if (pathname.startsWith("/pricing")) {
-    return pickTopics([
-      "billing-plans-compare",
-      "sales-why-not-free-checkers",
-      "sales-second-door-no-rebuild",
-    ]);
-  }
-  if (pathname.startsWith("/api-docs")) {
-    return pickTopics([
-      "integration-hosted-mcp",
-      "integration-ci-api",
-      "product-10-files-explained",
-    ]);
-  }
-  if (pathname.startsWith("/dashboard")) {
-    return pickTopics([
-      "billing-invoices-vat",
-      "integration-hosted-mcp",
-      "cancel-subscription",
-    ]);
-  }
-  return pickTopics([
-    "sales-what-is-parsory",
-    "sales-second-door-no-rebuild",
-    "billing-plans-compare",
-  ]);
+const NEXT_STEP = /^(?:(?:and|und) )?(?:next|continue|weiter|what(?: s| is)? next|next steps?|then what|tell me more|show me(?: the steps)?|walk me through it|step by step|what do i do next|wie genau|wie weiter|was (?:kommt )?(?:dann|danach)|naechste(?:r|n)? schritt(?:e)?|wie geht(?: es| s)? weiter|zeig mir die schritte|schritt fuer schritt|mehr details)$/;
+const SETUP_QUESTION = /^(?:(?:and|und) )?(?:how (?:do i|can i|to) (?:set (?:it|this|that) up|install (?:it|this)|integrate (?:it|this)|connect my (?:site|website))|wie (?:richte ich (?:es|das) ein|installiere ich (?:das|es)|integriere ich (?:das|es)|geht die integration)|setup|installation|einrichten)$/;
+
+/** Unwrap a polite request, retaining the complete subject for catalog matching. */
+function questionSubject(words: string): string {
+  const german = /^(?:kannst du (?:mir |uns )?(?:bitte )?bei (.+) helfen|kennst du dich mit (.+) aus|was kannst du mir (?:ueber|zu) (.+) sagen)$/.exec(words);
+  if (german) return german[1] ?? german[2] ?? german[3] ?? words;
+  return words.replace(/^(?:(?:can|could) you (?:please )?(?:help (?:me |us )?with|tell me about|tell me)|kannst du mir (?:bitte )?sagen)\s+/, "");
+}
+
+/** Source text always comes from a catalog record, including optional individual steps. */
+export function buildGuideReply(id: string, locale: ReplyLocale, step?: number): ConciergeReply {
+  const original = getSupportTopicById(id);
+  if (!original) throw new Error("Unknown support guide");
+  const topic = localizeSupportTopic(original, locale);
+  const stepText = step !== undefined ? topic.steps[step] : undefined;
+  return {
+    kind: "playbook", source: "local", locale, topic,
+    text: stepText ?? topic.summary,
+    guideStep: stepText === undefined ? undefined : step,
+    actions: [...topic.actions],
+    suggestedTopics: topicsById(topic.relatedIds.slice(0, 3), locale),
+    suggestedCategory: topic.category, offerEscalation: topic.category === "agency",
+  };
 }
 
 /**
- * Natural, warm, zero-cost conversational engine (EN + DE).
- * Handles smalltalk, greetings, identity, URL/domain pasting, typo-tolerant
- * product & support playbooks, and friendly clarifying questions — NEVER
- * dumping visitors onto a ticket form on minor deviations.
+ * Both chat surfaces and the API use the same local catalog. Prior assistant
+ * prose never becomes evidence, even when supplied by an older API client.
  */
 export function buildLocalConciergeReply(
-  rawQuery: string,
-  pathname = "/",
+  rawQuery: string, pathname = "/", history: readonly ConciergeHistoryTurn[] = [], preferredLocale: ReplyLocale = "en",
 ): ConciergeReply {
-  const trimmed = rawQuery.trim();
-  const locale = detectReplyLocale(trimmed);
-  const norm = normalizeSupportText(trimmed);
-  const isDe = locale === "de";
+  const recent = history.slice(-8);
+  const lastAssistant = recent.findLast((turn) => turn.role === "assistant");
+  const lastQuestion = recent.findLast((turn) => turn.role === "user")?.text.slice(0, 500) ?? "";
+  // Skip complete social opening clauses when there is a separate question.
+  // A URL containing punctuation is still one uninterrupted input.
+  const clauses = rawQuery.trim().slice(0, 500).split(/(?<=[!?;])\s+/);
+  while (clauses.length > 1) {
+    const opening = clauses[0];
+    if (!opening) break;
+    const words = normalizeSupportText(opening);
+    if (!socialReply(opening, words, preferredLocale, false) && !isAboutConcierge(conversationIntent(withoutGreeting(words))?.intent)) break;
+    clauses.shift();
+  }
+  const trimmed = clauses.join(" ");
+  const normalized = normalizeSupportText(trimmed).replace(/[.]+$/, "");
+  const norm = questionSubject(withoutGreeting(normalized) || normalized);
+  const recognized = conversationIntent(norm);
+  const intent = recognized?.intent;
+  const startingLocale = detectReplyLocale(rawQuery, lastAssistant?.locale ?? detectReplyLocale(lastQuestion, preferredLocale));
+  const locale = recognized?.locale ?? (trimmed === rawQuery ? startingLocale : detectReplyLocale(trimmed, startingLocale));
+  const de = locale === "de";
+  const base: ConciergeReply = {
+    text: "", locale, source: "local", kind: "conversation", topic: null,
+    suggestedTopics: [], actions: [], suggestedCategory: "other", offerEscalation: false,
+  };
+  const supportContact = (): ConciergeReply => ({
+    ...base, kind: "human", offerEscalation: true,
+    text: de ? "Du kannst dein Anliegen direkt an das Parsory-Team schicken. Im Support-Center bekommst du eine Ticketnummer für deine Rückfrage."
+      : "You can send your question directly to the Parsory team. The support form gives you a ticket number for follow-up.",
+    actions: [{ label: de ? "Support-Ticket eröffnen" : "Open a support ticket", href: "/support?escalate=1#ticket-escalation", emphasis: "primary" }],
+  });
 
-  // 1. Explicit request to talk to a human / contact founder
-  if (
-    /\b(human|person|mensch|mitarbeiter|real person|talk to someone|contact support|support team|email you|e mail schreiben|kontakt|ansprechpartner|ticket)\b/.test(
-      norm,
-    )
-  ) {
-    return {
-      text: isDe
-        ? "Klar — am schnellsten helfe ich dir direkt hier im Chat. Falls dein Anliegen darüber nicht gelöst wird (z. B. kritischer Vorfall, Billing-Sonderfall oder Agency-Anfrage), kannst du im Support-Center ein getracktes Ticket eröffnen. Worum geht es genau?"
-        : "Of course — the fastest way is right here in chat. If your issue still needs direct follow-up (such as an urgent incident, billing edge case, or custom agency request), you can open a tracked ticket in the Support Center. What can I help you with?",
-      locale,
-      source: "local",
-      kind: "human",
-      topic: null,
-      suggestedTopics: pickTopics([
-        "billing-invoices-vat",
-        "agency-custom-b2b",
-        "cancel-subscription",
-      ]),
-      actions: [
-        {
-          label: isDe ? "Support-Ticket eröffnen" : "Open Support Ticket",
-          href: "/support?escalate=1#ticket-escalation",
-          emphasis: "primary",
-        },
-      ],
-      suggestedCategory: "other",
-      offerEscalation: true,
-    };
+  if (/\b(talk to (?:a |an )?(?:human|person|someone)|speak (?:with|to) (?:a |an )?(?:human|person|someone)|real person|contact support|support team|email you|open (?:a )?ticket|mit (?:einem |einer )?(?:menschen|mitarbeiter\w*)|ansprechpartner|support kontaktieren|e mail schreiben|ticket (?:eroeffnen|schreiben))\b/.test(norm) || /^(human|mensch|kontakt|ticket)$/.test(norm)) {
+    return supportContact();
   }
 
-  // 2. First check high-confidence product & support knowledge match BEFORE
-  //    smalltalk so e.g. "Hi, how much is Pro?" answers the real question!
-  const match = matchSupportQuery(trimmed);
-  if (match.bestMatch && match.confidence === "high") {
-    return {
-      text: match.bestMatch.summary,
-      locale,
-      source: "local",
-      kind: "playbook",
-      topic: match.bestMatch,
-      suggestedTopics: match.alternatives.slice(0, 3),
-      actions: [...match.bestMatch.actions],
-      suggestedCategory: match.suggestedCategory,
-      offerEscalation: false,
-    };
-  }
-
-  // 3. Domain / URL pasted into chat -> instant free scan invitation!
-  const domain = extractDomainCandidate(trimmed);
+  const domain = pastedDomain(trimmed);
   if (domain) {
     return {
-      text: isDe
-        ? `Sieht nach **${domain}** aus! Du kannst die Domain in 30 Sekunden komplett kostenlos (0 €, ohne Login) durch unseren Dual-Fetch-Compiler jagen — du siehst sofort SSR-Hydration-Gap, AI-Crawler-Status, deinen 0–100-Score und den wichtigsten Top-Fix.`
-        : `Looks like **${domain}**! You can run a free 0 € dual-fetch audit right now (30 seconds, zero signup) to inspect its SSR hydration gap, AI crawler matrix, deterministic 0–100 score, and #1 top-blocker fix.`,
-      locale,
-      source: "local",
-      kind: "domain",
-      topic: null,
-      suggestedTopics: pickTopics([
-        "product-scoring-10-checks",
-        "sales-how-fast-results",
-        "product-10-files-explained",
-      ]),
-      actions: [
-        {
-          label: isDe ? `${domain} kostenlos scannen` : `Scan ${domain} Free (0 €)`,
-          href: "/",
-          emphasis: "primary",
-        },
-        {
-          label: isDe ? "Pass & Pro vergleichen" : "Compare Plans",
-          href: "/pricing",
-          emphasis: "secondary",
-        },
-      ],
-      suggestedCategory: "scanner",
-      offerEscalation: false,
+      ...base, kind: "domain", suggestedCategory: "scanner",
+      text: de ? `Öffne den kostenlosen Scan für **${domain}**. Die Domain ist bereits eingetragen. Nach dem Scan zeigt der Bericht, welche Inhalte direkt lesbar sind, was erst im Browser erscheint und welchen Punkt du zuerst verbessern kannst.`
+        : `Open the free scan with **${domain}** already filled in. Once you run it, the report shows what is readable in the first response, what appears only in the browser, and which issue to tackle first.`,
+      actions: [{ label: de ? "Kostenlosen Scan vorbereiten" : "Prepare free scan", href: `/?domain=${encodeURIComponent(domain)}#hero-scan-url-input`, emphasis: "primary" }],
+      suggestedTopics: topicsById(["scanner-ssr-gap-score", "sales-business-outcomes"], locale),
     };
   }
 
-  // 4. Medium-confidence playbook match
-  if (match.bestMatch && match.confidence === "medium") {
+  const prompt = lastAssistant?.nextPrompt;
+  const accepts = /^(?:ja|jap|jo|klar|gerne?|ja (?:gerne?|bitte|klar)|ok(?:ay)?|mach mal|yes(?: please)?|yep|sure|go ahead|please do|sounds good)$/.test(norm);
+  const continues = accepts || NEXT_STEP.test(norm) || /^(?:und wie|wie denn|und jetzt|and how|how so)$/.test(norm);
+  if (prompt === "confirm-guide" && continues) {
+    const confirmed = getSupportTopicById(lastAssistant?.candidateTopicId);
+    if (confirmed) return buildGuideReply(confirmed.id, locale);
+  }
+  const scanInvitation = (): ConciergeReply => ({
+    ...base,
+    text: de ? "Nimm eine Seite, über die du Kunden gewinnen möchtest. Schick mir ihre öffentliche Adresse, dann bereite ich den kostenlosen Scan für dich vor."
+      : "Pick a page you’d like customers to find. Send me its public address and I’ll set up the free scan for you.",
+    actions: [{ href: "/", label: de ? "Zum kostenlosen Scan" : "Open the free scan", emphasis: "primary" }],
+  });
+  const industry = mentionedIndustry(norm) ?? recent.filter((turn) => turn.role === "user")
+    .map((turn) => mentionedIndustry(normalizeSupportText(turn.text))).findLast((value) => value !== undefined);
+  const example = (): ConciergeReply => ({
+    ...base, text: exampleFor(industry, locale), nextPrompt: "scan",
+    actions: [{ href: "/", label: de ? "Eigene Seite prüfen" : "Check my page" }],
+  });
+  const capabilities = (): ConciergeReply => ({
+    ...base, nextPrompt: "capabilities",
+    text: de ? "Ich kann dir Parsory erklären, einen kostenlosen Scan für deine Seite vorbereiten oder dich Schritt für Schritt durch die Einrichtung führen. Womit möchtest du anfangen?"
+      : "I can explain how Parsory works, help you start a free scan of your site, or walk you through setup. Where would you like to start?",
+    actions: [
+      { href: "/support?topic=sales-what-is-parsory", label: de ? "Parsory verstehen" : "Explain Parsory" },
+      { href: "/", label: de ? "Website prüfen" : "Check my site" },
+      { href: "/support?topic=product-stack-compatibility", label: de ? "Einrichtung" : "Setup" },
+    ],
+  });
+  if (intent === "specialty") {
     return {
-      text: match.bestMatch.summary,
-      locale,
-      source: "local",
-      kind: "playbook",
-      topic: match.bestMatch,
-      suggestedTopics: match.alternatives.slice(0, 3),
-      actions: [...match.bestMatch.actions],
-      suggestedCategory: match.suggestedCategory,
-      offerEscalation: false,
+      ...base, nextPrompt: "example",
+      text: de ? "Teste mich gern! Bei Parsory kenne ich mich aus. Soll ich dir zeigen, warum du in einem Shop einen Preis siehst, den ein KI-Assistent übersehen kann?"
+        : "Try me! Parsory is my specialty. Want to see why a shopper can see a price that an AI assistant might miss?",
     };
   }
-
-  // 5. Warm conversational greetings / smalltalk ("how are you?", "hi", "hallo", "wie gehts?")
-  if (
-    /^(hi|hey|hello|yo|hola|hallo|moin|servus|guten tag|guten morgen|guten abend|good morning|good afternoon|good evening|na)\b/.test(
-      norm,
-    ) ||
-    /\b(how are you|how r u|hows it going|how is it going|whats up|what s up|wie geht|wie gehts|alles klar|alles gut|was geht)\b/.test(
-      norm,
-    )
-  ) {
-    const askedWellbeing =
-      /\b(how are you|how r u|hows it going|how is it going|wie geht|alles klar|alles gut)\b/.test(
-        norm,
-      );
-
+  if (intent === "capabilities") return capabilities();
+  if (intent === "identity") {
+    return { ...base, text: de ? "Ich bin der digitale Concierge von Parsory. Ich helfe dir, deinen Scan zu verstehen und deine Website für KI-Assistenten lesbar zu machen."
+      : "I’m Parsory’s digital concierge. I can help you understand your scan and make your site readable to AI assistants." };
+  }
+  if (intent === "sources") {
+    return { ...base, text: de ? "Meine Produktantworten kommen aus den Parsory-Leitfäden. Ich kann eine Frage missverstehen. Bei einer Anleitung kannst du die Schritte im Hilfe-Center nachlesen."
+      : "My product answers come from Parsory’s guides. I can misunderstand a question. You can check the steps for a guide in the Help Center." };
+  }
+  if (prompt === "capabilities") {
+    const choice = norm.replace(/\b(?:bitte|please|gerne|option|nummer|number|the|das|die|den)\b/g, " ").replace(/\s+/g, " ").trim();
+    if (/^(?:1|eins|one|erste[sr]?|first(?: one)?|produkt|produkt verstehen|parsory verstehen|explain parsory)$/.test(choice)) return buildGuideReply("sales-what-is-parsory", locale);
+    if (/^(?:2|zwei|two|zweite[sr]?|second(?: one)?|scan|website pruefen|check my site)$/.test(choice)) return scanInvitation();
+    if (/^(?:3|drei|three|dritte[sr]?|third(?: one)?|einrichtung|setup|integration)$/.test(choice)) return buildGuideReply("product-stack-compatibility", locale);
+    if (accepts) return example();
+  }
+  if (prompt && /^(?:nein|nee|lieber nicht|nein danke|no|no thanks|not now)$/.test(norm)) {
+    return { ...base, text: de ? "Alles klar. Wenn später etwas auftaucht, bin ich hier." : "Of course. I’m here if anything comes up." };
+  }
+  if (intent === "fit" && prompt === "example") return example();
+  if (intent === "fit") {
     return {
-      text: isDe
-        ? askedWellbeing
-          ? "Bestens — in Berlin laufen alle Systeme grün! Schön, dass du da bist. Willst du sehen, wie Parsory deine Website ohne Umbau agent-ready macht, unsere Pakete (8,99 € / 18,95 €) vergleichen oder direkt deine Domain testen?"
-          : "Hey! Willkommen bei Parsory. Frag mich einfach alles zu Funktionen, deinem Stack (Next.js, Shopify, WordPress …), Preisen, Hosted MCP oder zu einem Scan — oder füg direkt deine Domain hier ein."
-        : askedWellbeing
-          ? "Doing great — all systems green in Berlin! Glad you stopped by. Want to see how Parsory compiles your site into a live MCP server without a rebuild, compare Pass vs. Pro, or test your own domain free?"
-          : "Hey! Welcome to Parsory. Ask me anything about how Parsory works, stack compatibility (Next.js, Shopify, WordPress…), pricing, Hosted MCP, or drop your domain right here to get started.",
-      locale,
-      source: "local",
-      kind: "conversation",
-      topic: null,
-      suggestedTopics: defaultTopicsForPath(pathname),
-      actions: [
-        {
-          label: isDe ? "Kostenlosen Scan starten (0 €)" : "Run a Free Scan (0 €)",
-          href: "/",
-          emphasis: "primary",
-        },
-      ],
-      suggestedCategory: "other",
-      offerEscalation: false,
+      ...base, nextPrompt: "example",
+      text: de ? "Wenn Kunden deine Angebote über KI-Assistenten finden sollen, lohnt sich ein Blick. Parsory zeigt dir etwa, ob ein Assistent deinen Preis genauso lesen kann wie ein Besucher. Soll ich dir ein Beispiel zeigen?"
+        : "If you want customers to find your offers through AI assistants, it’s worth checking. Parsory shows, for instance, whether an assistant can read the price a shopper sees. Want an example?",
     };
   }
-
-  // 6. Thanks / appreciation / goodbye
-  if (
-    /\b(thanks|thank you|thx|ty|danke|vielen dank|super|klasse|perfekt|awesome|great|cool|nice|helpful|bye|tschues|tschuess|ciao|bis bald)\b/.test(
-      norm,
-    )
-  ) {
+  if (intent === "benefit") {
+    if (industry) return example();
+    if (lastAssistant?.topicId === "integration-wordpress") {
+      return {
+        ...base, nextPrompt: "scan",
+        text: de ? "Bei WordPress siehst du, was dein Theme und deine Plugins schon über dein Angebot ausgeben. Fehlt etwa ein sichtbarer Preis im auslesbaren Text, hat dein Webpartner einen konkreten Befund zum Prüfen. Wollen wir eine Seite nehmen?"
+          : "On WordPress, you can see what your theme and plugins already publish about an offer. If a visible price is missing from the readable text, your site manager has a specific finding to check. Shall we start with a page?",
+      };
+    }
     return {
-      text: isDe
-        ? "Sehr gerne! Wenn du später noch Fragen zu deinem Score, dem 10-Dateien-Kit oder Hosted MCP hast, bin ich jederzeit hier."
-        : "Anytime! If you have questions later about your score, the 10-file Headless Kit, or connecting Hosted MCP, I'm right here.",
-      locale,
-      source: "local",
-      kind: "conversation",
-      topic: null,
-      suggestedTopics: defaultTopicsForPath(pathname).slice(0, 2),
-      actions: [],
-      suggestedCategory: "other",
-      offerEscalation: false,
+      ...base, nextPrompt: "scan",
+      text: de ? "Du siehst, welche wichtigen Angaben ein Assistent auf deiner Seite übersieht – etwa einen Preis oder den Link zur Buchung. Im kostenlosen Bericht bekommst du für die wichtigste gefundene Hürde einen Lösungsvorschlag. Sollen wir mit einer deiner Seiten anfangen?"
+        : "You can spot details an assistant misses, like a price or a booking link. The free report gives you a fix for the most important issue it finds. Want to start with one of your pages?",
     };
   }
-
-  // 7. Identity / "who are you?" / "are you an AI?"
-  if (
-    /\b(who are you|what are you|are you ai|are you a bot|wer bist du|bist du eine ki|bist du ein bot)\b/.test(
-      norm,
-    )
-  ) {
+  if (intent === "example" || (prompt === "example" && (continues || intent === "unsure"))) return example();
+  if (intent === "scan" || (continues && prompt === "scan")) return scanInvitation();
+  if (intent === "unsure") {
+    const topic = getSupportTopicById(lastAssistant?.topicId);
+    if (topic) return buildGuideReply(topic.id, locale, lastAssistant?.guideStep ?? 0);
+    if (prompt === "scan") return scanInvitation();
     return {
-      text: isDe
-        ? "Ich bin der Parsory-Assistent — gebaut für schnelle, faktenbasierte Antworten rund um Parsory (Headless Surface Compiler, Hosted MCP, 10-Dateien-Kit, Preise & Support), ohne Fantasie-Rabatte oder Halluzinationen. Wobei kann ich dir helfen?"
-        : "I'm the Parsory Assistant — built to give you fast, factual answers on Parsory's Headless Surface Compiler, Hosted MCP servers, 10-file kits, pricing, and troubleshooting without guesswork. What are you building?",
-      locale,
-      source: "local",
-      kind: "conversation",
-      topic: null,
-      suggestedTopics: pickTopics([
-        "sales-what-is-parsory",
-        "product-stack-compatibility",
-        "billing-plans-compare",
-      ]),
-      actions: [],
-      suggestedCategory: "other",
-      offerEscalation: false,
+      ...base, nextPrompt: "example",
+      text: de ? "Fangen wir bei deinen Kunden an. Stell dir vor, jemand fragt einen Assistenten nach deinem Angebot. Findet er den Preis und einen Weg, dich zu erreichen? Ich kann dir das an einem Beispiel zeigen."
+        : "Let’s start with your customers. If someone asks an assistant about your offer, can it find the price and a way to reach you? I can walk you through an example.",
     };
   }
+  if (continues && prompt === "choose") return example();
+  if (accepts && prompt === "support") return supportContact();
+  if (accepts && lastAssistant?.topicId && lastAssistant.guideStep === undefined) {
+    const topic = getSupportTopicById(lastAssistant.topicId);
+    if (topic) return buildGuideReply(topic.id, locale, 0);
+  }
+  const social = socialReply(trimmed, normalized, locale, Boolean(lastAssistant));
+  if (social) return { ...base, text: social };
 
-  // 8. Low-confidence match: offer the closest topic politely instead of a dead-end
-  if (match.bestMatch) {
+  if (/^(?:system status|status|is parsory (?:up|down|online)|are (?:all |your )?systems (?:green|up|operational)|laeuft parsory|ist parsory (?:erreichbar|online)|sind alle systeme (?:gruen|online))(?: in berlin)?$/.test(norm)) {
     return {
-      text: isDe
-        ? `Meintest du vielleicht **${match.bestMatch.title}**? Hier sind die wichtigsten Punkte — oder schreib kurz ein Stichwort dazu:`
-        : `This looks closest to **${match.bestMatch.title}** — here are the key details, or feel free to clarify in a few words:`,
-      locale,
-      source: "local",
-      kind: "playbook",
-      topic: match.bestMatch,
-      suggestedTopics: match.alternatives.slice(0, 3),
-      actions: [...match.bestMatch.actions],
-      suggestedCategory: match.suggestedCategory,
-      offerEscalation: false,
+      ...base, text: de ? "Den aktuellen Zustand von Parsory siehst du auf der Live-Statusseite." : "You can see how Parsory is running on the live status page.",
+      actions: [{ label: de ? "Live-Status ansehen" : "Check live status", href: "/status" }],
+    };
+  }
+  const guideTurn = recent.findLast((turn) => turn.role === "assistant" && Boolean(turn.topicId));
+  const previous = getSupportTopicById(guideTurn?.topicId);
+  if (previous && NEXT_STEP.test(norm)) {
+    // Translations can have a different number of steps. A language switch
+    // starts that version at its first step.
+    const current = locale === guideTurn?.locale ? guideTurn?.guideStep : undefined;
+    const next = Number.isInteger(current) && current !== undefined && current >= 0 ? current + 1 : 0;
+    const guide = localizeSupportTopic(previous, locale);
+    if (next < guide.steps.length) return buildGuideReply(previous.id, locale, next);
+    return {
+      ...base, actions: [...guide.actions], suggestedTopics: topicsById(guide.relatedIds.slice(0, 3), locale),
+      text: de ? "Das war der letzte Schritt dieser Anleitung. Welchen Punkt möchtest du genauer ansehen?"
+        : "That was the last step in this guide. Which part would you like to look at more closely?",
+    };
+  }
+  const platform = platformFromSetup(norm);
+  if (platform) return buildGuideReply(platform.id, locale);
+  if (SETUP_QUESTION.test(norm)) {
+    return previous?.id.startsWith("integration-")
+      ? buildGuideReply(previous.id, locale, 0)
+      : buildGuideReply("product-stack-compatibility", locale);
+  }
+  // The pricing welcome asks how many sites the visitor manages.
+  const count = /^(?:(?:i|we|ich|wir) (?:manage|have|run|betreue|betreuen|habe|haben) )?(\d{1,4})(?: (?:client )?(sites?|websites?|domains?|shops?))?$/.exec(norm);
+  if (count && Number(count[1]) > 0 && (count[2] || pathname === "/pricing" || previous?.id === "billing-plans-compare")) {
+    return buildGuideReply(Number(count[1]) > PRO_MAX_MONITORED_DOMAINS ? "agency-custom-b2b" : "billing-plans-compare", locale);
+  }
+
+  if (/\b2027\b/.test(norm) && /traffic|internetverkehr|datenverkehr/.test(norm)) {
+    const guide = buildGuideReply("sales-business-outcomes", locale);
+    return {
+      ...guide,
+      text: de
+        ? "Für den Anteil des Internetverkehrs durch Agenten im Jahr 2027 haben wir keine belastbare Zahl. Was du heute prüfen kannst: Finden sich dein Angebot, dein Preis und dein Kontaktweg im Scan? Nach einer Änderung kannst du denselben Befund vergleichen."
+        : "We don’t have a verified figure for the share of internet traffic agents will generate in 2027. You can check something concrete today. Scan one offer, look for its price and contact details, and compare the same finding after a change.",
     };
   }
 
-  // 9. Graceful, friendly clarification (NEVER a robotic dead-end form dump!)
+  const match = matchSupportQuery(norm);
+  if (match.bestMatch && match.confidence !== "low") return buildGuideReply(match.bestMatch.id, locale);
+
+  const nearby = match.bestMatch ? [match.bestMatch, ...match.alternatives].slice(0, 3) : [];
+  if (/\b(include[sd]?|compatible|certifi\w+|soc 2|support[s]?|rabatt|unterstuetzt|zertifi\w+|kompatibel)\b/.test(norm)) {
+    return {
+      ...base, kind: "clarify", nextPrompt: "support", offerEscalation: true,
+      text: de ? "Für diese Frage habe ich keine verlässliche Antwort. Soll ich dir den direkten Kontakt zum Parsory-Team zeigen?"
+        : "I don’t have a reliable answer for that question. Would you like the direct contact for the Parsory team?",
+      suggestedTopics: nearby.slice(0, 2).map((topic) => localizeSupportTopic(topic, locale)),
+    };
+  }
+  if (prompt === "choose" || prompt === "support") return { ...capabilities(), kind: "clarify" };
   return {
-    text: isDe
-      ? "Gute Frage — erzähl mir kurz ein paar Worte mehr (z. B. deinen Tech-Stack, deine Domain oder ob es um Preise, Hosted MCP, ein Scan-Ergebnis oder eine Rechnung geht), oder wähl direkt ein Thema unten:"
-      : "Good question — give me a touch more context (like your stack, your domain, or whether you're asking about pricing, Hosted MCP, a scan score, or billing), or pick a topic below:",
-    locale,
-    source: "local",
-    kind: "clarify",
-    topic: null,
-    suggestedTopics: defaultTopicsForPath(pathname),
-    actions: [],
-    suggestedCategory: "other",
-    offerEscalation: false,
+    ...base, kind: "clarify", nextPrompt: "choose",
+    text: de
+      ? "Ich bin mir nicht sicher, welchen Punkt du meinst. Soll ich dir an einer Beispielseite zeigen, was Parsory sichtbar macht?"
+      : "I’m not sure which part you mean. Would it help to see what Parsory can uncover on an example page?",
+    suggestedTopics: nearby.length ? nearby.slice(0, 2).map((topic) => localizeSupportTopic(topic, locale))
+      : topicsById(["sales-business-outcomes", pathname === "/pricing" ? "billing-plans-compare" : "product-stack-compatibility"], locale),
   };
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Optional Zero-Cost Local Ollama / EU LLM Grounded Layer                   */
-/* -------------------------------------------------------------------------- */
-
-export interface GroundedLlmConfig {
-  baseUrl: string;
-  model: string;
-  apiKey?: string;
-}
-
-const PARSORY_GROUNDED_SYSTEM_PROMPT = `You are "Ask Parsory", the concise, sharp, helpful product & technical concierge for Parsory.com ("The Headless Surface Compiler & Hosted MCP Layer", built in Berlin, Germany by Arne Setkewitz — An Orchspire Product).
-
-CORE RULES (STRICT — NEVER VIOLATE):
-1. Reply in the EXACT language the visitor uses (German or English). Be warm, natural, developer-credible, and concise (2–5 short sentences max, or 3 crisp bullets). Never sound robotic or salesy.
-2. NEVER invent features, discounts, promo codes, SLA guarantees, or legal claims not listed below.
-3. NEVER use legacy labels ("Agent-Ready Scanner" or "Fix-Pack") and NEVER cite repealed German laws (TMG, RStV, TTDSG, EU ODR).
-
-VERIFIED PARSORY FACTS:
-- Mission ("The Second Door"): Leaves existing human storefronts untouched on ANY host (Next.js/Vercel, Shopify, WordPress, WooCommerce, Webflow, AWS, Hetzner, self-hosted) and adds the invisible Headless & MCP Agent Layer beside it. Zero CDN lock-in.
-- Free Tier (0 €): Unlimited public Dual-Fetch scans (Raw HTTP vs. sandboxed Chromium), 3-pillar deterministic 0–100 score (Perception 36 / Structure 46 / Operability 18 base pts across 10 checks), SSR hydration gap, AI crawler matrix, Generative-UI blind-spot preview, 1 complete top-blocker fix, 5-line llms.txt teaser. Zero signup required.
-- Headless Kit Pass (8.99 € one-time, 0% VAT pursuant to § 19 UStG): 3 permanent report unlocks (2.99 €/domain), never expire, no subscription. Unlocks full report + SHA-256 verified 10-file host-agnostic Headless Transformation Kit ZIP (llms.txt, llms-full.txt, well-known-mcp-server-card.json, well-known-api-catalog.json, mcp-server-starter.ts, markdown-middleware.ts, schema-org.jsonld, robots-ai-patch.txt, AI_IDE_FIX_PROMPT.md, MANIFEST.sha256).
-- Pro Continuous (18.95 € / month, 0% VAT pursuant to § 19 UStG): Up to 5 continuously monitored domains on any host, Instant Live Hosted Domain MCP Server (/api/surface/<domain>/mcp with get_overview, get_pricing, list_sections, search_content), auto-synced hosted llms.txt & Server Card, weekly drift checks, unlimited unlocks on monitored projects, CI/CD API keys (POST /api/v1/scan), Pro Remote MCP (POST /api/mcp). Cancellable monthly via Stripe Billing Portal or without login at /kuendigen (§ 312k BGB).
-- Agency / > 5 domains: Custom B2B plans on request (never quote an unapproved agency price).
-- Privacy & Security: Berlin/EU operated, zero third-party ad trackers, locally self-hosted fonts, strictly necessary first-party cookies only (§ 25 Abs. 2 Nr. 2 TDDDG), strict SSRF shield (blocks localhost/private/Tailscale IPs), passwordless 6-digit Resend OTP, GoBD PDF invoices via Stripe.
-- Support & escalation: Resolve questions directly in chat first; only for unresolved edge cases, urgent incidents, or custom B2B plans point users to open a tracked ticket at /support?escalate=1#ticket-escalation (statutory contact details live on /impressum).`;
-
-/**
- * Calls an optional OpenAI-compatible endpoint (e.g. local Mac mini M4 Ollama at
- * `http://host.docker.internal:11434/v1` for 0 €, or Mistral EU / OpenAI / Gemini).
- * Always times out safely in 6.5s and returns `null` on any error so Layer 1
- * responds instantaneously without breaking the chat.
- */
-export async function generateGroundedLlmText(params: {
-  config: GroundedLlmConfig;
-  message: string;
-  history: readonly ConciergeHistoryTurn[];
-  retrievedTopics: readonly SupportTopic[];
-  pathname: string;
-}): Promise<string | null> {
-  const baseUrl = params.config.baseUrl.replace(/\/+$/, "");
-  if (!baseUrl || !params.config.model) return null;
-
-  const contextBlock =
-    params.retrievedTopics.length > 0
-      ? `\n\nRELEVANT VERIFIED PLAYBOOKS FOR THIS MESSAGE:\n${params.retrievedTopics
-          .slice(0, 3)
-          .map(
-            (t) =>
-              `- ${t.title}: ${t.summary} Steps: ${t.steps.join(" | ")}`,
-          )
-          .join("\n")}`
-      : "";
-
-  const safeHistory = params.history
-    .slice(-6)
-    .map((h) => ({
-      role: h.role,
-      content: h.text.slice(0, 500),
-    }));
-
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-  };
-  if (params.config.apiKey) {
-    headers.Authorization = `Bearer ${params.config.apiKey}`;
-  }
-
+/** Free-text entry point. Exact commands and known questions avoid fetching
+ * the embedding chunk; a missing or slow chunk leaves the local reply usable. */
+export async function resolveConciergeReply(
+  question: string, pathname = "/", history: readonly ConciergeHistoryTurn[] = [], preferredLocale: ReplyLocale = "en",
+): Promise<ConciergeReply> {
+  const reply = buildLocalConciergeReply(question, pathname, history, preferredLocale);
+  if (reply.kind !== "clarify" || reply.nextPrompt === "support") return reply;
+  let deadline: ReturnType<typeof setTimeout> | undefined;
   try {
-    const res = await fetch(`${baseUrl}/chat/completions`, {
-      method: "POST",
-      headers,
-      signal: AbortSignal.timeout(6500),
-      body: JSON.stringify({
-        model: params.config.model,
-        temperature: 0.35,
-        max_tokens: 260,
-        messages: [
-          {
-            role: "system",
-            content: `${PARSORY_GROUNDED_SYSTEM_PROMPT}\nCurrent page: ${params.pathname}${contextBlock}`,
-          },
-          ...safeHistory,
-          { role: "user", content: params.message.slice(0, 500) },
-        ],
-      }),
-    });
-
-    if (!res.ok) return null;
-    const data = (await res.json().catch(() => null)) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    } | null;
-    const content = data?.choices?.[0]?.message?.content?.trim();
-    if (!content || content.length < 4) return null;
-    return content;
+    const semantic = await Promise.race([
+      import("./semantic-guides"),
+      new Promise<null>((resolve) => { deadline = setTimeout(() => resolve(null), 3000); }),
+    ]);
+    const match = semantic?.matchGuideMeaning(question.trim().slice(0, 500));
+    if (!match) return reply;
+    if (match.decision === "answer") return buildGuideReply(match.topic.id, reply.locale);
+    const guide = localizeSupportTopic(match.topic, reply.locale);
+    return {
+      ...reply, nextPrompt: "confirm-guide", actions: [], offerEscalation: false, suggestedTopics: [guide],
+      text: reply.locale === "de" ? `Meinst du „${guide.title}“? Dann zeige ich dir die passenden Schritte.`
+        : `Do you mean “${guide.title}”? I can walk you through it.`,
+    };
   } catch {
-    return null;
+    return reply;
+  } finally {
+    clearTimeout(deadline);
   }
 }

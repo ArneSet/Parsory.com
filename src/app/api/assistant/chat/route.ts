@@ -1,13 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getClientIp } from "@/lib/auth/session";
-import { env } from "@/lib/env";
 import { checkRateLimit } from "@/lib/redis";
-import {
-  buildLocalConciergeReply,
-  generateGroundedLlmText,
-} from "@/lib/support/concierge";
-import { matchSupportQuery } from "@/lib/support/knowledge";
+import { resolveConciergeReply } from "@/lib/support/concierge";
+import { CONVERSATION_PROMPTS } from "@/lib/support/sales-conversation";
 
 const chatRequestSchema = z.object({
   message: z.string().trim().min(1).max(500),
@@ -17,6 +13,11 @@ const chatRequestSchema = z.object({
       z.object({
         role: z.enum(["user", "assistant"]),
         text: z.string().trim().min(1).max(600),
+        topicId: z.string().max(80).optional(),
+        guideStep: z.number().int().nonnegative().max(100).optional(),
+        locale: z.enum(["en", "de"]).optional(),
+        nextPrompt: z.enum(CONVERSATION_PROMPTS).optional(),
+        candidateTopicId: z.string().max(80).optional(),
       }),
     )
     .max(8)
@@ -24,16 +25,6 @@ const chatRequestSchema = z.object({
     .default([]),
 });
 
-/**
- * Hybrid Conversational Concierge endpoint (`POST /api/assistant/chat`).
- *
- * - Always produces an instant, warm, zero-cost bilingual EN/DE reply via
- *   `buildLocalConciergeReply()` grounded in all 24 verified Parsory playbooks.
- * - When optional `ASSISTANT_LLM_BASE_URL` + `ASSISTANT_LLM_MODEL` are configured
- *   (e.g. local Mac mini M4 Ollama for 0 € or an EU-hosted OpenAI-compatible API),
- *   enhances free-form replies with grounded natural language while preserving
- *   verified playbooks, exact PAngV prices, and automatic silent fallback.
- */
 export async function POST(request: Request) {
   try {
     const clientIp = getClientIp(request);
@@ -66,38 +57,7 @@ export async function POST(request: Request) {
     }
 
     const { message, pathname, history } = parsed.data;
-    const localReply = buildLocalConciergeReply(message, pathname);
-
-    // Optional Layer 2: Grounded OpenAI-compatible LLM (e.g. local Mac mini Ollama or Mistral EU)
-    if (env.assistantLlmBaseUrl && env.assistantLlmModel) {
-      const retrieved = matchSupportQuery(message);
-      const contextTopics = [
-        ...(retrieved.bestMatch ? [retrieved.bestMatch] : []),
-        ...retrieved.alternatives,
-      ];
-
-      const llmText = await generateGroundedLlmText({
-        config: {
-          baseUrl: env.assistantLlmBaseUrl,
-          model: env.assistantLlmModel,
-          apiKey: env.assistantLlmApiKey || undefined,
-        },
-        message,
-        history,
-        retrievedTopics: contextTopics,
-        pathname,
-      });
-
-      if (llmText) {
-        return NextResponse.json({
-          ...localReply,
-          text: llmText,
-          source: "llm" as const,
-        });
-      }
-    }
-
-    return NextResponse.json(localReply);
+    return NextResponse.json(await resolveConciergeReply(message, pathname, history));
   } catch (err) {
     console.error("[api/assistant/chat POST] Error:", err);
     return NextResponse.json(

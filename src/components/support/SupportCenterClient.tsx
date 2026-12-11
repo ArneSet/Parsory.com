@@ -2,15 +2,19 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, ChevronDown, ChevronRight, ChevronUp } from "lucide-react";
+import { ArrowUpRight, ChevronDown, ChevronRight, ChevronUp, Eye, Layers, Wallet } from "lucide-react";
 import { GatedLink } from "@/components/access/GatedLink";
+import { ParsoryRibbonLogo } from "@/components/brand/ParsoryRibbonLogo";
+import { ReplyPending, useReplyPause } from "./ReplyPause";
 import { SECONDARY_BUTTON } from "@/components/ui/buttons";
 import { HairlineTabs, hairlineTabIds } from "@/components/ui/HairlineTabs";
-import { EYEBROW_CLASS } from "@/components/ui/panel";
 import type { SupportTicketCategory } from "@/db/schema";
 import { cn } from "@/lib/utils/cn";
 import {
-  buildLocalConciergeReply,
+  resolveConciergeReply,
+  detectReplyLocale,
+  buildGuideReply,
+  type ConciergeHistoryTurn,
   type ConciergeReply,
 } from "@/lib/support/concierge";
 import {
@@ -33,6 +37,7 @@ import {
 interface SupportCenterClientProps {
   initialEmail?: string | null;
   initialTopicId?: string | null;
+  initialLocale?: AssistantLocale;
   initialEscalate?: boolean;
 }
 
@@ -50,6 +55,12 @@ const SHEET_OFFSET_PX = 24;
 /** Below this much visible sheet, a new answer would open off-screen. */
 const MIN_VISIBLE_SHEET_PX = 260;
 
+const STARTING_POINTS = [
+  { id: "sales-business-outcomes", title: "Understand the benefit", detail: "What a scan can show about your business", icon: Eye, color: "text-[#D7B5FD]" },
+  { id: "product-stack-compatibility", title: "Connect my website", detail: "Setup options for the platform you use", icon: Layers, color: "text-[#F3C695]" },
+  { id: "billing-plans-compare", title: "Choose a plan", detail: "Free scan, one-time kit or hosted service", icon: Wallet, color: "text-[#9DD9C8]" },
+] as const;
+
 /* -------------------------------------------------------------------------- */
 /*  Topics index                                                              */
 /* -------------------------------------------------------------------------- */
@@ -63,6 +74,13 @@ interface TopicGroup {
 }
 
 const TOPIC_GROUPS: readonly TopicGroup[] = [
+  {
+    id: "getting-started",
+    tab: "Getting Started",
+    title: "Product, Business & Onboarding",
+    scope: "What agents can read, what a scan measures and how to get started.",
+    categories: ["other"],
+  },
   {
     id: "billing",
     tab: "Billing",
@@ -134,60 +152,16 @@ const LEGAL_LINK =
 /*  Resolutions                                                               */
 /* -------------------------------------------------------------------------- */
 
-function topicsByIds(ids: readonly string[]): SupportTopic[] {
-  return ids
-    .map((id) => getSupportTopicById(id))
-    .filter((topic): topic is SupportTopic => topic !== null);
-}
-
-function uniqueTopics(topics: readonly SupportTopic[]): SupportTopic[] {
-  const seen = new Set<string>();
-  return topics.filter((topic) => {
-    if (seen.has(topic.id)) return false;
-    seen.add(topic.id);
-    return true;
-  });
-}
-
-function resolutionFromTopic(
-  topic: SupportTopic,
-  locale: AssistantLocale,
-  id: string,
-): Resolution {
+function resolutionFromReply(reply: ConciergeReply, id: string, query?: string): Resolution {
   return {
+    ...reply,
     id,
-    kind: "playbook",
-    locale,
-    topic,
-    text: topic.summary,
-    related: topicsByIds(topic.relatedIds).slice(0, 3),
-    actions: topic.actions,
-    offerEscalation: false,
-    suggestedCategory: topic.category,
-  };
-}
-
-function resolutionFromReply(reply: ConciergeReply, query: string, id: string): Resolution {
-  const topic = reply.topic;
-  return {
-    id,
-    kind: reply.kind,
-    locale: reply.locale,
     query,
-    topic,
-    text: reply.text,
-    related: uniqueTopics([
-      ...reply.suggestedTopics,
-      ...(topic ? topicsByIds(topic.relatedIds) : []),
-    ])
-      .filter((candidate) => candidate.id !== topic?.id)
-      .slice(0, 3),
+    related: reply.suggestedTopics,
     // Already on /support: "Write to us" replaces any link back into this page.
     actions: reply.actions.filter(
       (action) => !action.href.startsWith("/support") || action.href.startsWith("/support?topic="),
     ),
-    offerEscalation: reply.offerEscalation,
-    suggestedCategory: reply.suggestedCategory,
   };
 }
 
@@ -202,21 +176,21 @@ function scrollBehavior(): ScrollBehavior {
 export function SupportCenterClient({
   initialEmail,
   initialTopicId,
+  initialLocale = "en",
   initialEscalate = false,
 }: SupportCenterClientProps) {
   const [resolution, setResolution] = useState<Resolution | null>(() => {
     const topic = getSupportTopicById(initialTopicId);
-    return topic ? resolutionFromTopic(topic, "en", "initial") : null;
+    return topic ? resolutionFromReply(buildGuideReply(topic.id, initialLocale), "initial") : null;
   });
   const [prefill, setPrefill] = useState<TicketPrefill | null>(() => {
     if (!initialEscalate) return null;
-    const topic = getSupportTopicById(initialTopicId);
-    if (!topic) return null;
+    const topic = resolution?.topic;
     return {
-      category: topic.category,
-      subject: topic.defaultTicketSubject,
-      topicId: topic.id,
-      locale: "en",
+      category: topic?.category ?? "other",
+      subject: topic?.defaultTicketSubject ?? "",
+      topicId: topic?.id,
+      locale: initialLocale,
       seq: 1,
     };
   });
@@ -227,9 +201,13 @@ export function SupportCenterClient({
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const sheetHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const focusSheetRef = useRef(false);
   const resolutionCounterRef = useRef(0);
   const resolutionId = resolution?.id ?? null;
+  const pause = useReplyPause();
+  const replyLocale = resolution?.locale ?? initialLocale;
+  const historyRef = useRef<ConciergeHistoryTurn[]>(
+    resolution?.topic ? [{ role: "assistant", text: resolution.text, topicId: resolution.topic.id, locale: resolution.locale }] : [],
+  );
   // An answer that arrives with the page (deep link) stays where the browser put it.
   const initialResolutionIdRef = useRef(resolutionId);
 
@@ -246,10 +224,7 @@ export function SupportCenterClient({
         behavior: scrollBehavior(),
       });
     }
-    if (focusSheetRef.current) {
-      focusSheetRef.current = false;
-      sheetHeadingRef.current?.focus({ preventScroll: true });
-    }
+    sheetHeadingRef.current?.focus({ preventScroll: true });
   }, [resolutionId]);
 
   const nextResolutionId = () => {
@@ -257,20 +232,28 @@ export function SupportCenterClient({
     return `r${resolutionCounterRef.current}`;
   };
 
-  const openTopic = (topic: SupportTopic, locale: AssistantLocale, focusSheet: boolean) => {
-    focusSheetRef.current = focusSheet;
-    setResolution(resolutionFromTopic(topic, locale, nextResolutionId()));
+  const commitAnswer = (next: Resolution) => {
+    const turn: ConciergeHistoryTurn = {
+      role: "assistant", text: next.text, topicId: next.topic?.id, guideStep: next.guideStep, locale: next.locale,
+      nextPrompt: next.nextPrompt,
+      candidateTopicId: next.nextPrompt === "confirm-guide" ? next.related[0]?.id : undefined,
+    };
+    const turns: ConciergeHistoryTurn[] = next.query ? [{ role: "user", text: next.query }, turn] : [turn];
+    historyRef.current = [...historyRef.current, ...turns].slice(-8);
+    setResolution(next);
+  };
+
+  const openTopic = (topic: SupportTopic, locale: AssistantLocale, step?: number) => {
+    pause.deliver(locale, resolutionFromReply(buildGuideReply(topic.id, locale, step), nextResolutionId()), commitAnswer);
   };
 
   const ask = (query: string) => {
-    focusSheetRef.current = false;
-    setResolution(
-      resolutionFromReply(buildLocalConciergeReply(query, "/support"), query, nextResolutionId()),
-    );
+    const id = nextResolutionId();
+    const result = resolveConciergeReply(query, "/support", historyRef.current, initialLocale);
+    pause.deliver(detectReplyLocale(query, replyLocale), result, (reply) => commitAnswer(resolutionFromReply(reply, id, query)));
   };
 
-  const clearResolution = () => {
-    setResolution(null);
+  const focusQuestion = () => {
     const input = searchInputRef.current;
     if (!input) return;
     const rect = input.getBoundingClientRect();
@@ -281,6 +264,13 @@ export function SupportCenterClient({
       });
     }
     input.focus({ preventScroll: true });
+  };
+
+  const clearResolution = () => {
+    pause.cancel();
+    historyRef.current = [];
+    setResolution(null);
+    focusQuestion();
   };
 
   const scrollToContact = () => {
@@ -327,32 +317,59 @@ export function SupportCenterClient({
         className="pointer-events-none absolute inset-x-0 top-0 h-[26rem] bg-[radial-gradient(22%_44%_at_86%_0%,rgba(255,138,61,0.04),rgba(6,6,10,0)_70%)]"
       />
 
-      <div className="relative mx-auto w-full max-w-6xl px-4 pb-28 pt-14 sm:px-6 sm:pt-20 lg:px-8">
-        {/* Chapter 1 — the question */}
-        <section aria-labelledby="support-hero-heading" className="mx-auto max-w-3xl text-center">
-          <p className={EYEBROW_CLASS}>Support</p>
-          <h1
-            id="support-hero-heading"
-            className="mt-4 text-balance font-display text-[2.5rem] font-semibold leading-[1.04] tracking-[-0.04em] text-[#F5F6FA] sm:text-[3.25rem] lg:text-[3.75rem]"
-          >
-            How can we help?
-          </h1>
-          <p className="mx-auto mt-5 max-w-xl text-pretty text-[15px] leading-relaxed text-[#9BA3B3] sm:text-[16px]">
-            Instant, verified answers for billing, § 312k cancellation, scanner diagnostics, and
-            Hosted MCP.
-          </p>
-
-          <div className="mx-auto mt-9 max-w-3xl">
-            <SupportCommandBar
-              inputRef={searchInputRef}
-              onAsk={ask}
-              onSelectTopic={(topic, locale) => openTopic(topic, locale, false)}
-            />
+      <div className="relative mx-auto w-full max-w-6xl px-4 pb-28 pt-8 sm:px-6 sm:pt-14 lg:px-8">
+        <section aria-labelledby="support-hero-heading" className="mx-auto max-w-5xl">
+          <div className="relative isolate grid gap-8 rounded-[1.75rem] border border-white/10 bg-[#100F18] px-5 py-7 shadow-[0_24px_70px_-46px_#000] sm:p-9 lg:grid-cols-[1.32fr_1fr] lg:items-center lg:gap-12 lg:p-12">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-[radial-gradient(ellipse_at_0%_0%,#39304b80,transparent_64%),radial-gradient(ellipse_at_100%_100%,#583c292b,transparent_60%)]" />
+            <div className="min-w-0">
+              <div className="flex items-center gap-3 text-[14px] font-medium text-[#D4CDD8]">
+                <span aria-hidden="true" className="grid size-10 place-items-center rounded-full border border-[#DED2F6]/20 bg-[#14111D] shadow-[inset_0_1px_4px_#e8d8ff1b]">
+                  <ParsoryRibbonLogo size={24} />
+                </span>
+                Ask Parsory
+              </div>
+              <h1 id="support-hero-heading" className="mt-6 text-balance font-display text-[clamp(2rem,4vw,3.55rem)] font-semibold leading-[1.08] tracking-[-0.045em] text-[#FAF8FC]">
+                Your guide to Parsory.
+              </h1>
+              <p className="mt-4 max-w-md text-pretty text-[15px] leading-relaxed text-[#BAB4C3] sm:text-[16px]">
+                Find out what agents can read on your site, what Parsory can host for you, and what your web team can install.
+              </p>
+              <div className="mt-7">
+                <SupportCommandBar
+                  inputRef={searchInputRef}
+                  replyLocale={replyLocale}
+                  onAsk={ask}
+                  onSelectTopic={openTopic}
+                />
+                {pause.pendingLocale && <ReplyPending locale={pause.pendingLocale} />}
+              </div>
+            </div>
+            <div role="group" aria-label="Start with a question" className="grid gap-2">
+              {STARTING_POINTS.map(({ id, title, detail, icon: Icon, color }) => {
+                const topic = getSupportTopicById(id);
+                if (!topic) return null;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => openTopic(topic, replyLocale)}
+                    className="group flex min-h-17 items-center gap-3.5 rounded-2xl border border-white/[0.09] bg-white/[0.025] px-4 py-3 text-left outline-none transition-colors hover:border-white/20 hover:bg-white/[0.055] focus-visible:ring-2 focus-visible:ring-[#BEACF8] motion-reduce:transition-none"
+                  >
+                    <Icon aria-hidden="true" className={cn("size-[19px] shrink-0", color)} strokeWidth={1.6} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[14px] font-semibold text-[#F8F5FA]">{title}</span>
+                      <span className="mt-0.5 block text-[12px] leading-snug text-[#ABA5B3]">{detail}</span>
+                    </span>
+                    <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-[#9A92A1] group-hover:text-white" />
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <nav
             aria-label="Direct links"
-            className="mx-auto mt-10 flex max-w-2xl flex-wrap items-center justify-center gap-x-6 gap-y-1 border-t border-white/[0.06] pt-5"
+            className="mx-auto mt-3 flex max-w-2xl flex-wrap items-center justify-center gap-x-6 gap-y-1"
           >
             <GatedLink href="/dashboard" reason={DASHBOARD_GATE_REASON} className={EXIT_LINK}>
               Invoices &amp; Billing
@@ -381,14 +398,15 @@ export function SupportCenterClient({
               : "Answer ready"
             : ""}
         </p>
-        {resolution && (
+        {resolution && !pause.pendingLocale && (
           <div ref={sheetRef} className="mx-auto mt-14 max-w-3xl">
             <ResolutionSheet
               key={resolution.id}
               resolution={resolution}
               headingRef={sheetHeadingRef}
               onClear={clearResolution}
-              onOpenTopic={(topic, locale) => openTopic(topic, locale, true)}
+              onFollowUp={focusQuestion}
+              onOpenTopic={openTopic}
               onEscalate={escalate}
             />
           </div>
@@ -435,7 +453,7 @@ export function SupportCenterClient({
                     <li key={topic.id}>
                       <button
                         type="button"
-                        onClick={() => openTopic(topic, "en", true)}
+                        onClick={() => openTopic(topic, replyLocale)}
                         className="group -mx-2 flex w-[calc(100%+1rem)] items-center justify-between gap-4 rounded-lg px-2 py-3 text-left text-[14px] leading-snug text-[#C9CEDB] outline-none transition-colors duration-150 hover:text-[#F5F6FA] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#6A5CFF]/80"
                       >
                         <span className="min-w-0">{topic.shortQuestion}</span>
@@ -468,8 +486,8 @@ export function SupportCenterClient({
                   Open a tracked ticket
                 </h2>
                 <p className="mt-3 text-[14px] leading-relaxed text-[#9BA3B3]">
-                  Couldn&rsquo;t resolve it through the assistant? Share the exact details here — we
-                  reply directly from Berlin, typically within one business day.
+                  Tell us which page, purchase or setup step you need help with. You’ll receive a
+                  ticket number for your follow-up.
                 </p>
 
                 <button
@@ -521,9 +539,8 @@ export function SupportCenterClient({
                     Still unresolved after checking the assistant?
                   </h2>
                   <p className="mt-2 text-[14px] leading-relaxed text-[#8A93A5]">
-                    Most billing, cancellation, and setup questions resolve in seconds above. For
-                    account-specific edge cases, critical incidents, or custom agency plans, open a
-                    tracked support ticket.
+                    For a question about a payment, an account or a setup that needs a closer look,
+                    send the details to the Parsory team.
                   </p>
                 </div>
                 <button

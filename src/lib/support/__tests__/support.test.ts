@@ -28,6 +28,9 @@ describe("Automated Support Knowledge & Intent Engine", () => {
       ["Why Parsory instead of Cloudflare or free checkers?", "sales-why-not-free-checkers"],
       ["Wie schnell werde ich mit Parsory agent-ready?", "sales-how-fast-results"],
       ["Was macht Parsory eigentlich genau?", "sales-what-is-parsory"],
+      ["Ich bin Elektriker und hab keine Ahnung von Technik — hilft mir Parsory 2027 sichtbar zu bleiben?", "sales-sme-trades-non-technical"],
+      ["Solar Betrieb: bringt mir Parsory mehr Kunden und Sichtbarkeit bei ChatGPT?", "sales-sme-trades-non-technical"],
+      ["I run a local electrical business and I am not a developer", "sales-sme-trades-non-technical"],
       ["Wie wird der 0-100 Score mit den 10 Checks berechnet?", "product-scoring-10-checks"],
       ["Welche 10 Dateien sind im Headless Kit enthalten?", "product-10-files-explained"],
       ["Funktioniert Parsory mit Shopify oder WooCommerce?", "product-stack-compatibility"],
@@ -81,7 +84,7 @@ describe("Automated Support Knowledge & Intent Engine", () => {
     expect(howAreYou.kind).toBe("conversation");
     expect(howAreYou.locale).toBe("en");
     expect(howAreYou.offerEscalation).toBe(false);
-    expect(howAreYou.suggestedTopics.length).toBeGreaterThan(0);
+    expect(howAreYou.suggestedTopics).toEqual([]);
 
     const halloDe = buildLocalConciergeReply("Hallo, wie geht's dir?", "/");
     expect(halloDe.kind).toBe("conversation");
@@ -93,10 +96,14 @@ describe("Automated Support Knowledge & Intent Engine", () => {
     expect(domainPaste.text).toContain("socialnoob.com");
     expect(domainPaste.offerEscalation).toBe(false);
 
-    const vague = buildLocalConciergeReply("hmm interesting", "/pricing");
+    const curious = buildLocalConciergeReply("hmm interesting", "/pricing");
+    expect(curious.kind).toBe("conversation");
+    expect(curious.suggestedTopics).toEqual([]);
+
+    const vague = buildLocalConciergeReply("It’s about that thing from earlier", "/pricing");
     expect(vague.kind).toBe("clarify");
     expect(vague.offerEscalation).toBe(false);
-    expect(vague.suggestedTopics.length).toBeGreaterThan(0);
+    expect(vague.text).not.toMatch(/guides|couldn.t find/i);
 
     const human = buildLocalConciergeReply("I want to talk to a human", "/pricing");
     expect(human.kind).toBe("human");
@@ -123,6 +130,7 @@ describe("Automated Support Knowledge & Intent Engine", () => {
       expect(combined).not.toMatch(/§\s*5\s*TMG/i);
       expect(combined).not.toMatch(/\bTTDSG\b/);
       expect(combined).not.toMatch(/ec\.europa\.eu\/consumers\/odr/i);
+      expect(combined).not.toMatch(/garantieren mehr umsatz|guaranteed revenue|guaranteed traffic/i);
     }
   });
 });

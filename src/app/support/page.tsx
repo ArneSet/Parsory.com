@@ -5,16 +5,16 @@ import { getCurrentUser } from "@/lib/auth/session";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Support & Self-Service Center",
+  title: "Ask Parsory · Product, Integration & Support",
   description:
-    "Instant deterministic troubleshooting for Parsory billing (§ 19 UStG), § 312k BGB cancellation, OTP sign-in, scanner errors, Headless Kit ZIPs, and Hosted MCP setup.",
+    "Ask about agent visibility, compare plans and find setup guidance for your website, Headless Kit or Hosted MCP. Get help with billing, sign-in and scan results.",
   alternates: { canonical: "/support" },
 };
 
 export default async function SupportPage({
   searchParams,
 }: {
-  searchParams: Promise<{ topic?: string; escalate?: string }>;
+  searchParams: Promise<{ topic?: string; escalate?: string; lang?: string }>;
 }) {
   const params = await searchParams;
 
@@ -30,6 +30,7 @@ export default async function SupportPage({
     <SupportCenterClient
       initialEmail={initialEmail}
       initialTopicId={params.topic ?? null}
+      initialLocale={params.lang === "de" ? "de" : "en"}
       initialEscalate={params.escalate === "1"}
     />
   );

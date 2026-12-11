@@ -6,6 +6,7 @@ import { HeroScanner } from "@/components/scanner/HeroScanner";
 import { SensoryLayersStorySection } from "@/components/scanner/SensoryLayersStorySection";
 import { getDb } from "@/db";
 import { scans } from "@/db/schema";
+import { isValidDomainSlug } from "@/lib/utils/url";
 
 export const dynamic = "force-dynamic";
 
@@ -54,13 +55,22 @@ async function getPublicIndex(): Promise<PublicIndexEntry[]> {
   }
 }
 
-export default async function HomePage() {
-  const publicIndex = await getPublicIndex();
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ domain?: string | string[] }>;
+}) {
+  const [publicIndex, { domain }] = await Promise.all([getPublicIndex(), searchParams]);
+  // Concierge links prefill only a hostname. The visitor still submits the normal scan form.
+  const initialUrl =
+    typeof domain === "string" && /^[a-z0-9.-]+$/i.test(domain) && isValidDomainSlug(domain)
+      ? `https://${domain}`
+      : "";
 
   return (
     <div className="flex flex-col">
       {/* Above-the-fold hero command scanner (anonymous, zero login friction) */}
-      <HeroScanner />
+      <HeroScanner key={initialUrl} initialUrl={initialUrl} />
 
       {/*
         The whole pitch, once: one pinned 3D scroll story from the raw HTTP
