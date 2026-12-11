@@ -267,7 +267,14 @@ function ActionCta({ action, pathname, onAskTopic, onNavigate }: ActionCtaProps)
   }
 
   return (
-    <Link href={action.href} prefetch={action.href.startsWith("/?domain=") ? false : null} onClick={onNavigate} className={skin}>
+    <Link
+      href={action.href}
+      prefetch={action.href.startsWith("/?domain=") ? false : null}
+      // On the homepage the hero itself reveals and focuses the prefilled field, scrolling only when it is off screen.
+      scroll={pathname === "/" && action.href.startsWith("/?domain=") ? false : undefined}
+      onClick={onNavigate}
+      className={skin}
+    >
       {content}
     </Link>
   );

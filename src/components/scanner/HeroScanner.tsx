@@ -1,9 +1,9 @@
 "use client";
 
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { AlertTriangle } from "lucide-react";
-import { HERO_SCAN_INPUT_ID } from "@/components/scanner/hero-scan-target";
+import { HERO_SCAN_INPUT_ID, focusHeroScanInput } from "@/components/scanner/hero-scan-target";
 import { ScanFocusSlider } from "@/components/scanner/ScanFocusSlider";
 import { ScanLiveStatus } from "@/components/scanner/ScanLiveStatus";
 import { ScanUrlForm } from "@/components/scanner/ScanUrlForm";
@@ -47,6 +47,12 @@ export function HeroScanner({ initialUrl = "" }: { initialUrl?: string }) {
   // content instead of a rule through the command row.
   const horizonRef = useRef<HTMLParagraphElement>(null);
   const [ambientReady, setAmbientReady] = useState(false);
+
+  // A prefilled domain ("Prepare free scan" from Ask Parsory) lands the caret
+  // in the field, ready to submit. The page only scrolls if the field is off screen.
+  useEffect(() => {
+    if (initialUrl) focusHeroScanInput();
+  }, [initialUrl]);
 
   const handleDemoScan = (domain: string) => {
     const target = `https://${domain}`;
