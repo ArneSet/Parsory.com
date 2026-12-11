@@ -55,7 +55,11 @@ async function getPublicIndex(): Promise<PublicIndexEntry[]> {
   }
 }
 
-export default async function HomePage({ searchParams }: PageProps<"/">) {
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ domain?: string | string[] }>;
+}) {
   const [publicIndex, { domain }] = await Promise.all([getPublicIndex(), searchParams]);
   // Concierge links prefill only a hostname. The visitor still submits the normal scan form.
   const initialUrl =
