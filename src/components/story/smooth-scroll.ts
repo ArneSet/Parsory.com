@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
@@ -44,9 +44,14 @@ export function scrollPageTo(y: number): void {
  * the GSAP ticker so Lenis, ScrollTrigger and scrubbed tweens advance in the
  * same frame. Pass `enabled: false` on touch devices and for reduced motion:
  * those keep native scrolling. Everything is undone on unmount.
+ *
+ * A layout effect on purpose: its cleanup runs in the same commit as a route
+ * change, before Next.js scrolls the new page to the top. With a passive effect
+ * a still-gliding wheel gesture got one more frame and carried the old scroll
+ * offset onto the next page.
  */
 export function useSmoothScroll(enabled: boolean): void {
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!enabled) return;
     gsap.registerPlugin(ScrollTrigger);
 
@@ -66,6 +71,7 @@ export function useSmoothScroll(enabled: boolean): void {
     gsap.ticker.lagSmoothing(0);
 
     return () => {
+      lenis.stop();
       offScroll();
       gsap.ticker.remove(tick);
       gsap.ticker.lagSmoothing(500, 33);
