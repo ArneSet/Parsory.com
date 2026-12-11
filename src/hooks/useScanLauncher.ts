@@ -6,10 +6,10 @@ import { useAccessGate } from "@/hooks/useAccessGate";
 import type { FilterMode, ScanResult } from "@/types/scan";
 import { useScanStream } from "./useScanStream";
 
-export function useScanLauncher(initialFilterMode: FilterMode = "full") {
+export function useScanLauncher(initialFilterMode: FilterMode = "full", initialUrl = "") {
   const router = useRouter();
   const { isLocked, openAccessGateModal, markLocked } = useAccessGate();
-  const [url, setUrl] = useState("");
+  const [url, setUrl] = useState(initialUrl);
   const [filterMode, setFilterMode] = useState<FilterMode>(initialFilterMode);
   const [activeScanId, setActiveScanId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);

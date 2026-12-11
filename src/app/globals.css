@@ -281,7 +281,7 @@
   animation: parsory-indeterminate 1.6s cubic-bezier(0.45, 0, 0.25, 1) infinite;
 }
 
-/* Small inline spinner (border ring), inherits currentColor */
+/* Keep the official ribbon upright while the light travels around it. */
 @keyframes parsory-spin {
   to {
     transform: rotate(360deg);
@@ -289,11 +289,41 @@
 }
 
 .parsory-spinner {
+  position: relative;
   display: inline-block;
+  flex: none;
   border-radius: 999px;
-  border: 1.5px solid currentColor;
-  border-right-color: transparent;
-  animation: parsory-spin 0.7s linear infinite;
+  background: url("/brand/logos/ribbon.svg") center / 59% 59% no-repeat, #171025;
+}
+
+.parsory-spinner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: conic-gradient(from 25deg, #44245320, #ffab6d 24%, #fff0c8 32%, transparent 35% 50%, #8146e4 69%, #ead3ff 88%, transparent 91%);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), black calc(100% - 1px));
+  animation: parsory-spin 1.05s linear infinite;
+}
+
+.parsory-scan-busy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: progress;
+  border: 1px solid #625477;
+  border-radius: 0.75rem;
+  background: linear-gradient(110deg, #261e33, #16141d 72%);
+  box-shadow: inset 0 1px 0 rgb(235 217 255 / 7%);
+  color: #f5f1fb;
+  font-weight: 500;
+  opacity: 1;
+}
+
+.parsory-scan-busy .parsory-spinner {
+  background-color: transparent;
+  background-size: 72% 72%;
 }
 
 /* Fade-in for progressively enhanced layers (WebGL canvas) */
@@ -389,7 +419,7 @@
   .parsory-lens-in,
   .parsory-caret,
   .parsory-shake,
-  .parsory-spinner {
+  .parsory-spinner::before {
     animation: none !important;
   }
 
