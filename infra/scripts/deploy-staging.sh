@@ -131,6 +131,10 @@ sync_env_secret "NEXT_PUBLIC_VAT_ID" "${NEXT_PUBLIC_VAT_ID:-}"
 sync_env_secret "ACCESS_GATE_ENABLED" "${ACCESS_GATE_ENABLED:-}"
 sync_env_secret "ACCESS_GATE_ALLOWED_EMAILS" "${ACCESS_GATE_ALLOWED_EMAILS:-}"
 sync_env_secret "ACCESS_GATE_CODES" "${ACCESS_GATE_CODES:-}"
+# Founder ticket alerts go to a subaddress of the service@ inbox: Purelymail
+# delivers it to service@, but a stale Resend suppression on the bare address
+# (from the old IONOS MX) can never swallow it. Override via the GitHub var.
+sync_env_secret "PARSORY_SUPPORT_INBOX_EMAIL" "${PARSORY_SUPPORT_INBOX_EMAIL:-service+alerts@parsory.com}"
 
 safe_copy_env .env.staging "$PERSIST_ENV_DIR/.env.staging"
 chmod 600 .env.staging "$PERSIST_ENV_DIR/.env.staging"
@@ -151,7 +155,8 @@ unset \
   PUBLIC_VAT_ID \
   ACCESS_GATE_ENABLED \
   ACCESS_GATE_ALLOWED_EMAILS \
-  ACCESS_GATE_CODES
+  ACCESS_GATE_CODES \
+  PARSORY_SUPPORT_INBOX_EMAIL
 
 if [ -z "${COMPOSE_PROJECT_NAME:-}" ]; then
   EXISTING_PROJECT="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' parsory-web-staging 2>/dev/null || true)"
