@@ -144,6 +144,10 @@ sync_env_secret "NEXT_PUBLIC_VAT_ID" "${NEXT_PUBLIC_VAT_ID:-}"
 sync_env_secret "ACCESS_GATE_ENABLED" "${ACCESS_GATE_ENABLED:-}"
 sync_env_secret "ACCESS_GATE_ALLOWED_EMAILS" "${ACCESS_GATE_ALLOWED_EMAILS:-}"
 sync_env_secret "ACCESS_GATE_CODES" "${ACCESS_GATE_CODES:-}"
+# Founder ticket alerts go to a subaddress of the service@ inbox: Purelymail
+# delivers it to service@, but a stale Resend suppression on the bare address
+# (from the old IONOS MX) can never swallow it. Override via the GitHub var.
+sync_env_secret "PARSORY_SUPPORT_INBOX_EMAIL" "${PARSORY_SUPPORT_INBOX_EMAIL:-service+alerts@parsory.com}"
 
 safe_copy_env .env.prod "$PERSIST_ENV_DIR/.env.prod"
 chmod 600 .env.prod "$PERSIST_ENV_DIR/.env.prod"
@@ -164,7 +168,8 @@ unset \
   PUBLIC_VAT_ID \
   ACCESS_GATE_ENABLED \
   ACCESS_GATE_ALLOWED_EMAILS \
-  ACCESS_GATE_CODES
+  ACCESS_GATE_CODES \
+  PARSORY_SUPPORT_INBOX_EMAIL
 
 if [ "$INIT_ONLY" = "true" ]; then
   echo "[deploy-prod] --init-only complete. Review and edit $PERSIST_ENV_DIR/.env.prod before deploying."
