@@ -27,10 +27,14 @@ export const env = {
       process.env.NODE_ENV === "production"),
   resendApiKey: process.env.RESEND_API_KEY ?? "",
   fromEmail: process.env.PARSORY_FROM_EMAIL ?? "Parsory <noreply@parsory.com>",
+  /**
+   * Founder triage alerts. A subaddress of the service@ inbox: Purelymail
+   * delivers it to service@, and a Resend suppression on the bare address
+   * (left over from the old IONOS MX) cannot block it.
+   */
   get supportInboxEmail(): string {
-    return (
-      process.env.PARSORY_SUPPORT_INBOX_EMAIL ?? "service@parsory.com"
-    ).trim();
+    const configured = (process.env.PARSORY_SUPPORT_INBOX_EMAIL ?? "").trim();
+    return configured.length > 0 ? configured : "service+alerts@parsory.com";
   },
   get supportFromEmail(): string {
     const configured = (process.env.PARSORY_SUPPORT_FROM_EMAIL ?? "").trim();
