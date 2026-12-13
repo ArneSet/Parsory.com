@@ -85,5 +85,31 @@ describe("2026 German/EU Statutory Legal Compliance", () => {
       SESSION_SECRET: "local-dev-session-secret-change-in-staging-and-prod",
     });
     expect(localProdBuild.ok).toBe(true);
+
+    // Production with a Stripe key but no webhook secret takes payments it can
+    // never fulfil: this must fail the health check (503) instead of warning.
+    const prodWithoutWebhookSecret = validateRuntimeEnv({
+      NODE_ENV: "production",
+      APP_ENV: "production",
+      DATABASE_URL: "postgresql://parsory:secret@postgres:5432/parsory",
+      REDIS_URL: "redis://:secret@redis:6379",
+      SESSION_SECRET: "b".repeat(48),
+      STRIPE_SECRET_KEY: "sk_live_configured_without_webhook",
+    });
+    expect(prodWithoutWebhookSecret.ok).toBe(false);
+    expect(
+      prodWithoutWebhookSecret.errors.some((e) => e.includes("STRIPE_WEBHOOK_SECRET")),
+    ).toBe(true);
+
+    const prodWithWebhookSecret = validateRuntimeEnv({
+      NODE_ENV: "production",
+      APP_ENV: "production",
+      DATABASE_URL: "postgresql://parsory:secret@postgres:5432/parsory",
+      REDIS_URL: "redis://:secret@redis:6379",
+      SESSION_SECRET: "b".repeat(48),
+      STRIPE_SECRET_KEY: "sk_live_configured_with_webhook",
+      STRIPE_WEBHOOK_SECRET: "whsec_configured",
+    });
+    expect(prodWithWebhookSecret.ok).toBe(true);
   });
 });

@@ -53,7 +53,7 @@ export const COMMERCIAL_PLANS: readonly PlanDefinition[] = [
     stripeMode: "payment",
     ctaLabel: "Get Headless Kit Pass",
     features: [
-      "3 full report unlocks on your account (2.99 € / domain)",
+      "3 full report unlocks on your account (≈ 3.00 € per report)",
       "10-file host-agnostic Headless Transformation Kit ZIP (SHA-256 verified)",
       "MCP Server Card, RFC 9727 API Catalog, Markdown/Link middleware & MCP starter",
       "Full llms.txt, llms-full.txt, Raw JSON copy & all remediation playbooks",

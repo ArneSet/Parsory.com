@@ -30,6 +30,7 @@ import { SsrRealityPanel } from "@/components/results/SsrRealityPanel";
 import { TelemetryRibbon } from "@/components/results/TelemetryRibbon";
 import { TelemetryScoreCard } from "@/components/results/TelemetryScoreCard";
 import { METADATA_TIERS, SCORE_TIERS } from "@/components/score/score-tier";
+import { confirmCheckoutSession, stripCheckoutParams } from "@/lib/billing/reconcile-client";
 import { GHOST_BUTTON, PRIMARY_BUTTON } from "@/components/ui/buttons";
 import { PANEL_CLASS, PanelHeader } from "@/components/ui/panel";
 import { useAuthModal } from "@/hooks/useAuthModal";
@@ -142,30 +143,41 @@ export function ScanResultsView({ initialScan, publicOrigin }: ScanResultsViewPr
     return null;
   };
 
-  // Poll briefly after Stripe Checkout return so webhook unlock settles without requiring F5
+  // After Stripe Checkout returns here, confirm the session server-side
+  // (idempotent with the webhook), then poll briefly until the unlock shows.
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     if (params.get("checkout") !== "success") return;
-    if (scan.reportAccess?.unlocked ?? Boolean(scan.deepUnlocked)) return;
+    if (scan.reportAccess?.unlocked ?? Boolean(scan.deepUnlocked)) {
+      stripCheckoutParams();
+      return;
+    }
 
     let active = true;
+    const controller = new AbortController();
     const timers: ReturnType<typeof setTimeout>[] = [];
-    for (const delayMs of [1200, 2800, 5000]) {
-      timers.push(
-        setTimeout(() => {
-          if (!active) return;
-          void refreshUser();
-          void reloadScanSnapshot(scan.id).then((fresh) => {
-            if (active && fresh?.reportAccess?.unlocked) {
-              router.refresh();
-            }
-          });
-        }, delayMs),
-      );
+    const refreshSnapshot = () => {
+      if (!active) return;
+      void refreshUser();
+      void reloadScanSnapshot(scan.id).then((fresh) => {
+        if (active && fresh?.reportAccess?.unlocked) {
+          router.refresh();
+        }
+      });
+    };
+
+    void confirmCheckoutSession(params.get("session_id"), controller.signal).then(() => {
+      if (!active) return;
+      stripCheckoutParams();
+      refreshSnapshot();
+    });
+    for (const delayMs of [2800, 5000]) {
+      timers.push(setTimeout(refreshSnapshot, delayMs));
     }
     return () => {
       active = false;
+      controller.abort();
       timers.forEach((t) => clearTimeout(t));
     };
   }, [scan.id, scan.deepUnlocked, scan.reportAccess?.unlocked, refreshUser, router]);
