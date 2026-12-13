@@ -16,13 +16,27 @@ export interface WebhookStore {
    * processing the event, or `false` if already processed (idempotent no-op).
    */
   claimEvent(eventId: string, eventType: string): Promise<boolean>;
+  /**
+   * Releases a claimed event after a processing failure so Stripe's automatic
+   * retry (or a manual "Resend") can process it again instead of being
+   * swallowed as a duplicate.
+   */
+  releaseEvent(eventId: string): Promise<void>;
+  /**
+   * Grants Headless Kit Pass credits exactly once per Checkout Session.
+   * The session claim and the credit grant commit in one transaction, so the
+   * webhook and the return-page reconciliation can race safely. Returns
+   * `true` when credits were granted now, `false` when this session was
+   * already fulfilled (or no matching user exists).
+   */
   grantAuditPassCredits(params: {
+    checkoutSessionId: string;
     userId?: string;
     email?: string;
     stripeCustomerId?: string;
     credits: number;
     unlockScanId?: string;
-  }): Promise<void>;
+  }): Promise<boolean>;
   upsertProSubscription(params: {
     userId?: string;
     email?: string;
@@ -81,6 +95,120 @@ export interface ProcessWebhookResult {
   eventType: string;
 }
 
+export type CheckoutFulfillmentResult =
+  | { state: "fulfilled"; tier: "audit_pass"; creditsGranted: number }
+  | { state: "already_fulfilled"; tier: "audit_pass" }
+  | { state: "fulfilled"; tier: "pro_monthly"; subscriptionStatus: SubscriptionStatus }
+  | { state: "pending"; tier: "audit_pass" | "pro_monthly" | null }
+  | { state: "ignored"; tier: null };
+
+/** Prefix for per-Checkout-Session fulfillment claims in `processed_stripe_events`. */
+export const CHECKOUT_SESSION_CLAIM_PREFIX = "checkout_session:";
+
+export function checkoutSessionClaimKey(sessionId: string): string {
+  return `${CHECKOUT_SESSION_CLAIM_PREFIX}${sessionId}`;
+}
+
+function resolveSessionTier(
+  session: Stripe.Checkout.Session,
+): "audit_pass" | "pro_monthly" | null {
+  const tier = session.metadata?.tier;
+  if (session.mode === "payment" || tier === "audit_pass") return "audit_pass";
+  if (session.mode === "subscription" || tier === "pro_monthly") return "pro_monthly";
+  return null;
+}
+
+export interface FulfillCheckoutOptions {
+  /**
+   * Authoritative subscription state fetched from Stripe. The return-page
+   * reconciliation passes it so an old success URL can never re-activate a
+   * subscription that was cancelled in the meantime.
+   */
+  subscription?: {
+    status: SubscriptionStatus;
+    currentPeriodEnd: Date | null;
+    cancelAtPeriodEnd: boolean;
+  };
+}
+
+/**
+ * Fulfills one completed Checkout Session. Shared by the Stripe webhook and
+ * the authenticated return-page reconciliation (`POST /api/billing/reconcile-session`);
+ * credit grants are idempotent per session, subscription upserts are naturally
+ * idempotent.
+ */
+export async function fulfillCheckoutSession(
+  session: Stripe.Checkout.Session,
+  store: WebhookStore,
+  options: FulfillCheckoutOptions = {},
+): Promise<CheckoutFulfillmentResult> {
+  const metadata = session.metadata ?? {};
+  const userId = metadata.userId || session.client_reference_id || undefined;
+  const email =
+    session.customer_details?.email?.toLowerCase() ??
+    session.customer_email?.toLowerCase() ??
+    metadata.email?.toLowerCase() ??
+    undefined;
+  const stripeCustomerId =
+    typeof session.customer === "string" ? session.customer : session.customer?.id;
+  const consentId = metadata.consentId;
+
+  if (consentId && session.id) {
+    await store.linkCheckoutConsentSession(consentId, session.id);
+  }
+
+  const tier = resolveSessionTier(session);
+
+  if (tier === "audit_pass") {
+    const paid =
+      session.payment_status === "paid" ||
+      session.payment_status === "no_payment_required";
+    if (!paid) return { state: "pending", tier };
+
+    const granted = await store.grantAuditPassCredits({
+      checkoutSessionId: session.id,
+      userId,
+      email,
+      stripeCustomerId,
+      credits: AUDIT_PASS_CREDITS_GRANT,
+      unlockScanId: metadata.returnScanId || undefined,
+    });
+    return granted
+      ? { state: "fulfilled", tier, creditsGranted: AUDIT_PASS_CREDITS_GRANT }
+      : { state: "already_fulfilled", tier };
+  }
+
+  if (tier === "pro_monthly") {
+    if (session.status && session.status !== "complete") {
+      return { state: "pending", tier };
+    }
+    const stripeSubscriptionId =
+      typeof session.subscription === "string"
+        ? session.subscription
+        : session.subscription?.id;
+    const status = options.subscription?.status ?? "active";
+
+    await store.upsertProSubscription({
+      userId,
+      email,
+      stripeCustomerId,
+      stripeSubscriptionId,
+      status,
+      ...(options.subscription
+        ? {
+            currentPeriodEnd: options.subscription.currentPeriodEnd,
+            cancelAtPeriodEnd: options.subscription.cancelAtPeriodEnd,
+          }
+        : { cancelAtPeriodEnd: false }),
+    });
+    return { state: "fulfilled", tier, subscriptionStatus: status };
+  }
+
+  return { state: "ignored", tier: null };
+}
+
+export { normalizeSubscriptionStatus, readSubscriptionPeriodEnd };
+
 /**
  * Pure, strictly idempotent Stripe webhook handler.
  */
@@ -93,53 +221,23 @@ export async function processStripeWebhookEvent(
     return { status: "duplicate", eventId: event.id, eventType: event.type };
   }
 
+  try {
+    return await handleClaimedEvent(event, store);
+  } catch (err) {
+    // Un-claim so Stripe's retry can succeed instead of hitting "duplicate".
+    await store.releaseEvent(event.id).catch(() => undefined);
+    throw err;
+  }
+}
+
+async function handleClaimedEvent(
+  event: Stripe.Event,
+  store: WebhookStore,
+): Promise<ProcessWebhookResult> {
   switch (event.type) {
     case "checkout.session.completed": {
       const session = event.data.object as Stripe.Checkout.Session;
-      const metadata = session.metadata ?? {};
-      const userId = metadata.userId || session.client_reference_id || undefined;
-      const email =
-        session.customer_details?.email?.toLowerCase() ??
-        session.customer_email?.toLowerCase() ??
-        metadata.email?.toLowerCase() ??
-        undefined;
-      const stripeCustomerId =
-        typeof session.customer === "string"
-          ? session.customer
-          : session.customer?.id;
-      const consentId = metadata.consentId;
-
-      if (consentId && session.id) {
-        await store.linkCheckoutConsentSession(consentId, session.id);
-      }
-
-      const tier = metadata.tier;
-      if (session.mode === "payment" || tier === "audit_pass") {
-        if (session.payment_status === "paid" || session.payment_status === "no_payment_required") {
-          await store.grantAuditPassCredits({
-            userId,
-            email,
-            stripeCustomerId,
-            credits: AUDIT_PASS_CREDITS_GRANT,
-            unlockScanId: metadata.returnScanId || undefined,
-          });
-        }
-      } else if (session.mode === "subscription" || tier === "pro_monthly") {
-        const stripeSubscriptionId =
-          typeof session.subscription === "string"
-            ? session.subscription
-            : session.subscription?.id;
-
-        await store.upsertProSubscription({
-          userId,
-          email,
-          stripeCustomerId,
-          stripeSubscriptionId,
-          status: "active",
-          cancelAtPeriodEnd: false,
-        });
-      }
-
+      await fulfillCheckoutSession(session, store);
       return { status: "processed", eventId: event.id, eventType: event.type };
     }
 
@@ -261,6 +359,12 @@ export function createDrizzleWebhookStore(): WebhookStore {
       return inserted.length > 0;
     },
 
+    async releaseEvent(eventId) {
+      await db
+        .delete(processedStripeEvents)
+        .where(eq(processedStripeEvents.eventId, eventId));
+    },
+
     async linkCheckoutConsentSession(consentId, sessionId) {
       await db
         .update(checkoutConsents)
@@ -270,9 +374,27 @@ export function createDrizzleWebhookStore(): WebhookStore {
 
     async grantAuditPassCredits(params) {
       const targetUserId = await findUserId(params);
-      if (!targetUserId) return;
+      if (!targetUserId) {
+        console.error(
+          `[billing] No user matched Checkout Session ${params.checkoutSessionId}; credits not granted.`,
+        );
+        return false;
+      }
 
-      await db.transaction(async (tx) => {
+      return db.transaction(async (tx) => {
+        // Per-session claim in the same transaction as the grant: whichever of
+        // webhook / return-page reconciliation commits first wins, the other
+        // sees the conflict and grants nothing.
+        const claimed = await tx
+          .insert(processedStripeEvents)
+          .values({
+            eventId: checkoutSessionClaimKey(params.checkoutSessionId),
+            eventType: "checkout.session.fulfilled",
+          })
+          .onConflictDoNothing({ target: processedStripeEvents.eventId })
+          .returning({ eventId: processedStripeEvents.eventId });
+        if (claimed.length === 0) return false;
+
         let creditsToAdd = params.credits;
 
         // If user purchased directly from a locked scan report, auto-unlock it immediately (consuming 1 of the 3 credits)
@@ -337,6 +459,7 @@ export function createDrizzleWebhookStore(): WebhookStore {
               : {}),
           })
           .where(eq(users.id, targetUserId));
+        return true;
       });
     },
 

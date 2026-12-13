@@ -22,16 +22,24 @@ import {
   getPaidPlanDefinition,
 } from "@/lib/billing/plans";
 import {
+  fulfillCheckoutSession,
   processStripeWebhookEvent,
   type WebhookStore,
 } from "@/lib/billing/webhook-processor";
+import {
+  RECONCILE_MAX_SESSION_AGE_SECONDS,
+  RECONCILE_MIN_SESSION_CREATED,
+  isReconcilableSession,
+} from "@/lib/billing/reconcile-policy";
 
 function createInMemoryWebhookStore() {
   const seen = new Set<string>();
+  const fulfilledSessions = new Set<string>();
   const grants: Array<{ userId?: string; credits: number; unlockScanId?: string }> = [];
-  const subs: Array<{ userId?: string; status: string; stripeSubscriptionId?: string }> = [];
+  const subs: Array<{ userId?: string; status: string; stripeSubscriptionId?: string; cancelAtPeriodEnd?: boolean }> = [];
   const syncs: Array<{ stripeSubscriptionId?: string; status: string; cancelAtPeriodEnd?: boolean }> = [];
   const linkedConsents: Array<{ consentId: string; sessionId: string }> = [];
+  const failNextGrant = { value: false };
 
   const store: WebhookStore = {
     async claimEvent(eventId) {
@@ -39,18 +47,29 @@ function createInMemoryWebhookStore() {
       seen.add(eventId);
       return true;
     },
+    async releaseEvent(eventId) {
+      seen.delete(eventId);
+    },
     async grantAuditPassCredits(params) {
+      if (failNextGrant.value) {
+        failNextGrant.value = false;
+        throw new Error("simulated database outage");
+      }
+      if (fulfilledSessions.has(params.checkoutSessionId)) return false;
+      fulfilledSessions.add(params.checkoutSessionId);
       grants.push({
         userId: params.userId,
         credits: params.credits,
         unlockScanId: params.unlockScanId,
       });
+      return true;
     },
     async upsertProSubscription(params) {
       subs.push({
         userId: params.userId,
         status: params.status,
         stripeSubscriptionId: params.stripeSubscriptionId,
+        cancelAtPeriodEnd: params.cancelAtPeriodEnd,
       });
     },
     async syncSubscriptionByCustomerOrId(params) {
@@ -65,7 +84,7 @@ function createInMemoryWebhookStore() {
     },
   };
 
-  return { store, grants, subs, syncs, linkedConsents };
+  return { store, grants, subs, syncs, linkedConsents, failNextGrant };
 }
 
 describe("Stripe webhook signature verification & idempotent processing", () => {
@@ -183,6 +202,92 @@ describe("Stripe webhook signature verification & idempotent processing", () => 
     expect(syncs).toHaveLength(2);
     expect(syncs[0]?.cancelAtPeriodEnd).toBe(true);
     expect(syncs[1]?.status).toBe("canceled");
+  });
+});
+
+describe("Checkout fulfillment: webhook + return-page reconciliation", () => {
+  const paidSession = {
+    id: "cs_test_race_000001",
+    mode: "payment",
+    status: "complete",
+    payment_status: "paid",
+    customer: "cus_race_1",
+    metadata: { userId: "user-race", tier: "audit_pass", consentId: "consent-race" },
+  } as unknown as Stripe.Checkout.Session;
+
+  it("grants credits exactly once when the webhook and the return page both fulfill a session", async () => {
+    const { store, grants } = createInMemoryWebhookStore();
+    const webhookEvent = {
+      id: "evt_race_1",
+      type: "checkout.session.completed",
+      data: { object: paidSession },
+    } as unknown as Stripe.Event;
+
+    const fromReturnPage = await fulfillCheckoutSession(paidSession, store);
+    const fromWebhook = await processStripeWebhookEvent(webhookEvent, store);
+    const reloadedReturnPage = await fulfillCheckoutSession(paidSession, store);
+
+    expect(fromReturnPage).toEqual({ state: "fulfilled", tier: "audit_pass", creditsGranted: AUDIT_PASS_CREDITS_GRANT });
+    expect(fromWebhook.status).toBe("processed");
+    expect(reloadedReturnPage).toEqual({ state: "already_fulfilled", tier: "audit_pass" });
+    expect(grants).toHaveLength(1);
+  });
+
+  it("releases the event claim on failure so Stripe's retry still grants the credits", async () => {
+    const { store, grants, failNextGrant } = createInMemoryWebhookStore();
+    const event = {
+      id: "evt_retry_1",
+      type: "checkout.session.completed",
+      data: { object: { ...paidSession, id: "cs_test_retry_000001" } },
+    } as unknown as Stripe.Event;
+
+    failNextGrant.value = true;
+    await expect(processStripeWebhookEvent(event, store)).rejects.toThrow("simulated database outage");
+    const retried = await processStripeWebhookEvent(event, store);
+
+    expect(retried.status).toBe("processed");
+    expect(grants).toHaveLength(1);
+  });
+
+  it("does not grant unpaid (async) payments and reports them as pending", async () => {
+    const { store, grants } = createInMemoryWebhookStore();
+    const result = await fulfillCheckoutSession(
+      { ...paidSession, id: "cs_test_unpaid_00001", payment_status: "unpaid" } as Stripe.Checkout.Session,
+      store,
+    );
+    expect(result).toEqual({ state: "pending", tier: "audit_pass" });
+    expect(grants).toHaveLength(0);
+  });
+
+  it("uses Stripe's authoritative subscription state so an old success URL cannot revive a cancelled plan", async () => {
+    const { store, subs } = createInMemoryWebhookStore();
+    const proSession = {
+      id: "cs_test_pro_old_0001",
+      mode: "subscription",
+      status: "complete",
+      customer: "cus_pro_old",
+      subscription: "sub_pro_old",
+      metadata: { userId: "user-pro-old", tier: "pro_monthly" },
+    } as unknown as Stripe.Checkout.Session;
+
+    const result = await fulfillCheckoutSession(proSession, store, {
+      subscription: { status: "canceled", currentPeriodEnd: null, cancelAtPeriodEnd: false },
+    });
+
+    expect(result).toEqual({ state: "fulfilled", tier: "pro_monthly", subscriptionStatus: "canceled" });
+    expect(subs[0]?.status).toBe("canceled");
+  });
+
+  it("only reconciles fresh sessions created after per-session claims existed", () => {
+    const now = RECONCILE_MIN_SESSION_CREATED + 3600;
+    expect(isReconcilableSession(RECONCILE_MIN_SESSION_CREATED + 60, now)).toBe(true);
+    expect(isReconcilableSession(RECONCILE_MIN_SESSION_CREATED - 1, now)).toBe(false);
+    expect(
+      isReconcilableSession(
+        RECONCILE_MIN_SESSION_CREATED + 10,
+        RECONCILE_MIN_SESSION_CREATED + 10 + RECONCILE_MAX_SESSION_AGE_SECONDS + 1,
+      ),
+    ).toBe(false);
   });
 });
 

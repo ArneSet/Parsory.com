@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertTriangle, CheckCircle2, CreditCard, Plug, Plus, RadioTower, Sparkles, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CreditCard, Loader2, Plug, Plus, RadioTower, Sparkles, X } from "lucide-react";
 import { PreCheckoutModal } from "@/components/billing/PreCheckoutModal";
 import { CodeSwitcher } from "@/components/docs/CodeSwitcher";
 import { REMOTE_MCP_CONFIG_FILES, remoteMcpConfigs } from "@/components/docs/remote-mcp-config";
@@ -17,6 +17,11 @@ import { EYEBROW_CLASS, PANEL_CLASS, PanelHeader } from "@/components/ui/panel";
 import { RelativeTime } from "@/components/ui/RelativeTime";
 import { useAuthModal } from "@/hooks/useAuthModal";
 import { FREE_MAX_MONITORED_DOMAINS, PRO_MAX_MONITORED_DOMAINS } from "@/lib/billing/plans";
+import {
+  confirmCheckoutSession,
+  stripCheckoutParams,
+  type CheckoutConfirmation,
+} from "@/lib/billing/reconcile-client";
 import { cn } from "@/lib/utils/cn";
 import type { ApiKeySummary, PaidTier, ProjectSummary, ScanResult, UserProfile } from "@/types/scan";
 import { ApiKeysTab } from "./ApiKeysTab";
@@ -27,6 +32,85 @@ import { ProjectsTab } from "./ProjectsTab";
 /* -------------------------------------------------------------------------- */
 /* Hosted surfaces & Remote MCP                                               */
 /* -------------------------------------------------------------------------- */
+
+const BANNER_TONES = {
+  neutral: "border-white/[0.1] bg-white/[0.03] text-[#C9CEDB]",
+  success: "border-[#34D399]/30 bg-[#34D399]/[0.06] text-[#34D399]",
+  warning: "border-[#FDBA74]/30 bg-[#FDBA74]/[0.06] text-[#FDBA74]",
+} as const;
+
+/**
+ * Checkout return status. Green only after the server confirmed the Checkout
+ * Session; a slow or failed activation says so and offers the way to support.
+ */
+function CheckoutStatusBanner({
+  state,
+  credits,
+  onDismiss,
+}: {
+  state: { phase: "confirming" } | CheckoutConfirmation;
+  credits: number;
+  onDismiss: () => void;
+}) {
+  let tone: keyof typeof BANNER_TONES = "neutral";
+  let icon = <Loader2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" />;
+  let message: ReactNode = "Confirming your payment with Stripe…";
+
+  if ("kind" in state) {
+    if (state.kind === "confirmed") {
+      tone = "success";
+      icon = <CheckCircle2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />;
+      message =
+        state.tier === "pro_monthly"
+          ? "Payment confirmed. Pro Continuous is active. Stripe emails your PDF invoice."
+          : `Payment confirmed. You have ${credits} Headless Kit unlock${credits === 1 ? "" : "s"} available. Stripe emails your PDF invoice.`;
+    } else if (state.kind === "pending") {
+      tone = "warning";
+      icon = <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />;
+      message =
+        "Payment received. Stripe is still confirming it, and your purchase activates automatically once it clears. No need to pay again.";
+    } else {
+      tone = "warning";
+      icon = <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />;
+      message = (
+        <>
+          Payment received, but activation is taking longer than usual. Refresh in a minute. If it
+          still doesn&rsquo;t show,{" "}
+          <Link href="/support?topic=billing-credits-missing" className="underline underline-offset-2">
+            we&rsquo;ll fix it for you
+          </Link>
+          .
+        </>
+      );
+    }
+  }
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={cn(
+        "mt-5 flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-xs leading-relaxed",
+        BANNER_TONES[tone],
+      )}
+    >
+      <span className="flex items-start gap-2">
+        {icon}
+        <span>{message}</span>
+      </span>
+      {"kind" in state && (
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss checkout status"
+          className="-my-1 -mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg hover:bg-white/[0.06]"
+        >
+          <X aria-hidden="true" className="h-4 w-4" />
+        </button>
+      )}
+    </div>
+  );
+}
 
 function RemoteMcpCard({ origin, isPro }: { origin: string; isPro: boolean }) {
   const endpoint = `${origin.replace(/\/+$/, "")}/api/mcp`;
@@ -230,21 +314,23 @@ export function DashboardWorkspace({ user, publicOrigin }: { user: UserProfile; 
   const [revealedKey, setRevealedKey] = useState<string | null>(null);
   const [openingPortal, setOpeningPortal] = useState(false);
   const [checkoutTier, setCheckoutTier] = useState<PaidTier | null>(null);
-  const [showCheckoutSuccess, setShowCheckoutSuccess] = useState(checkoutParam === "success");
+  // Never claim success before the server confirmed the Checkout Session.
+  const [checkoutPhase, setCheckoutPhase] = useState<
+    { phase: "confirming" } | CheckoutConfirmation | null
+  >(() => (checkoutParam === "success" ? { phase: "confirming" } : null));
+  const checkoutSessionId = searchParams.get("session_id");
 
   useEffect(() => {
     if (checkoutParam !== "success") return;
-    void refreshUser();
-    // Re-poll briefly so Stripe webhooks arriving 1–4s after redirect settle without F5
-    const timers = [1500, 3500].map((delayMs) =>
-      setTimeout(() => {
-        void refreshUser();
-      }, delayMs),
-    );
-    return () => {
-      timers.forEach((t) => clearTimeout(t));
-    };
-  }, [checkoutParam, refreshUser]);
+    const controller = new AbortController();
+    void confirmCheckoutSession(checkoutSessionId, controller.signal).then(async (result) => {
+      if (controller.signal.aborted) return;
+      await refreshUser();
+      setCheckoutPhase(result.kind === "stale" ? null : result);
+      stripCheckoutParams();
+    });
+    return () => controller.abort();
+  }, [checkoutParam, checkoutSessionId, refreshUser]);
 
   const applyData = useCallback((data: WorkspaceData) => {
     setProjects(data.projects);
@@ -530,27 +616,12 @@ export function DashboardWorkspace({ user, publicOrigin }: { user: UserProfile; 
         </div>
       </header>
 
-      {showCheckoutSuccess && (
-        <div
-          role="status"
-          className="mt-5 flex items-start justify-between gap-3 rounded-xl border border-[#34D399]/30 bg-[#34D399]/[0.06] px-4 py-3 text-xs text-[#34D399]"
-        >
-          <span className="flex items-start gap-2">
-            <CheckCircle2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>
-              Payment confirmed via Stripe. Your credits / Pro Continuous access and PDF invoice are
-              now active.
-            </span>
-          </span>
-          <button
-            type="button"
-            onClick={() => setShowCheckoutSuccess(false)}
-            aria-label="Dismiss checkout confirmation"
-            className="-my-1 -mr-1 inline-flex h-8 w-8 items-center justify-center rounded-lg hover:bg-[#34D399]/10"
-          >
-            <X aria-hidden="true" className="h-4 w-4" />
-          </button>
-        </div>
+      {checkoutPhase && (
+        <CheckoutStatusBanner
+          state={checkoutPhase}
+          credits={user.auditPassCredits ?? 0}
+          onDismiss={() => setCheckoutPhase(null)}
+        />
       )}
 
       <DashboardKpis projects={projects} scans={scans} apiKeys={apiKeys} loaded={loaded} />

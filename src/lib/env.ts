@@ -213,9 +213,18 @@ export function validateRuntimeEnv(
     }
 
     if (source.STRIPE_SECRET_KEY && !source.STRIPE_WEBHOOK_SECRET) {
-      warnings.push(
-        "STRIPE_WEBHOOK_SECRET is unset; Stripe webhooks will be rejected.",
-      );
+      // Without the webhook secret every Stripe event is rejected: customers pay
+      // and receive nothing. Production must fail loudly (health 503, deploy
+      // rollback); staging only warns so preview environments stay usable.
+      if (source.APP_ENV === "production") {
+        errors.push(
+          "STRIPE_WEBHOOK_SECRET is unset while STRIPE_SECRET_KEY is configured; paid purchases would never be fulfilled",
+        );
+      } else {
+        warnings.push(
+          "STRIPE_WEBHOOK_SECRET is unset; Stripe webhooks will be rejected.",
+        );
+      }
     }
   }
 
