@@ -61,6 +61,8 @@ export interface EscalationRequest {
   topicId?: string;
   /** The visitor's own question, used to start the message. */
   message?: string;
+  /** Preserves the visitor's last assistant query for internal triage context. */
+  assistantQuery?: string;
   locale?: AssistantLocale;
 }
 
@@ -450,6 +452,7 @@ export function ResolutionSheet({
         (query && query.length >= 4 ? query.slice(0, 140) : "Question from the support page"),
       topicId: topic?.id,
       message: query,
+      assistantQuery: query,
       locale,
     });
   };

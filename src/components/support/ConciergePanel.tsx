@@ -53,6 +53,8 @@ import {
   type SupportCodeSnippet,
   type SupportTopic,
 } from "@/lib/support/knowledge";
+import { SUPPORT_HANDOFF_QUERY_KEY } from "@/lib/support/triage-context";
+import { sanitizeInternalPath } from "@/lib/support/validation";
 import { cn } from "@/lib/utils/cn";
 import { StepButton, StepProgress, stepButtonLabel } from "./GuideWalkthrough";
 import { ReplyPending, useReplyPause } from "./ReplyPause";
@@ -328,14 +330,42 @@ function TopicChip({ topic, locale, onAsk }: TopicChipProps) {
   );
 }
 
+function appendSupportOrigin(href: string, pathname: string): string {
+  if (!/^\/support(?:[?#]|$)/.test(href)) return href;
+  const safeOrigin = sanitizeInternalPath(pathname);
+  if (!safeOrigin || safeOrigin === "/support") return href;
+  const url = new URL(href, "https://parsory.com");
+  if (!url.searchParams.has("from")) {
+    url.searchParams.set("from", safeOrigin);
+  }
+  return url.pathname + url.search + url.hash;
+}
+
+function stashSupportQuery(question: string | undefined): void {
+  const cleaned = question?.trim();
+  if (!cleaned) return;
+  try {
+    window.sessionStorage.setItem(SUPPORT_HANDOFF_QUERY_KEY, cleaned.slice(0, 300));
+  } catch {
+    // Ignore storage failures in private browsing or restricted contexts.
+  }
+}
+
 interface ReplyCardProps {
   message: LauncherMessage;
   pathname: string;
+  lastUserQuery?: string;
   onAskTopic: (topic: SupportTopic, locale: ReplyLocale, step?: number) => void;
   onNavigate: NavigateHandler;
 }
 
-function ReplyCard({ message, pathname, onAskTopic, onNavigate }: ReplyCardProps) {
+function ReplyCard({
+  message,
+  pathname,
+  lastUserQuery,
+  onAskTopic,
+  onNavigate,
+}: ReplyCardProps) {
   const copy = UI_COPY[message.locale];
   const isDe = message.locale === "de";
   const topic = message.topic ?? null;
@@ -344,19 +374,25 @@ function ReplyCard({ message, pathname, onAskTopic, onNavigate }: ReplyCardProps
   const hasNext = topic && nextStep < topic.steps.length;
   const showResources = step === undefined || !hasNext;
   const actions = (message.actions ?? []).map((action) => {
-    if (!isDe || !/^\/support(?:[?#]|$)/.test(action.href)) return action;
+    if (!/^\/support(?:[?#]|$)/.test(action.href)) return action;
     const url = new URL(action.href, "https://parsory.com");
-    url.searchParams.set("lang", "de");
-    return { ...action, href: url.pathname + url.search + url.hash };
+    if (isDe) url.searchParams.set("lang", "de");
+    const nextHref = appendSupportOrigin(url.pathname + url.search + url.hash, pathname);
+    return { ...action, href: nextHref };
   });
   const suggestions = message.suggestedTopics ?? [];
   const actionsReachSupport = actions.some(
     (action) => action.href.startsWith("/support") && !inChatTopic(action.href),
   );
   const showHuman = Boolean(message.offerEscalation) && !actionsReachSupport;
-  const escalateHref = topic
+  const rawEscalateHref = topic
     ? `/support?topic=${encodeURIComponent(topic.id)}${isDe ? "&lang=de" : ""}&escalate=1#ticket-escalation`
     : `/support?escalate=1${isDe ? "&lang=de" : ""}#ticket-escalation`;
+  const escalateHref = appendSupportOrigin(rawEscalateHref, pathname);
+  const handleSupportNavigate: NavigateHandler = (event) => {
+    stashSupportQuery(lastUserQuery);
+    onNavigate(event);
+  };
 
   return (
     <article lang={message.locale} className={styles.answer}>
@@ -393,7 +429,7 @@ function ReplyCard({ message, pathname, onAskTopic, onNavigate }: ReplyCardProps
               action={action}
               pathname={pathname}
               onAskTopic={(next) => onAskTopic(next, message.locale)}
-              onNavigate={onNavigate}
+              onNavigate={action.href.startsWith("/support") ? handleSupportNavigate : onNavigate}
             />
           ))}
         </div>
@@ -413,7 +449,7 @@ function ReplyCard({ message, pathname, onAskTopic, onNavigate }: ReplyCardProps
       )}
 
       {topic && (
-        <Link className={styles.guideSource} href={`/support?topic=${encodeURIComponent(topic.id)}${isDe ? "&lang=de" : ""}#support-answer-initial`} onClick={onNavigate}>
+        <Link className={styles.guideSource} href={appendSupportOrigin(`/support?topic=${encodeURIComponent(topic.id)}${isDe ? "&lang=de" : ""}#support-answer-initial`, pathname)} onClick={handleSupportNavigate}>
           <BookOpen size={13} aria-hidden="true" />
           {copy.guide}
           <ArrowUpRight size={12} aria-hidden="true" />
@@ -424,7 +460,7 @@ function ReplyCard({ message, pathname, onAskTopic, onNavigate }: ReplyCardProps
         <div className="flex justify-end border-t border-white/[0.06] pt-1.5">
           <Link
             href={escalateHref}
-            onClick={onNavigate}
+            onClick={handleSupportNavigate}
             lang={isDe ? "de" : undefined}
             className="inline-flex min-h-9 items-center gap-1.5 rounded-md px-1 text-[11.5px] font-medium text-[#9BA3B3] outline-none transition-colors hover:text-[#C4BDFF] focus-visible:ring-2 focus-visible:ring-[#6A5CFF]/80 sm:min-h-7"
           >
@@ -657,22 +693,35 @@ export default function ConciergePanel({ open, pathname, ctx, onClose }: Concier
           </>
         )}
         <div role="log" aria-live="polite" aria-label="Ask Parsory conversation" className={styles.turns}>
-          {messages.map((message) =>
-            message.role === "user" ? (
-              <div
+          {messages.map((message, index) => {
+            if (message.role === "user") {
+              return (
+                <div
+                  key={message.id}
+                  ref={message.id === lastUserId ? lastUserTurnRef : undefined}
+                  tabIndex={-1}
+                  lang={message.locale}
+                  className={styles.question}
+                >
+                  <span className="sr-only">{message.locale === "de" ? "Deine Frage" : "Your question"}. </span>
+                  {message.text}
+                </div>
+              );
+            }
+            const prevUser = messages
+              .slice(0, index)
+              .findLast((item) => item.role === "user");
+            return (
+              <ReplyCard
                 key={message.id}
-                ref={message.id === lastUserId ? lastUserTurnRef : undefined}
-                tabIndex={-1}
-                lang={message.locale}
-                className={styles.question}
-              >
-                <span className="sr-only">{message.locale === "de" ? "Deine Frage" : "Your question"}. </span>
-                {message.text}
-              </div>
-            ) : (
-              <ReplyCard key={message.id} message={message} pathname={pathname} onAskTopic={askTopic} onNavigate={handleNavigate} />
-            )
-          )}
+                message={message}
+                pathname={pathname}
+                lastUserQuery={prevUser?.text}
+                onAskTopic={askTopic}
+                onNavigate={handleNavigate}
+              />
+            );
+          })}
           {pause.pendingLocale && <ReplyPending locale={pause.pendingLocale} />}
         </div>
       </div>
@@ -686,7 +735,16 @@ export default function ConciergePanel({ open, pathname, ctx, onClose }: Concier
           </button>
         </form>
         <nav className={styles.footerLinks} aria-label="Concierge resources">
-          <Link href={lastAssistant?.locale === "de" ? "/support?lang=de" : "/support"} onClick={handleNavigate}><LifeBuoy aria-hidden="true" size={12} />{copy.allTopics}</Link>
+          <Link
+            href={appendSupportOrigin(lastAssistant?.locale === "de" ? "/support?lang=de" : "/support", pathname)}
+            onClick={(event) => {
+              const latestUser = messages.findLast((item) => item.role === "user");
+              stashSupportQuery(latestUser?.text);
+              handleNavigate(event);
+            }}
+          >
+            <LifeBuoy aria-hidden="true" size={12} />{copy.allTopics}
+          </Link>
           {showComparePlans && (
             <Link href="/pricing" onClick={handleNavigate}>{copy.comparePlans}<ArrowUpRight aria-hidden="true" size={12} /></Link>
           )}
