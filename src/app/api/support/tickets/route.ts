@@ -16,6 +16,7 @@ import {
   type SupportTicketEmailPayload,
 } from "@/lib/support/email";
 import { resolveOwnedSupportScan } from "@/lib/support/ticket-scans.server";
+import { loadSupportTriageContext } from "@/lib/support/triage-context.server";
 import {
   generateSupportTicketCode,
   resolveAccountTierFromUser,
@@ -211,7 +212,7 @@ export async function POST(request: Request) {
       }
     }
 
-    const emailPayload: SupportTicketEmailPayload = {
+    const baseEmailPayload: SupportTicketEmailPayload = {
       ticketCode,
       email: ticketEmail,
       category: data.category,
@@ -227,9 +228,29 @@ export async function POST(request: Request) {
       createdAtIso: now.toISOString(),
     };
 
+    // Data-minimized internal triage context is attached ONLY to the internal
+    // founder alert (never to the customer ack email and never to HTTP output).
+    const triage = await loadSupportTriageContext({
+      currentTicketId: ticketId,
+      category: data.category,
+      accountTier,
+      sessionUser,
+      ownedScanId: scanId,
+      assistantTopicId: data.assistantTopicId ?? null,
+      assistantQuery: data.assistantQuery ?? null,
+      sourcePath: data.sourcePath ?? null,
+      locale: data.locale,
+      rawUserAgent: userAgent,
+    });
+
+    const founderEmailPayload: SupportTicketEmailPayload = {
+      ...baseEmailPayload,
+      triage,
+    };
+
     const [ackResult, alertResult] = await Promise.allSettled([
-      sendSupportTicketCustomerAckEmail(emailPayload),
-      sendSupportTicketFounderAlertEmail(emailPayload),
+      sendSupportTicketCustomerAckEmail(baseEmailPayload),
+      sendSupportTicketFounderAlertEmail(founderEmailPayload),
     ]);
 
     const ackSentAt = ackResult.status === "fulfilled" ? new Date() : null;

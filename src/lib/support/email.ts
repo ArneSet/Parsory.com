@@ -12,9 +12,16 @@ import {
 } from "@/lib/auth/email";
 import { env } from "@/lib/env";
 import {
+  buildSupportFounderAlertHtml,
+  buildSupportFounderAlertText,
+} from "@/lib/support/founder-alert-template";
+import type { SupportTriageContext } from "@/lib/support/triage-context";
+import {
   getSupportCategoryMeta,
   sanitizeEmailHeader,
 } from "@/lib/support/validation";
+
+export { buildSupportFounderAlertHtml, buildSupportFounderAlertText };
 
 export interface SupportTicketEmailPayload {
   ticketCode: string;
@@ -30,6 +37,8 @@ export interface SupportTicketEmailPayload {
   assistantTopicId?: string | null;
   locale: "en" | "de";
   createdAtIso: string;
+  /** Data-minimized internal triage dossier (rendered ONLY in founder alert emails). */
+  triage?: SupportTriageContext;
 }
 
 const FONT_SANS =
@@ -48,20 +57,6 @@ function formatBerlinTimestamp(iso: string): string {
     hour: "2-digit",
     minute: "2-digit",
   });
-}
-
-function formatTierLabel(
-  tier: SupportAccountTier,
-  credits?: number,
-): string {
-  if (tier === "pro") return "Pro Continuous";
-  if (tier === "pass") {
-    return credits && credits > 0
-      ? `Headless Kit Pass (${credits} unlocks)`
-      : "Headless Kit Pass";
-  }
-  if (tier === "free") return "Free Account";
-  return "Guest / Unauthenticated";
 }
 
 function buildBrandMarkHtml(includeBrandMark: boolean): string {
@@ -224,111 +219,8 @@ export function buildSupportCustomerAckText(
 }
 
 /* -------------------------------------------------------------------------- */
-/*  2. Founder Triage Alert Email (Reply-To -> Customer Directly)             */
-/* -------------------------------------------------------------------------- */
-
-export function buildSupportFounderAlertHtml(
-  payload: SupportTicketEmailPayload,
-): string {
-  const safeCode = escapeHtml(payload.ticketCode);
-  const safeEmail = escapeHtml(payload.email);
-  const safeSubject = escapeHtml(payload.subject);
-  const safeCategory = escapeHtml(getSupportCategoryMeta(payload.category).label);
-  const safeTier = escapeHtml(
-    formatTierLabel(payload.accountTier, payload.auditPassCredits),
-  );
-  const safeTime = escapeHtml(`${formatBerlinTimestamp(payload.createdAtIso)} CET/CEST`);
-  const safeDomain = payload.domainOrUrl ? escapeHtml(payload.domainOrUrl) : "—";
-  const safeScanId = payload.scanId ? escapeHtml(payload.scanId) : "—";
-  const safeTopic = payload.assistantTopicId
-    ? escapeHtml(payload.assistantTopicId)
-    : "Direct escalation (no topic viewed)";
-  const safeMessageHtml = escapeHtml(payload.message).replace(/\r?\n/g, "<br />");
-  const isHigh = payload.priority === "high";
-
-  const scanLink =
-    payload.scanId &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-      payload.scanId,
-    )
-      ? `<a href="https://parsory.com/scan/${encodeURIComponent(payload.scanId)}" style="color:#C4BDFF;">${safeScanId}</a>`
-      : safeScanId;
-
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <title>[${safeCode}] New Parsory Support Ticket</title>
-</head>
-<body style="margin:0;padding:24px 12px;background-color:#090910;color:#E6E9F5;font-family:${FONT_SANS};">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;background-color:#131320;border:1px solid ${isHigh ? "#FF8A3D" : "#26263D"};border-radius:16px;overflow:hidden;">
-          <tr>
-            <td style="padding:22px 28px;border-bottom:1px solid #222338;background-color:#0D0E1A;">
-              <div style="font-family:${FONT_MONO};font-size:11px;letter-spacing:0.12em;color:${isHigh ? "#FF8A3D" : "#C4BDFF"};">
-                ${isHigh ? "PRIORITY SUPPORT TICKET" : "NEW SUPPORT TICKET"} &middot; ${safeCode}
-              </div>
-              <h1 style="margin:6px 0 0 0;font-size:19px;line-height:26px;color:#FFFFFF;">${safeSubject}</h1>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:20px 28px 0 28px;">
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#0B0C16;border:1px solid #222338;border-radius:10px;font-size:13px;">
-                <tr><td style="padding:9px 14px;color:#7D8597;font-family:${FONT_MONO};font-size:11px;">CUSTOMER</td><td align="right" style="padding:9px 14px;color:#FFFFFF;font-weight:600;">${safeEmail}</td></tr>
-                <tr><td style="padding:9px 14px;border-top:1px solid #222338;color:#7D8597;font-family:${FONT_MONO};font-size:11px;">ACCOUNT TIER</td><td align="right" style="padding:9px 14px;border-top:1px solid #222338;color:#34D399;font-weight:600;">${safeTier}</td></tr>
-                <tr><td style="padding:9px 14px;border-top:1px solid #222338;color:#7D8597;font-family:${FONT_MONO};font-size:11px;">CATEGORY</td><td align="right" style="padding:9px 14px;border-top:1px solid #222338;color:#E6E9F5;">${safeCategory}</td></tr>
-                <tr><td style="padding:9px 14px;border-top:1px solid #222338;color:#7D8597;font-family:${FONT_MONO};font-size:11px;">DOMAIN / URL</td><td align="right" style="padding:9px 14px;border-top:1px solid #222338;color:#E6E9F5;font-family:${FONT_MONO};">${safeDomain}</td></tr>
-                <tr><td style="padding:9px 14px;border-top:1px solid #222338;color:#7D8597;font-family:${FONT_MONO};font-size:11px;">SCAN ID</td><td align="right" style="padding:9px 14px;border-top:1px solid #222338;color:#E6E9F5;font-family:${FONT_MONO};">${scanLink}</td></tr>
-                <tr><td style="padding:9px 14px;border-top:1px solid #222338;color:#7D8597;font-family:${FONT_MONO};font-size:11px;">ASSISTANT TOPIC SEEN</td><td align="right" style="padding:9px 14px;border-top:1px solid #222338;color:#9BA3B3;font-family:${FONT_MONO};">${safeTopic}</td></tr>
-                <tr><td style="padding:9px 14px;border-top:1px solid #222338;color:#7D8597;font-family:${FONT_MONO};font-size:11px;">RECEIVED</td><td align="right" style="padding:9px 14px;border-top:1px solid #222338;color:#9BA3B3;">${safeTime}</td></tr>
-              </table>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:18px 28px 24px 28px;">
-              <div style="background-color:#0D0E1A;border:1px solid #222338;border-radius:10px;padding:16px;font-size:13.5px;line-height:22px;color:#F5F6FA;">
-                ${safeMessageHtml}
-              </div>
-              <p style="margin:14px 0 0 0;font-size:12px;color:#9BA3B3;">
-                <strong>Reply-To is set directly to ${safeEmail}.</strong> Hit Reply in your mail client to answer the customer in-thread with [${safeCode}].
-              </p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
-}
-
-export function buildSupportFounderAlertText(
-  payload: SupportTicketEmailPayload,
-): string {
-  return [
-    `[${payload.priority === "high" ? "PRIORITY " : ""}${payload.ticketCode}] New Parsory Support Ticket`,
-    "================================================================",
-    `Customer     : ${payload.email}`,
-    `Account Tier : ${formatTierLabel(payload.accountTier, payload.auditPassCredits)}`,
-    `Category     : ${getSupportCategoryMeta(payload.category).label}`,
-    `Subject      : ${payload.subject}`,
-    `Domain / URL : ${payload.domainOrUrl ?? "—"}`,
-    `Scan ID      : ${payload.scanId ?? "—"}`,
-    `Topic Seen   : ${payload.assistantTopicId ?? "Direct escalation"}`,
-    `Received     : ${formatBerlinTimestamp(payload.createdAtIso)} (Europe/Berlin)`,
-    "",
-    "--- Message ---",
-    payload.message,
-    "---------------",
-    "",
-    `Reply-To is set to ${payload.email}. Reply directly from your inbox to continue the thread.`,
-  ].join("\n");
-}
-
-/* -------------------------------------------------------------------------- */
-/*  Delivery Functions (Resend + Safe Dev Fallback)                           */
+/*  2. Delivery Functions (Resend + Safe Dev Fallback)                        */
+/*  (Founder alert HTML/text template lives in ./founder-alert-template.ts)   */
 /* -------------------------------------------------------------------------- */
 
 export async function sendSupportTicketCustomerAckEmail(
