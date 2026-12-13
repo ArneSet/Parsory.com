@@ -10,6 +10,7 @@ const {
   mockUpdateSet,
   mockSelectLimit,
   mockResolveOwnedScan,
+  mockLoadTriageContext,
 } = vi.hoisted(() => ({
   mockCheckRateLimit: vi.fn(),
   mockGetCurrentUser: vi.fn(),
@@ -20,6 +21,7 @@ const {
   mockUpdateSet: vi.fn(),
   mockSelectLimit: vi.fn(),
   mockResolveOwnedScan: vi.fn(),
+  mockLoadTriageContext: vi.fn(),
 }));
 
 vi.mock("@/lib/redis", () => ({
@@ -34,6 +36,10 @@ vi.mock("@/lib/auth/session", () => ({
 
 vi.mock("@/lib/support/ticket-scans.server", () => ({
   resolveOwnedSupportScan: mockResolveOwnedScan,
+}));
+
+vi.mock("@/lib/support/triage-context.server", () => ({
+  loadSupportTriageContext: mockLoadTriageContext,
 }));
 
 vi.mock("@/lib/support/email", () => ({
@@ -90,6 +96,19 @@ describe("POST /api/support/tickets", () => {
     mockSendAck.mockResolvedValue({ deliveredVia: "dev-console" });
     mockSendAlert.mockResolvedValue({ deliveredVia: "dev-console" });
     mockResolveOwnedScan.mockResolvedValue(null);
+    mockLoadTriageContext.mockResolvedValue({
+      sessionVerified: false,
+      unverifiedAccountMatch: null,
+      priorityReasons: [],
+      account: null,
+      recentCheckouts: [],
+      affectedScan: null,
+      recentScans: [],
+      priorTickets: [],
+      latestCancellation: null,
+      assistant: { topicId: null, topicTitle: null, topicUrl: null, lastQuery: null },
+      origin: { sourcePath: "/support", locale: "en", clientSummary: "Automated client" },
+    });
   });
 
   it("enforces IP rate limiting with HTTP 429 and Retry-After", async () => {
@@ -243,5 +262,67 @@ describe("POST /api/support/tickets", () => {
       expect.objectContaining({ scanId: null, domainOrUrl: null }),
     );
     mockGetCurrentUser.mockResolvedValue(null);
+  });
+
+  it("attaches internal triage context only to founder alert, never to customer ack or HTTP output", async () => {
+    mockGetCurrentUser.mockResolvedValueOnce({
+      id: "user-pro-2",
+      email: "pro@customer.example",
+      plan: "pro",
+      auditPassCredits: 0,
+    });
+    const fakeTriage = {
+      sessionVerified: true,
+      unverifiedAccountMatch: null,
+      priorityReasons: ["Billing & Invoices category", "Pro Continuous subscriber"],
+      account: null,
+      recentCheckouts: [],
+      affectedScan: null,
+      recentScans: [],
+      priorTickets: [],
+      latestCancellation: null,
+      assistant: {
+        topicId: "billing-invoices-vat",
+        topicTitle: "How do I download my § 19 UStG PDF invoice?",
+        topicUrl: "https://parsory.com/support?topic=billing-invoices-vat",
+        lastQuery: "Where is my invoice?",
+      },
+      origin: { sourcePath: "/pricing", locale: "en" as const, clientSummary: "Chrome · Windows" },
+    };
+    mockLoadTriageContext.mockResolvedValueOnce(fakeTriage);
+
+    const res = await POST(
+      makeRequest({
+        email: "pro@customer.example",
+        category: "billing",
+        subject: "Invoice missing",
+        message: "Cannot find yesterday's PDF receipt in the billing portal.",
+        assistantTopicId: "billing-invoices-vat",
+        assistantQuery: "Where is my invoice?",
+        sourcePath: "/pricing?utm_source=ignored#section",
+        privacyAccepted: true,
+      }),
+    );
+
+    expect(res.status).toBe(201);
+    const json = (await res.json()) as Record<string, unknown>;
+    expect(json.triage).toBeUndefined();
+
+    expect(mockLoadTriageContext).toHaveBeenCalledWith(
+      expect.objectContaining({
+        category: "billing",
+        accountTier: "pro",
+        assistantTopicId: "billing-invoices-vat",
+        assistantQuery: "Where is my invoice?",
+        sourcePath: "/pricing",
+      }),
+    );
+
+    // Founder alert receives triage dossier; customer ack must NOT.
+    expect(mockSendAlert).toHaveBeenCalledWith(
+      expect.objectContaining({ triage: fakeTriage }),
+    );
+    const ackPayload = mockSendAck.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(ackPayload.triage).toBeUndefined();
   });
 });

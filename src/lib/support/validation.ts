@@ -112,6 +112,23 @@ export function sanitizeEmailHeader(value: string): string {
     .trim();
 }
 
+/**
+ * Validates and normalizes an internal Parsory route path (e.g. `/pricing`, `/scan/abc`).
+ * Drops external URLs, protocol-relative paths, query strings, and fragments so tokens
+ * or sensitive query parameters never enter ticket triage context.
+ */
+export function sanitizeInternalPath(value: string | null | undefined): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.includes("\\")) {
+    return undefined;
+  }
+  const pathOnly = trimmed.split(/[?#]/, 1)[0] ?? "";
+  if (pathOnly.length === 0 || pathOnly.length > 120) return undefined;
+  if (!/^\/[A-Za-z0-9/_.-]*$/.test(pathOnly)) return undefined;
+  return pathOnly;
+}
+
 export const supportTicketSchema = z.object({
   email: z
     .string()
@@ -152,6 +169,22 @@ export const supportTicketSchema = z.object({
     .max(64)
     .optional()
     .transform((v) => (v && v.length > 0 ? sanitizeEmailHeader(v) : undefined)),
+  assistantQuery: z
+    .string()
+    .trim()
+    .max(300)
+    .optional()
+    .transform((v) => {
+      if (!v) return undefined;
+      const cleaned = sanitizeEmailHeader(v).slice(0, 300);
+      return cleaned.length > 0 ? cleaned : undefined;
+    }),
+  sourcePath: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .transform((v) => sanitizeInternalPath(v)),
   locale: z.enum(["en", "de"]).optional().default("en"),
   privacyAccepted: z.literal(true, {
     error:
@@ -181,19 +214,33 @@ export function generateSupportTicketCode(now: Date = new Date()): string {
   return `PRS-${y}${m}${d}-${suffix}`;
 }
 
+export function describePriorityReasons(
+  category: SupportTicketCategory,
+  accountTier: SupportAccountTier,
+): string[] {
+  const reasons: string[] = [];
+  if (category === "billing") {
+    reasons.push("Billing & Invoices category");
+  }
+  if (category === "cancellation") {
+    reasons.push("Statutory cancellation (§ 312k BGB)");
+  }
+  if (category === "privacy") {
+    reasons.push("Privacy / GDPR request");
+  }
+  if (accountTier === "pro") {
+    reasons.push("Pro Continuous subscriber");
+  }
+  return reasons;
+}
+
 export function resolveSupportPriority(
   category: SupportTicketCategory,
   accountTier: SupportAccountTier,
 ): SupportTicketPriority {
-  if (
-    category === "billing" ||
-    category === "cancellation" ||
-    category === "privacy" ||
-    accountTier === "pro"
-  ) {
-    return "high";
-  }
-  return "normal";
+  return describePriorityReasons(category, accountTier).length > 0
+    ? "high"
+    : "normal";
 }
 
 export function resolveAccountTierFromUser(

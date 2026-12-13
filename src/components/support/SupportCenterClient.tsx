@@ -34,6 +34,7 @@ import {
   type TicketPrefill,
 } from "./SupportTicketForm";
 import type { SupportScanOption } from "@/lib/support/ticket-scans";
+import { SUPPORT_HANDOFF_QUERY_KEY } from "@/lib/support/triage-context";
 
 interface SupportCenterClientProps {
   initialEmail?: string | null;
@@ -42,6 +43,8 @@ interface SupportCenterClientProps {
   initialTopicId?: string | null;
   initialLocale?: AssistantLocale;
   initialEscalate?: boolean;
+  /** Sanitized internal route where the visitor opened Ask Parsory before landing here. */
+  initialSourcePath?: string | null;
 }
 
 const DASHBOARD_GATE_REASON =
@@ -182,11 +185,14 @@ export function SupportCenterClient({
   initialTopicId,
   initialLocale = "en",
   initialEscalate = false,
+  initialSourcePath = null,
 }: SupportCenterClientProps) {
   const [resolution, setResolution] = useState<Resolution | null>(() => {
     const topic = getSupportTopicById(initialTopicId);
     return topic ? resolutionFromReply(buildGuideReply(topic.id, initialLocale), "initial") : null;
   });
+  const [lastAssistantQuery, setLastAssistantQuery] = useState<string | null>(null);
+  const handoffQueryRef = useRef<string | null>(null);
   const [prefill, setPrefill] = useState<TicketPrefill | null>(() => {
     if (!initialEscalate) return null;
     const topic = resolution?.topic;
@@ -201,6 +207,22 @@ export function SupportCenterClient({
   const [seqCounter, setSeqCounter] = useState(1);
   const [topicTab, setTopicTab] = useState<string>(ALL_TAB);
   const [ticketOpen, setTicketOpen] = useState<boolean>(initialEscalate);
+
+  // Restore any question handed off from the floating Ask Parsory widget via
+  // sessionStorage (kept out of URLs so user text never enters access logs).
+  useEffect(() => {
+    try {
+      const handedOff = window.sessionStorage.getItem(SUPPORT_HANDOFF_QUERY_KEY);
+      if (!handedOff) return;
+      window.sessionStorage.removeItem(SUPPORT_HANDOFF_QUERY_KEY);
+      const trimmed = handedOff.trim().slice(0, 300);
+      if (trimmed) {
+        handoffQueryRef.current = trimmed;
+      }
+    } catch {
+      // Ignore storage access errors in restricted browsing modes.
+    }
+  }, []);
 
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const sheetHeadingRef = useRef<HTMLHeadingElement | null>(null);
@@ -244,6 +266,9 @@ export function SupportCenterClient({
     };
     const turns: ConciergeHistoryTurn[] = next.query ? [{ role: "user", text: next.query }, turn] : [turn];
     historyRef.current = [...historyRef.current, ...turns].slice(-8);
+    if (next.query?.trim()) {
+      setLastAssistantQuery(next.query.trim().slice(0, 300));
+    }
     setResolution(next);
   };
 
@@ -296,6 +321,8 @@ export function SupportCenterClient({
       category: request.category,
       subject: request.subject,
       message: request.message,
+      assistantQuery:
+        request.assistantQuery ?? lastAssistantQuery ?? handoffQueryRef.current ?? undefined,
       topicId: request.topicId,
       locale: request.locale,
       seq: nextSeq,
@@ -532,6 +559,8 @@ export function SupportCenterClient({
                 <SupportTicketForm
                   initialEmail={initialEmail}
                   scanOptions={scanOptions}
+                  sourcePath={initialSourcePath ?? "/support"}
+                  resolveAssistantQuery={() => lastAssistantQuery ?? handoffQueryRef.current}
                   prefill={prefill}
                 />
               </div>

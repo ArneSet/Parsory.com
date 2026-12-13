@@ -347,8 +347,17 @@ export function PrivacyDe() {
           <code>{LEGAL_ENTITY.emailSecondary}</code>) kontaktieren, verarbeiten wir Ihre
           E-Mail-Adresse, Kategorie, Betreff, Nachricht, optionale Domain-/Scan-Referenzen sowie
           IP-Adresse und User-Agent in unserer PostgreSQL-Datenbank (<code>support_tickets</code>)
-          und versenden eine automatische Eingangsbestätigung über Resend. Zum Schutz vor Spam und
-          Missbrauch greift ein kurzfristiges Redis-Rate-Limiting (15 Minuten TTL).
+          und versenden eine automatische Eingangsbestätigung über Resend. Wenn Sie beim Einreichen
+          angemeldet sind, fügen wir der internen Ticket-Benachrichtigung datensparsam den zur
+          Bearbeitung erforderlichen Bearbeitungskontext Ihres Kontos bei (Tarif-, Abo- und
+          Unlock-Status, Stripe-Referenz, letzte Checkouts, Diagnose-/Fehlerdaten betroffener und
+          aktueller Scans, Referenzen früherer Tickets, ggf. Kündigungsstatus, letzte
+          Assistenten-Frage, Herkunftsseite sowie eine grobe Browser-/Betriebssystem-Angabe).
+          IP-Adressen und vollständige User-Agent-Strings werden ausschließlich zur
+          Missbrauchsabwehr in PostgreSQL gespeichert und <strong>nicht</strong> per E-Mail
+          übertragen; bei nicht angemeldeten Gast-Anfragen werden keine fremden Konto- oder
+          Abrechnungsdaten per E-Mail angehängt. Zum Schutz vor Spam und Missbrauch greift ein
+          kurzfristiges Redis-Rate-Limiting (15 Minuten TTL).
         </p>
         <p>
           <strong>E-Mail-Postfachbetrieb &amp; Drittlandtransfer (Purelymail):</strong> Für den
@@ -531,8 +540,15 @@ export function PrivacyEn() {
           <code>{LEGAL_ENTITY.emailSecondary}</code>), we store your email address, category,
           subject, message, optional domain/scan references, IP address, and user agent in
           PostgreSQL (<code>support_tickets</code>) and dispatch an automated receipt via Resend,
-          protected by short-lived Redis rate limits (Art. 6(1)(b) &amp; (f) GDPR). Tickets are
-          erased once no longer required unless statutory retention rules (<code>§ 147 AO</code>,{" "}
+          protected by short-lived Redis rate limits (Art. 6(1)(b) &amp; (f) GDPR). When you submit
+          a ticket while signed in, our internal ticket alert also includes data-minimized context
+          from your own account strictly needed to resolve your request (plan, subscription, and
+          unlock status, Stripe reference, recent checkouts, scan diagnostics/errors, prior ticket
+          references, cancellation status if any, last assistant query, source page, and a coarse
+          browser/OS label). Raw IP addresses and full User-Agent strings stay exclusively in
+          PostgreSQL for abuse defense and are <strong>never</strong> sent by email; unauthenticated
+          guest submissions never attach third-party account or billing details to emails. Tickets
+          are erased once no longer required unless statutory retention rules (<code>§ 147 AO</code>,{" "}
           <code>§ 257 HGB</code>) apply.
         </p>
         <p>
