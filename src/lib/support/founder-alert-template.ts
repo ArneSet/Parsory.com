@@ -74,18 +74,10 @@ function formatTierLabel(
   return "Guest / Unauthenticated";
 }
 
+
 function safeHttpsHref(url: string | null | undefined): string | null {
   if (!url || !url.startsWith("https://")) return null;
   return escapeHtml(url);
-}
-
-function kvRow(label: string, valueHtml: string, isFirst = false): string {
-  const border = isFirst ? "" : "border-top:1px solid #222338;";
-  return `<tr><td style="padding:9px 14px;${border}color:#7D8597;font-family:${FONT_MONO};font-size:11px;white-space:nowrap;vertical-align:top;">${escapeHtml(label)}</td><td align="right" style="padding:9px 14px;${border}color:#E6E9F5;vertical-align:top;">${valueHtml}</td></tr>`;
-}
-
-function sectionHeader(eyebrow: string): string {
-  return `<div style="font-family:${FONT_MONO};font-size:10.5px;letter-spacing:0.12em;color:#8E96A8;margin:0 0 8px 0;text-transform:uppercase;">${escapeHtml(eyebrow)}</div>`;
 }
 
 function renderScoreSummary(
@@ -101,132 +93,333 @@ function renderScoreSummary(
   return status.charAt(0).toUpperCase() + status.slice(1);
 }
 
+/* -------------------------------------------------------------------------- */
+/*  Obsidian email design tokens (solid hex only: Outlook ignores rgba/alpha) */
+/* -------------------------------------------------------------------------- */
+
+const INK = {
+  page: "#090910",
+  card: "#131320",
+  cardBorder: "#26263D",
+  inset: "#0B0C16",
+  insetHead: "#0F1020",
+  hairline: "#222338",
+  strong: "#F5F6FA",
+  text: "#E6E9F5",
+  body: "#C9CEDB",
+  muted: "#9BA3B3",
+  faint: "#7D8597",
+  link: "#C4BDFF",
+} as const;
+
+type Tone = "mint" | "amber" | "rose" | "indigo" | "ember" | "neutral";
+
+const TONES: Record<Tone, { fg: string; bg: string; border: string }> = {
+  mint: { fg: "#34D399", bg: "#0F2A22", border: "#1E5A44" },
+  amber: { fg: "#FDBA74", bg: "#2D1E12", border: "#6B3E1D" },
+  rose: { fg: "#FDA4AF", bg: "#2C1218", border: "#6B2433" },
+  indigo: { fg: "#C4BDFF", bg: "#1B1838", border: "#3A3478" },
+  ember: { fg: "#FF8A3D", bg: "#2D1B10", border: "#6B3E1D" },
+  neutral: { fg: "#9BA3B3", bg: "#171826", border: "#2A2B40" },
+};
+
+/** Parsory agent-readability tiers (85 / 65 / 45), mirrored from score-tier.ts. */
+function scoreTone(score: number): { fg: string; bg: string; border: string } {
+  if (score >= 85) return TONES.mint;
+  if (score >= 65) return { fg: "#A9A1FF", bg: "#1B1838", border: "#3A3478" };
+  if (score >= 45) return TONES.ember;
+  return { fg: "#FB7185", bg: "#2C1218", border: "#6B2433" };
+}
+
+const WRAP = "word-break:break-word;overflow-wrap:anywhere;";
+const WRAP_HARD = "word-break:break-all;overflow-wrap:anywhere;";
+
+function pill(textHtml: string, tone: Tone, mono = true): string {
+  const t = TONES[tone];
+  return `<span style="display:inline-block;margin:0 6px 6px 0;padding:3px 8px;border-radius:999px;background-color:${t.bg};border:1px solid ${t.border};color:${t.fg};font-family:${mono ? FONT_MONO : FONT_SANS};font-size:10.5px;font-weight:600;letter-spacing:0.04em;line-height:14px;white-space:nowrap;">${textHtml}</span>`;
+}
+
+function scoreBadge(label: string, score: number | null): string {
+  if (score === null) return "";
+  const t = scoreTone(score);
+  return `<span style="display:inline-block;margin:0 4px 4px 0;padding:2px 7px;border-radius:6px;background-color:${t.bg};border:1px solid ${t.border};color:${t.fg};font-family:${FONT_MONO};font-size:11px;font-weight:700;line-height:15px;white-space:nowrap;">${escapeHtml(label)} ${score}/100</span>`;
+}
+
+function statusBadge(status: string, agent: number | null, meta: number | null): string {
+  if (status === "completed" && (agent !== null || meta !== null)) {
+    return `${scoreBadge("Agent", agent)}${scoreBadge("Meta", meta)}`;
+  }
+  const tone: Tone = status === "failed" ? "rose" : status === "completed" ? "mint" : "neutral";
+  return pill(escapeHtml(renderScoreSummary(status, agent, meta).toUpperCase()), tone);
+}
+
+function link(href: string, labelHtml: string, mono = false): string {
+  return `<a href="${href}" style="color:${INK.link};text-decoration:underline;${mono ? `font-family:${FONT_MONO};font-size:12px;${WRAP_HARD}` : WRAP}">${labelHtml}</a>`;
+}
+
+function kvRow(label: string, valueHtml: string, isFirst = false): string {
+  const border = isFirst ? "" : `border-top:1px solid ${INK.hairline};`;
+  return `<tr><td width="112" valign="top" style="width:112px;padding:10px 12px 10px 0;${border}color:${INK.faint};font-family:${FONT_MONO};font-size:10.5px;letter-spacing:0.08em;line-height:17px;text-transform:uppercase;">${escapeHtml(label)}</td><td valign="top" style="padding:10px 0;${border}color:${INK.text};font-size:13px;line-height:19px;${WRAP}">${valueHtml}</td></tr>`;
+}
+
+function kvTable(rows: string[]): string {
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="table-layout:fixed;">${rows.join("")}</table>`;
+}
+
+function subHeading(text: string): string {
+  return `<div style="margin:14px 0 6px 0;padding-top:12px;border-top:1px solid ${INK.hairline};font-family:${FONT_MONO};font-size:10.5px;letter-spacing:0.1em;color:${INK.muted};text-transform:uppercase;">${escapeHtml(text)}</div>`;
+}
+
+/**
+ * One stacked card: an eyebrow header strip and a body. Stacked (not side by
+ * side) so the dossier reads identically in Outlook, Gmail and on a phone.
+ */
+function card(params: {
+  eyebrow: string;
+  aside?: string;
+  body: string;
+  borderColor?: string;
+}): string {
+  const border = params.borderColor ?? INK.hairline;
+  return `<tr>
+            <td style="padding:14px 24px 0 24px;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="${INK.inset}" style="background-color:${INK.inset};border:1px solid ${border};border-radius:12px;">
+                <tr>
+                  <td bgcolor="${INK.insetHead}" style="padding:10px 16px;background-color:${INK.insetHead};border-bottom:1px solid ${INK.hairline};border-radius:12px 12px 0 0;">
+                    <span style="font-family:${FONT_MONO};font-size:10.5px;font-weight:600;letter-spacing:0.12em;color:${INK.muted};text-transform:uppercase;">${escapeHtml(params.eyebrow)}</span>${params.aside ? `<span style="font-family:${FONT_MONO};font-size:10.5px;color:${INK.faint};"> &nbsp;&middot;&nbsp; ${params.aside}</span>` : ""}
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding:4px 16px 10px 16px;">${params.body}</td>
+                </tr>
+              </table>
+            </td>
+          </tr>`;
+}
+
+function actionButton(href: string, label: string, primary: boolean): string {
+  const style = primary
+    ? `background-color:${INK.strong};border:1px solid ${INK.strong};color:#0B0C14;`
+    : `background-color:${TONES.indigo.bg};border:1px solid ${TONES.indigo.border};color:${INK.text};`;
+  return `<a href="${href}" style="display:inline-block;margin:0 8px 8px 0;padding:9px 14px;border-radius:8px;${style}font-family:${FONT_SANS};font-size:12.5px;font-weight:600;line-height:16px;text-decoration:none;white-space:nowrap;">${escapeHtml(label)} &rarr;</a>`;
+}
+
+function subscriptionTone(
+  status: string | null,
+  cancelAtPeriodEnd: boolean,
+): Tone {
+  if (status === "past_due" || status === "unpaid" || status === "incomplete") return "rose";
+  if (cancelAtPeriodEnd && (status === "active" || status === "trialing")) return "amber";
+  if (status === "active" || status === "trialing") return "mint";
+  return "neutral";
+}
+
+const SCAN_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * Pure presentation template for the internal Founder Triage Alert HTML email.
  *
- * UI-polish seam: this file renders only pre-validated, GDPR-minimized
- * `SupportFounderAlertTemplateData` (zero DB queries, zero raw IPs, zero raw
- * User-Agents). Keep all dynamic strings passed through `escapeHtml` and all
- * link targets validated through `safeHttpsHref`.
+ * Reading order is action-first: who and why (header), the security callout
+ * for unverified guests, the customer's own words, one-click actions, then
+ * stacked triage cards that render only when they carry data.
+ *
+ * Email-client contract: table layout, inline styles, solid hex colours with
+ * `bgcolor` fallbacks, no images, no web fonts, no flex/grid, 640px max.
+ * Security contract: every dynamic string goes through `escapeHtml`, every
+ * link through `safeHttpsHref`; the template never queries data and never
+ * renders raw IPs or raw User-Agents (GDPR Art. 5(1)(c)).
  */
 export function buildSupportFounderAlertHtml(
   payload: SupportFounderAlertTemplateData,
 ): string {
   const triage = payload.triage;
+  const isHigh = payload.priority === "high";
+  const accent = isHigh ? TONES.ember : TONES.indigo;
+  const accentSolid = isHigh ? "#FF8A3D" : "#6A5CFF";
+
   const safeCode = escapeHtml(payload.ticketCode);
   const safeEmail = escapeHtml(payload.email);
   const safeSubject = escapeHtml(payload.subject);
   const safeCategory = escapeHtml(getSupportCategoryMeta(payload.category).label);
-  const safeTier = escapeHtml(
-    formatTierLabel(payload.accountTier, payload.auditPassCredits),
-  );
+  // An unverified guest's tier comes from an email lookup anyone could type, so it
+  // is never shown as a confirmed (mint) tier; the amber callout carries the match.
+  const isUnverifiedGuest = Boolean(triage && !triage.sessionVerified);
+  const tierHtml = isUnverifiedGuest
+    ? `<span style="color:${TONES.amber.fg};font-weight:600;">Guest (unverified)</span>`
+    : `<span style="color:${TONES.mint.fg};font-weight:600;">${escapeHtml(formatTierLabel(payload.accountTier, payload.auditPassCredits))}</span>`;
   const safeTime = escapeHtml(`${formatBerlinTimestamp(payload.createdAtIso)} CET/CEST`);
-  const safeDomain = payload.domainOrUrl ? escapeHtml(payload.domainOrUrl) : "—";
-  const safeScanId = payload.scanId ? escapeHtml(payload.scanId) : "—";
   const safeMessageHtml = escapeHtml(payload.message).replace(/\r?\n/g, "<br />");
-  const isHigh = payload.priority === "high";
 
-  const scanLink =
-    payload.scanId &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-      payload.scanId,
-    )
-      ? `<a href="https://parsory.com/scan/${encodeURIComponent(payload.scanId)}" style="color:#C4BDFF;text-decoration:underline;">${safeScanId}</a>`
-      : safeScanId;
+  const scanUrl =
+    payload.scanId && SCAN_UUID_RE.test(payload.scanId)
+      ? `https://parsory.com/scan/${encodeURIComponent(payload.scanId)}`
+      : null;
+  const scanReportHref = safeHttpsHref(triage?.affectedScan?.reportUrl ?? scanUrl);
 
+  // Inbox preview line: the 10-second triage starts before the mail is opened.
+  const preheader = escapeHtml(
+    `${getSupportCategoryMeta(payload.category).label} · ${isUnverifiedGuest ? "Guest (unverified)" : formatTierLabel(payload.accountTier, payload.auditPassCredits)} · ${payload.message.replace(/\s+/g, " ").slice(0, 110)}`,
+  );
+
+  /* ------------------------------- Header -------------------------------- */
+  const verificationPill = triage
+    ? triage.sessionVerified
+      ? pill("VERIFIED SESSION", "mint")
+      : pill("UNVERIFIED GUEST", "amber")
+    : "";
+  const priorityPill = isHigh ? pill("PRIORITY", "ember") : pill("NORMAL", "indigo");
   const priorityReasonLine =
     isHigh && triage && triage.priorityReasons.length > 0
-      ? `<div style="margin-top:6px;font-size:12px;color:#FDBA74;">Priority reason: ${escapeHtml(triage.priorityReasons.join(" · "))}</div>`
+      ? `<div style="margin:2px 0 0 0;font-size:12px;line-height:18px;color:${TONES.amber.fg};">Priority reason: ${escapeHtml(triage.priorityReasons.join(" · "))}</div>`
       : "";
 
-  const verificationBadgeHtml = triage
-    ? triage.sessionVerified
-      ? `<span style="display:inline-block;margin-left:8px;padding:2px 7px;border-radius:999px;background-color:#0F2E24;border:1px solid #1E5A44;color:#34D399;font-family:${FONT_MONO};font-size:10px;font-weight:600;">VERIFIED SESSION</span>`
-      : `<span style="display:inline-block;margin-left:8px;padding:2px 7px;border-radius:999px;background-color:#2D1E12;border:1px solid #6B3E1D;color:#FDBA74;font-family:${FONT_MONO};font-size:10px;font-weight:600;">UNVERIFIED GUEST</span>`
-    : "";
+  const headerHtml = `<tr>
+            <td style="padding:22px 24px 18px 24px;border-bottom:1px solid ${INK.hairline};">
+              <div style="font-family:${FONT_MONO};font-size:11px;font-weight:600;letter-spacing:0.12em;line-height:16px;color:${accent.fg};">${isHigh ? "PRIORITY SUPPORT TICKET" : "NEW SUPPORT TICKET"} &middot; <span style="white-space:nowrap;">${safeCode}</span></div>
+              <div style="margin:10px 0 0 0;line-height:0;">${priorityPill}${verificationPill}</div>
+              ${priorityReasonLine}
+              <h1 style="margin:10px 0 0 0;font-family:${FONT_SANS};font-size:20px;font-weight:700;line-height:27px;letter-spacing:-0.01em;color:#FFFFFF;${WRAP}">${safeSubject}</h1>
+              <div style="margin:8px 0 0 0;font-size:12.5px;line-height:19px;color:${INK.muted};${WRAP}">
+                <span style="color:${INK.strong};font-weight:600;">${safeEmail}</span> &middot; ${tierHtml} &middot; ${safeCategory} &middot; ${safeTime}
+              </div>
+            </td>
+          </tr>`;
 
-  const unverifiedWarningHtml =
+  /* ---------------------- Unverified guest callout ----------------------- */
+  const unverifiedHtml =
     triage && !triage.sessionVerified && triage.unverifiedAccountMatch
       ? `<tr>
-          <td style="padding:14px 28px 0 28px;">
-            <div style="background-color:#251811;border:1px solid #6B3E1D;border-radius:10px;padding:12px 14px;font-size:12.5px;line-height:19px;color:#FDBA74;">
-              <strong>Unverified account match (${escapeHtml(formatTierLabel(triage.unverifiedAccountMatch))}):</strong>
-              Submitted without an active login session. Account, Stripe, and scan history were omitted for GDPR &amp; security protection. Verify ownership before disclosing account details.
-            </div>
-          </td>
-        </tr>`
+            <td style="padding:16px 24px 0 24px;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="${TONES.amber.bg}" style="background-color:${TONES.amber.bg};border:1px solid ${TONES.amber.border};border-left:3px solid ${TONES.amber.fg};border-radius:10px;">
+                <tr>
+                  <td style="padding:12px 14px;font-size:12.5px;line-height:19px;color:${TONES.amber.fg};">
+                    <strong style="color:#FFE4C7;">Unverified account match (${escapeHtml(formatTierLabel(triage.unverifiedAccountMatch))})</strong><br />
+                    Sent without an active login session, so account, Stripe and scan history were left out for GDPR and security reasons. Verify ownership before disclosing account details (ask the customer to reply from a signed-in ticket or confirm a recent invoice number).
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>`
       : "";
 
-  // Assistant topic display (prefer human-readable title + direct link to playbook)
+  /* --------------------------- Customer message -------------------------- */
+  const messageHtml = `<tr>
+            <td style="padding:16px 24px 0 24px;">
+              <div style="margin:0 0 8px 0;font-family:${FONT_MONO};font-size:10.5px;font-weight:600;letter-spacing:0.12em;color:${INK.muted};text-transform:uppercase;">Customer Message</div>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="${INK.inset}" style="background-color:${INK.inset};border:1px solid ${INK.hairline};border-left:3px solid ${accentSolid};border-radius:10px;">
+                <tr>
+                  <td style="padding:14px 16px;font-size:14px;line-height:1.6;color:${INK.strong};${WRAP}">${safeMessageHtml}</td>
+                </tr>
+              </table>
+            </td>
+          </tr>`;
+
+  /* ---------------------------- Quick actions ---------------------------- */
+  const actions: Array<{ href: string; label: string }> = [];
+  const account = triage?.sessionVerified ? triage.account : null;
+  const customerHref = safeHttpsHref(account?.stripeCustomerUrl);
+  if (customerHref && account) {
+    actions.push({
+      href: customerHref,
+      label: `Open customer in ${account.stripeMode === "test" ? "Stripe Test" : "Stripe Live"}`,
+    });
+  }
+  if (scanReportHref) actions.push({ href: scanReportHref, label: "Open scan report" });
   const topicHref = safeHttpsHref(triage?.assistant.topicUrl);
+  if (topicHref) actions.push({ href: topicHref, label: "Open help article" });
+
+  const actionsHtml =
+    actions.length > 0
+      ? `<tr>
+            <td style="padding:14px 24px 0 24px;line-height:0;">${actions
+              .map((a, i) => actionButton(a.href, a.label, i === 0))
+              .join("")}</td>
+          </tr>`
+      : "";
+
+  /* ----------------------------- Ticket facts ---------------------------- */
   const topicLabel = triage?.assistant.topicTitle
     ? escapeHtml(triage.assistant.topicTitle)
     : payload.assistantTopicId
       ? escapeHtml(payload.assistantTopicId)
       : "Direct escalation (no topic viewed)";
   const topicValueHtml = topicHref
-    ? `<a href="${topicHref}" style="color:#C4BDFF;text-decoration:underline;">${topicLabel}</a>`
-    : `<span style="color:#9BA3B3;">${topicLabel}</span>`;
+    ? link(topicHref, topicLabel)
+    : `<span style="color:${INK.muted};">${topicLabel}</span>`;
 
-  // --- TRIAGE SECTION 1: ACCOUNT & BILLING (verified sessions only) ---
-  let accountSectionHtml = "";
-  if (triage?.sessionVerified && triage.account) {
-    const acc = triage.account;
-    const stripeModeBadge = acc.stripeMode
-      ? acc.stripeMode === "test"
-        ? "Stripe Test"
-        : "Stripe Live"
-      : "Stripe";
-    const customerHref = safeHttpsHref(acc.stripeCustomerUrl);
-    const subHref = safeHttpsHref(acc.stripeSubscriptionUrl);
+  const facts: Array<[string, string]> = [];
+  if (payload.domainOrUrl) {
+    facts.push([
+      "Domain / URL",
+      `<span style="font-family:${FONT_MONO};font-size:12.5px;${WRAP_HARD}">${escapeHtml(payload.domainOrUrl)}</span>`,
+    ]);
+  }
+  if (payload.scanId) {
+    facts.push([
+      "Scan ID",
+      scanUrl
+        ? link(escapeHtml(scanUrl), escapeHtml(payload.scanId), true)
+        : `<span style="font-family:${FONT_MONO};font-size:12px;${WRAP_HARD}">${escapeHtml(payload.scanId)}</span>`,
+    ]);
+  }
+  if (!triage) facts.push(["Assistant topic seen", topicValueHtml]);
+  facts.push(["Received", `<span style="color:${INK.muted};">${safeTime}</span>`]);
+  const factRows = facts.map(([label, value], idx) => kvRow(label, value, idx === 0));
+  const factsHtml = card({ eyebrow: "Ticket", body: kvTable(factRows) });
 
-    const stripeLinks: string[] = [];
-    if (customerHref && acc.stripeCustomerId) {
-      stripeLinks.push(
-        `<a href="${customerHref}" style="color:#C4BDFF;text-decoration:underline;font-family:${FONT_MONO};font-size:12px;">${escapeHtml(stripeModeBadge)}: ${escapeHtml(acc.stripeCustomerId)}</a>`,
-      );
-    } else if (acc.stripeCustomerId) {
-      stripeLinks.push(
-        `<span style="font-family:${FONT_MONO};font-size:12px;color:#C9CEDB;">${escapeHtml(acc.stripeCustomerId)}</span>`,
-      );
-    }
-    if (subHref && acc.stripeSubscriptionId) {
-      stripeLinks.push(
-        `<a href="${subHref}" style="color:#C4BDFF;text-decoration:underline;font-family:${FONT_MONO};font-size:12px;">Sub: ${escapeHtml(acc.stripeSubscriptionId)}</a>`,
-      );
-    }
-
-    const subStatusText = formatSubscriptionStatusLabel(
-      acc.subscriptionStatus,
-      acc.cancelAtPeriodEnd,
+  /* --------------------------- Account & billing ------------------------- */
+  let accountHtml = "";
+  if (account) {
+    const subLabel = formatSubscriptionStatusLabel(
+      account.subscriptionStatus,
+      account.cancelAtPeriodEnd,
     );
-    const periodEndSuffix = acc.subscriptionPeriodEndIso
-      ? ` (period end ${formatBerlinDate(acc.subscriptionPeriodEndIso)})`
+    const subTone = TONES[subscriptionTone(account.subscriptionStatus, account.cancelAtPeriodEnd)];
+    const periodEnd = account.subscriptionPeriodEndIso
+      ? ` <span style="color:${INK.faint};">(period end ${escapeHtml(formatBerlinDate(account.subscriptionPeriodEndIso))})</span>`
       : "";
 
-    const accountRows = [
+    const stripeParts: string[] = [];
+    if (customerHref && account.stripeCustomerId) {
+      stripeParts.push(link(customerHref, escapeHtml(account.stripeCustomerId), true));
+    } else if (account.stripeCustomerId) {
+      stripeParts.push(
+        `<span style="font-family:${FONT_MONO};font-size:12px;color:${INK.body};">${escapeHtml(account.stripeCustomerId)}</span>`,
+      );
+    }
+    const subHref = safeHttpsHref(account.stripeSubscriptionUrl);
+    if (subHref && account.stripeSubscriptionId) {
+      stripeParts.push(link(subHref, escapeHtml(account.stripeSubscriptionId), true));
+    } else if (account.stripeSubscriptionId) {
+      stripeParts.push(
+        `<span style="font-family:${FONT_MONO};font-size:12px;color:${INK.body};">${escapeHtml(account.stripeSubscriptionId)}</span>`,
+      );
+    }
+
+    const rows = [
       kvRow(
-        "CUSTOMER SINCE",
-        `${escapeHtml(formatBerlinDate(acc.createdAtIso))} · Last login ${escapeHtml(formatBerlinTimestamp(acc.lastLoginAtIso))}`,
+        "Customer since",
+        `${escapeHtml(formatBerlinDate(account.createdAtIso))} <span style="color:${INK.faint};">&middot; last login ${escapeHtml(formatBerlinTimestamp(account.lastLoginAtIso))}</span>`,
         true,
       ),
       kvRow(
-        "SUBSCRIPTION",
-        `${escapeHtml(subStatusText)}${escapeHtml(periodEndSuffix)}`,
+        "Subscription",
+        `<strong style="color:${subTone.fg};font-weight:600;">${escapeHtml(subLabel)}</strong>${periodEnd}`,
       ),
       kvRow(
-        "UNLOCKS / DOMAINS",
-        `<span style="font-family:${FONT_MONO};">${acc.auditPassCredits} unlock${acc.auditPassCredits === 1 ? "" : "s"}</span> · ${acc.monitoredDomainsCount} monitored`,
+        "Unlocks / domains",
+        `<span style="font-family:${FONT_MONO};font-size:12.5px;">${account.auditPassCredits} unlock${account.auditPassCredits === 1 ? "" : "s"}</span> <span style="color:${INK.faint};">&middot;</span> ${account.monitoredDomainsCount} monitored domain${account.monitoredDomainsCount === 1 ? "" : "s"}`,
       ),
       kvRow(
-        "STRIPE",
-        stripeLinks.length > 0
-          ? stripeLinks.join(" &nbsp;&middot;&nbsp; ")
-          : `<span style="color:#7D8597;">No Stripe customer yet</span>`,
+        account.stripeMode === "test" ? "Stripe (test)" : "Stripe",
+        stripeParts.length > 0
+          ? stripeParts.join("<br />")
+          : `<span style="color:${INK.faint};">No Stripe customer yet</span>`,
       ),
     ];
 
-    if (triage.latestCancellation) {
+    let cancellationHtml = "";
+    if (triage?.latestCancellation) {
       const c = triage.latestCancellation;
       const cType = c.terminationType === "extraordinary" ? "Extraordinary" : "Ordinary";
       const cEnd = c.effectiveEndDateIso
@@ -234,161 +427,124 @@ export function buildSupportFounderAlertHtml(
         : c.requestedEndDate
           ? ` · requested ${c.requestedEndDate}`
           : "";
-      accountRows.push(
-        kvRow(
-          "CANCELLATION (§ 312k)",
-          `<span style="color:#FDBA74;">${escapeHtml(`${cType} (${c.status})${cEnd} · ${formatBerlinTimestamp(c.createdAtIso)}`)}</span>`,
-        ),
-      );
+      cancellationHtml = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="${TONES.amber.bg}" style="margin:6px 0 4px 0;background-color:${TONES.amber.bg};border:1px solid ${TONES.amber.border};border-radius:8px;">
+                <tr><td style="padding:9px 12px;font-size:12.5px;line-height:18px;color:${TONES.amber.fg};${WRAP}"><strong style="color:#FFE4C7;">§ 312k cancellation:</strong> ${escapeHtml(`${cType} (${c.status})${cEnd}`)} <span style="color:#C9A27E;">&middot; submitted ${escapeHtml(formatBerlinTimestamp(c.createdAtIso))}</span></td></tr>
+              </table>`;
     }
 
     let checkoutsHtml = "";
-    if (triage.recentCheckouts.length > 0) {
-      const checkoutRows = triage.recentCheckouts
+    if (triage && triage.recentCheckouts.length > 0) {
+      const coRows = triage.recentCheckouts
         .map((co, idx) => {
-          const border = idx === 0 ? "" : "border-top:1px solid #222338;";
+          const border = idx === 0 ? "" : `border-top:1px solid ${INK.hairline};`;
           const sessionHref = safeHttpsHref(co.stripeSessionUrl);
-          const sessionDisplay = co.stripeSessionId
+          const display = co.stripeSessionId
             ? escapeHtml(
-                co.stripeSessionId.length > 26
-                  ? `${co.stripeSessionId.slice(0, 22)}…`
+                co.stripeSessionId.length > 24
+                  ? `${co.stripeSessionId.slice(0, 20)}…`
                   : co.stripeSessionId,
               )
-            : "—";
-          const sessionCell = sessionHref
-            ? `<a href="${sessionHref}" style="color:#C4BDFF;text-decoration:underline;font-family:${FONT_MONO};font-size:11.5px;">${sessionDisplay}</a>`
-            : `<span style="font-family:${FONT_MONO};font-size:11.5px;color:#7D8597;">${sessionDisplay}</span>`;
+            : "&mdash;";
+          const session = sessionHref
+            ? link(sessionHref, display, true)
+            : `<span style="font-family:${FONT_MONO};font-size:12px;color:${INK.faint};">${display}</span>`;
           return `<tr>
-            <td style="padding:8px 12px;${border}color:#E6E9F5;font-size:12.5px;">${escapeHtml(co.tierLabel)}</td>
-            <td style="padding:8px 12px;${border}color:#9BA3B3;font-size:12px;white-space:nowrap;">${escapeHtml(formatBerlinTimestamp(co.createdAtIso))}</td>
-            <td align="right" style="padding:8px 12px;${border}">${sessionCell}</td>
-          </tr>`;
+                  <td valign="top" style="padding:8px 8px 8px 0;${border}font-size:12.5px;line-height:18px;color:${INK.text};${WRAP}">${escapeHtml(co.tierLabel)}<br /><span style="font-size:11.5px;color:${INK.faint};">${escapeHtml(formatBerlinTimestamp(co.createdAtIso))}</span></td>
+                  <td valign="top" align="right" style="padding:8px 0;${border}">${session}</td>
+                </tr>`;
         })
         .join("");
-
-      checkoutsHtml = `<div style="margin-top:12px;">
-        ${sectionHeader("Recent Checkouts (last 3)")}
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#0B0C16;border:1px solid #222338;border-radius:10px;">
-          ${checkoutRows}
-        </table>
-      </div>`;
+      checkoutsHtml = `${subHeading(`Recent checkouts (last ${triage.recentCheckouts.length})`)}
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="table-layout:fixed;">${coRows}</table>`;
     }
 
-    accountSectionHtml = `<!-- TRIAGE SECTION: ACCOUNT & BILLING -->
-    <tr>
-      <td style="padding:18px 28px 0 28px;">
-        ${sectionHeader("Account & Billing Triage")}
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#0B0C16;border:1px solid #222338;border-radius:10px;font-size:12.5px;">
-          ${accountRows.join("")}
-        </table>
-        ${checkoutsHtml}
-      </td>
-    </tr>`;
+    accountHtml = card({
+      eyebrow: "Account & Billing Triage",
+      body: `${kvTable(rows)}${cancellationHtml}${checkoutsHtml}`,
+    });
   }
 
-  // --- TRIAGE SECTION 2: AFFECTED SCAN & RECENT SCANS ---
-  let scansSectionHtml = "";
+  /* -------------------------------- Scans -------------------------------- */
+  let scansHtml = "";
   if (triage && (triage.affectedScan || triage.recentScans.length > 0)) {
-    let affectedHtml = "";
-    if (triage.affectedScan) {
-      const s = triage.affectedScan;
+    let affected = "";
+    const s = triage.affectedScan;
+    if (s) {
       const reportHref = safeHttpsHref(s.reportUrl);
       const duration = formatDurationCompact(s.durationMs);
-      const scoreText = renderScoreSummary(
-        s.status,
-        s.agentReadabilityScore,
-        s.metadataIntegrityScore,
-      );
-      const affectedRows = [
+      const meta = [
+        escapeHtml(s.filterMode),
+        duration ? escapeHtml(duration) : null,
+        s.deepUnlocked ? "unlocked" : "free preview",
+      ]
+        .filter(Boolean)
+        .join(" &middot; ");
+      const rows = [
         kvRow(
-          "TARGET URL",
+          "Target URL",
           reportHref
-            ? `<a href="${reportHref}" style="color:#C4BDFF;text-decoration:underline;font-family:${FONT_MONO};font-size:12px;">${escapeHtml(s.targetUrl)}</a>`
-            : `<span style="font-family:${FONT_MONO};font-size:12px;">${escapeHtml(s.targetUrl)}</span>`,
+            ? link(reportHref, escapeHtml(s.targetUrl), true)
+            : `<span style="font-family:${FONT_MONO};font-size:12px;${WRAP_HARD}">${escapeHtml(s.targetUrl)}</span>`,
           true,
         ),
         kvRow(
-          "RESULT",
-          `<strong style="color:${s.status === "failed" ? "#FDA4AF" : "#34D399"};">${escapeHtml(scoreText)}</strong> · ${escapeHtml(s.filterMode)}${duration ? ` · ${escapeHtml(duration)}` : ""} · ${s.deepUnlocked ? "Unlocked" : "Free preview"}`,
+          "Result",
+          `${statusBadge(s.status, s.agentReadabilityScore, s.metadataIntegrityScore)}<br /><span style="font-size:12px;color:${INK.muted};">${meta}</span>`,
         ),
-        kvRow("SCANNED AT", escapeHtml(`${formatBerlinTimestamp(s.createdAtIso)} CET/CEST`)),
+        kvRow("Scanned at", `<span style="color:${INK.muted};">${escapeHtml(`${formatBerlinTimestamp(s.createdAtIso)} CET/CEST`)}</span>`),
       ];
-      if (s.errorMessage) {
-        affectedRows.push(
-          kvRow(
-            "SCAN ERROR",
-            `<span style="color:#FDA4AF;font-family:${FONT_MONO};font-size:12px;">${escapeHtml(s.errorMessage)}</span>`,
-          ),
-        );
-      }
-      affectedHtml = `<div style="margin-bottom:${triage.recentScans.length > 0 ? "12px" : "0"};">
-        ${sectionHeader("Affected Scan Diagnostics")}
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#0B0C16;border:1px solid ${s.status === "failed" ? "#6B2433" : "#222338"};border-radius:10px;font-size:12.5px;">
-          ${affectedRows.join("")}
-        </table>
-      </div>`;
+      const errorBlock = s.errorMessage
+        ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="${TONES.rose.bg}" style="margin:4px 0 6px 0;background-color:${TONES.rose.bg};border:1px solid ${TONES.rose.border};border-radius:8px;">
+                <tr><td style="padding:10px 12px;">
+                  <div style="font-family:${FONT_MONO};font-size:10px;font-weight:600;letter-spacing:0.12em;color:#F28B9B;text-transform:uppercase;">Scan error</div>
+                  <div style="margin-top:4px;font-family:${FONT_MONO};font-size:12px;line-height:18px;color:${TONES.rose.fg};${WRAP_HARD}">${escapeHtml(s.errorMessage)}</div>
+                </td></tr>
+              </table>`
+        : "";
+      affected = `${kvTable(rows)}${errorBlock}`;
     }
 
-    let recentHtml = "";
+    let recent = "";
     if (triage.recentScans.length > 0) {
-      const scanRows = triage.recentScans
-        .map((s, idx) => {
-          const border = idx === 0 ? "" : "border-top:1px solid #222338;";
-          const href = safeHttpsHref(s.reportUrl);
-          const isAffected = triage.affectedScan?.id === s.id;
-          const domainCell = href
-            ? `<a href="${href}" style="color:#C4BDFF;text-decoration:underline;font-family:${FONT_MONO};font-size:12px;">${escapeHtml(s.domain)}</a>`
-            : `<span style="font-family:${FONT_MONO};font-size:12px;color:#E6E9F5;">${escapeHtml(s.domain)}</span>`;
-          const badge = isAffected
-            ? ` <span style="font-family:${FONT_MONO};font-size:10px;color:#FDBA74;">[SELECTED]</span>`
-            : s.deepUnlocked
-              ? ` <span style="font-family:${FONT_MONO};font-size:10px;color:#34D399;">[UNLOCKED]</span>`
-              : "";
-          const statusColor = s.status === "failed" ? "#FDA4AF" : "#E6E9F5";
-          const detail = s.errorMessage
-            ? `Failed: ${s.errorMessage}`
-            : renderScoreSummary(s.status, s.agentReadabilityScore, s.metadataIntegrityScore);
+      const rows = triage.recentScans
+        .map((r, idx) => {
+          const border = idx === 0 ? "" : `border-top:1px solid ${INK.hairline};`;
+          const href = safeHttpsHref(r.reportUrl);
+          const domain = href
+            ? link(href, escapeHtml(r.domain), true)
+            : `<span style="font-family:${FONT_MONO};font-size:12px;color:${INK.text};">${escapeHtml(r.domain)}</span>`;
+          const tags = [
+            triage.affectedScan?.id === r.id ? pill("SELECTED", "amber") : "",
+            r.deepUnlocked ? pill("UNLOCKED", "mint") : "",
+          ].join("");
+          const result = r.errorMessage
+            ? `<span style="font-size:12px;line-height:17px;color:${TONES.rose.fg};${WRAP}">Failed: ${escapeHtml(r.errorMessage)}</span>`
+            : statusBadge(r.status, r.agentReadabilityScore, r.metadataIntegrityScore);
           return `<tr>
-            <td style="padding:8px 12px;${border}">${domainCell}${badge}</td>
-            <td style="padding:8px 12px;${border}color:${statusColor};font-size:12px;">${escapeHtml(detail)}</td>
-            <td align="right" style="padding:8px 12px;${border}color:#9BA3B3;font-size:11.5px;white-space:nowrap;">${escapeHtml(formatBerlinTimestamp(s.createdAtIso))}</td>
-          </tr>`;
+                  <td valign="top" style="padding:9px 8px 9px 0;${border}line-height:18px;">${domain}<br /><span style="font-size:11.5px;color:${INK.faint};">${escapeHtml(formatBerlinTimestamp(r.createdAtIso))}</span>${tags ? `<div style="margin-top:5px;line-height:0;">${tags}</div>` : ""}</td>
+                  <td valign="top" align="right" width="44%" style="width:44%;padding:9px 0;${border}">${result}</td>
+                </tr>`;
         })
         .join("");
-
-      recentHtml = `<div>
-        ${sectionHeader("Recent Account Scans (last 5)")}
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#0B0C16;border:1px solid #222338;border-radius:10px;">
-          ${scanRows}
-        </table>
-      </div>`;
+      recent = `${s ? subHeading(`Recent Account Scans (last ${triage.recentScans.length})`) : ""}<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="table-layout:fixed;">${rows}</table>`;
     }
 
-    scansSectionHtml = `<!-- TRIAGE SECTION: SCANS -->
-    <tr>
-      <td style="padding:18px 28px 0 28px;">
-        ${affectedHtml}
-        ${recentHtml}
-      </td>
-    </tr>`;
+    scansHtml = card({
+      eyebrow: s ? "Affected Scan Diagnostics" : `Recent Account Scans (last ${triage.recentScans.length})`,
+      aside: s ? escapeHtml(s.domain) : undefined,
+      body: `${affected}${recent}`,
+      borderColor: s?.status === "failed" ? TONES.rose.border : undefined,
+    });
   }
 
-  // --- TRIAGE SECTION 3: ASSISTANT & ORIGIN ---
-  let originSectionHtml = "";
+  /* -------------------------- Assistant & origin ------------------------- */
+  let originHtml = "";
   if (triage) {
-    const originRows: string[] = [];
-    if (triage.assistant.lastQuery) {
-      originRows.push(
-        kvRow(
-          "LAST ASSISTANT QUERY",
-          `<span style="color:#F5F6FA;">&ldquo;${escapeHtml(triage.assistant.lastQuery)}&rdquo;</span>`,
-          originRows.length === 0,
-        ),
-      );
-    }
-    originRows.push(
-      kvRow("HELP ARTICLE", topicValueHtml, originRows.length === 0),
-    );
+    const quote = triage.assistant.lastQuery
+      ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:8px 0 4px 0;">
+                <tr><td style="padding:2px 0 2px 12px;border-left:3px solid ${TONES.indigo.border};font-size:13.5px;line-height:20px;color:${INK.strong};${WRAP}">&ldquo;${escapeHtml(triage.assistant.lastQuery)}&rdquo;<div style="margin-top:3px;font-size:11px;color:${INK.faint};">Last question asked to Ask Parsory</div></td></tr>
+              </table>`
+      : "";
     const originMeta = [
       triage.origin.sourcePath ? `Page: ${triage.origin.sourcePath}` : null,
       `Locale: ${triage.origin.locale.toUpperCase()}`,
@@ -396,107 +552,83 @@ export function buildSupportFounderAlertHtml(
     ]
       .filter(Boolean)
       .join(" · ");
-    originRows.push(
+    const rows = [
+      kvRow("Help article", topicValueHtml, true),
       kvRow(
-        "ORIGIN",
-        `<span style="font-family:${FONT_MONO};font-size:12px;color:#C9CEDB;">${escapeHtml(originMeta)}</span>`,
+        "Origin",
+        `<span style="font-family:${FONT_MONO};font-size:12px;color:${INK.body};">${escapeHtml(originMeta)}</span>`,
       ),
-    );
-
-    originSectionHtml = `<!-- TRIAGE SECTION: ASSISTANT & ORIGIN -->
-    <tr>
-      <td style="padding:18px 28px 0 28px;">
-        ${sectionHeader("Assistant & Session Origin")}
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#0B0C16;border:1px solid #222338;border-radius:10px;font-size:12.5px;">
-          ${originRows.join("")}
-        </table>
-      </td>
-    </tr>`;
+    ];
+    originHtml = card({ eyebrow: "Assistant & Session Origin", body: `${quote}${kvTable(rows)}` });
   }
 
-  // --- TRIAGE SECTION 4: PRIOR TICKETS (verified sessions only) ---
-  let priorTicketsHtml = "";
+  /* ----------------------------- Prior tickets --------------------------- */
+  let priorHtml = "";
   if (triage?.sessionVerified && triage.priorTickets.length > 0) {
     const rows = triage.priorTickets
       .map((pt, idx) => {
-        const border = idx === 0 ? "" : "border-top:1px solid #222338;";
+        const border = idx === 0 ? "" : `border-top:1px solid ${INK.hairline};`;
+        const tone: Tone = pt.status === "open" ? "amber" : pt.status === "answered" ? "indigo" : "neutral";
         return `<tr>
-          <td style="padding:8px 12px;${border}font-family:${FONT_MONO};font-size:11.5px;color:#C4BDFF;white-space:nowrap;">${escapeHtml(pt.ticketCode)}</td>
-          <td style="padding:8px 12px;${border}color:#E6E9F5;font-size:12px;">${escapeHtml(pt.subject)}</td>
-          <td align="right" style="padding:8px 12px;${border}color:#9BA3B3;font-size:11.5px;white-space:nowrap;">${escapeHtml(`${pt.status} · ${formatBerlinDate(pt.createdAtIso)}`)}</td>
-        </tr>`;
+                  <td valign="top" style="padding:9px 8px 9px 0;${border}line-height:18px;"><span style="font-family:${FONT_MONO};font-size:11.5px;color:${INK.link};white-space:nowrap;">${escapeHtml(pt.ticketCode)}</span><br /><span style="font-size:12.5px;color:${INK.text};${WRAP}">${escapeHtml(pt.subject)}</span></td>
+                  <td valign="top" align="right" width="34%" style="width:34%;padding:9px 0;${border}line-height:0;">${pill(escapeHtml(pt.status.toUpperCase()), tone)}<div style="font-size:11.5px;line-height:16px;color:${INK.faint};">${escapeHtml(formatBerlinDate(pt.createdAtIso))}</div></td>
+                </tr>`;
       })
       .join("");
-
-    priorTicketsHtml = `<!-- TRIAGE SECTION: PRIOR TICKETS -->
-    <tr>
-      <td style="padding:18px 28px 0 28px;">
-        ${sectionHeader(`Prior Tickets (${triage.priorTickets.length})`)}
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#0B0C16;border:1px solid #222338;border-radius:10px;">
-          ${rows}
-        </table>
-      </td>
-    </tr>`;
+    priorHtml = card({
+      eyebrow: `Prior Tickets (${triage.priorTickets.length})`,
+      body: `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="table-layout:fixed;">${rows}</table>`,
+    });
   }
+
+  /* -------------------------------- Footer ------------------------------- */
+  const footerHtml = `<tr>
+            <td style="padding:18px 24px 22px 24px;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-top:1px solid ${INK.hairline};">
+                <tr><td style="padding-top:14px;font-size:12.5px;line-height:19px;color:${INK.muted};${WRAP}">
+                  <strong style="color:${INK.strong};">Reply-To is set directly to ${safeEmail}.</strong> Hit Reply in your mail client to answer the customer in-thread with [${safeCode}].
+                  <div style="margin-top:8px;font-size:11px;line-height:17px;color:${INK.faint};">Internal triage dossier for Parsory support only. Data-minimised: no IP addresses or raw User-Agents. Do not forward outside Parsory.</div>
+                </td></tr>
+              </table>
+            </td>
+          </tr>`;
 
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="supported-color-schemes" content="dark" />
   <title>[${safeCode}] New Parsory Support Ticket</title>
 </head>
-<body style="margin:0;padding:24px 12px;background-color:#090910;color:#E6E9F5;font-family:${FONT_SANS};">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+<body style="margin:0;padding:24px 12px;background-color:${INK.page};color:${INK.text};font-family:${FONT_SANS};-webkit-text-size-adjust:100%;">
+  <div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:${INK.page};">${preheader}</div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="${INK.page}" style="background-color:${INK.page};">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:640px;background-color:#131320;border:1px solid ${isHigh ? "#FF8A3D" : "#26263D"};border-radius:16px;overflow:hidden;">
-          <!-- TRIAGE SECTION: HEADER -->
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="${INK.card}" style="max-width:640px;background-color:${INK.card};border:1px solid ${isHigh ? TONES.ember.border : INK.cardBorder};border-radius:16px;overflow:hidden;">
           <tr>
-            <td style="padding:22px 28px;border-bottom:1px solid #222338;background-color:#0D0E1A;">
-              <div style="font-family:${FONT_MONO};font-size:11px;letter-spacing:0.12em;color:${isHigh ? "#FF8A3D" : "#C4BDFF"};">
-                ${isHigh ? "PRIORITY SUPPORT TICKET" : "NEW SUPPORT TICKET"} &middot; ${safeCode}
-              </div>
-              ${priorityReasonLine}
-              <h1 style="margin:8px 0 0 0;font-size:19px;line-height:26px;color:#FFFFFF;">${safeSubject}</h1>
-            </td>
-          </tr>
-          ${unverifiedWarningHtml}
-          <!-- TRIAGE SECTION: TICKET SUMMARY -->
-          <tr>
-            <td style="padding:20px 28px 0 28px;">
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#0B0C16;border:1px solid #222338;border-radius:10px;font-size:13px;">
-                ${kvRow("CUSTOMER", `<span style="color:#FFFFFF;font-weight:600;">${safeEmail}</span>${verificationBadgeHtml}`, true)}
-                ${kvRow("ACCOUNT TIER", `<span style="color:#34D399;font-weight:600;">${safeTier}</span>`)}
-                ${kvRow("CATEGORY", safeCategory)}
-                ${kvRow("DOMAIN / URL", `<span style="font-family:${FONT_MONO};">${safeDomain}</span>`)}
-                ${kvRow("SCAN ID", `<span style="font-family:${FONT_MONO};">${scanLink}</span>`)}
-                ${!triage ? kvRow("ASSISTANT TOPIC SEEN", topicValueHtml) : ""}
-                ${kvRow("RECEIVED", `<span style="color:#9BA3B3;">${safeTime}</span>`)}
+            <td style="padding:0;font-size:0;line-height:0;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td width="38%" height="3" bgcolor="#6A5CFF" style="height:3px;background-color:#6A5CFF;">&nbsp;</td>
+                  <td width="34%" height="3" bgcolor="#A855F7" style="height:3px;background-color:#A855F7;">&nbsp;</td>
+                  <td width="28%" height="3" bgcolor="#FF8A3D" style="height:3px;background-color:#FF8A3D;">&nbsp;</td>
+                </tr>
               </table>
             </td>
           </tr>
-          <!-- TRIAGE SECTION: CUSTOMER MESSAGE -->
-          <tr>
-            <td style="padding:18px 28px 0 28px;">
-              ${sectionHeader("Customer Message")}
-              <div style="background-color:#0D0E1A;border:1px solid #222338;border-radius:10px;padding:16px;font-size:13.5px;line-height:22px;color:#F5F6FA;">
-                ${safeMessageHtml}
-              </div>
-            </td>
-          </tr>
-          ${accountSectionHtml}
-          ${scansSectionHtml}
-          ${originSectionHtml}
-          ${priorTicketsHtml}
-          <!-- TRIAGE SECTION: REPLY FOOTER -->
-          <tr>
-            <td style="padding:18px 28px 24px 28px;">
-              <p style="margin:0;font-size:12px;line-height:19px;color:#9BA3B3;">
-                <strong>Reply-To is set directly to ${safeEmail}.</strong> Hit Reply in your mail client to answer the customer in-thread with [${safeCode}].
-              </p>
-            </td>
-          </tr>
+          ${headerHtml}
+          ${unverifiedHtml}
+          ${messageHtml}
+          ${actionsHtml}
+          ${factsHtml}
+          ${accountHtml}
+          ${scansHtml}
+          ${originHtml}
+          ${priorHtml}
+          ${footerHtml}
         </table>
       </td>
     </tr>
